@@ -326,9 +326,12 @@ const StudentDashboard = () => {
                 </div>
                 <div className="space-y-2">
                   {drafts.map((draft, i) => (
-                    <motion.div key={draft.assignmentId} variants={fadeUp} custom={i}
+                    // A multi-problem assignment can have one draft per problem, so key by
+                    // both; resume reopens the exact problem via ?problem= (as the
+                    // assignment view does) rather than always landing on the first one.
+                    <motion.div key={`${draft.assignmentId}-${draft.problemId ?? "primary"}`} variants={fadeUp} custom={i}
                       className="group flex items-center gap-3 p-3 rounded-xl border border-border bg-card hover:border-primary/40 hover:shadow-sm cursor-pointer transition-all"
-                      onClick={() => navigate(`/student/classrooms/${draft.classroomId}/assignments/${draft.assignmentId}/solve`)}>
+                      onClick={() => navigate(`/student/classrooms/${draft.classroomId}/assignments/${draft.assignmentId}/solve${draft.problemId != null ? `?problem=${draft.problemId}` : ""}`)}>
                       <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                         <Code2 size={15} className="text-primary" />
                       </div>

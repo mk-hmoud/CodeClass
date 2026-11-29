@@ -167,7 +167,7 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
   useEffect(() => {
     if (assignmentLoading || mySubmissionLoading || isSystems || !editorRef.current || monacoInstance.current) return;
 
-    const savedDraft = assignmentId ? getCodeDraft(assignmentId) : null;
+    const savedDraft = assignmentId ? getCodeDraft(assignmentId, assignment?.problem?.problemId) : null;
     // Priority: an in-progress local draft > the student's last submission (so
     // returning to an already-submitted assignment shows what they actually
     // submitted, not blank starter code) > the assignment's starter code.
@@ -276,7 +276,7 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
     const success = saveCodeDraft(
       assignmentId, getCode(), selectedLanguage,
       assignment?.dueDate ? new Date(assignment.dueDate) : null,
-      assignment?.title, assignment?.classroomId
+      assignment?.title, assignment?.classroomId, assignment?.problem?.problemId
     );
     setSaveStatus(success ? "saved" : "unsaved");
     if (!silent) {
@@ -390,7 +390,7 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
         if (passedTests === totalTests) toast.success(`Preview: all ${totalTests} tests passed 🎉`);
         else toast.warning(`Preview: ${passedTests}/${totalTests} tests passed`);
       } else if (statusData.status === "completed" && statusData.metrics) {
-        removeCodeDraft(assignmentId);
+        removeCodeDraft(assignmentId, assignment?.problem?.problemId);
         setSaveStatus("saved");
         if (isImageAssignment) {
           toast.success("Submitted — your instructor will review the output and grade manually.");

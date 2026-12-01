@@ -257,11 +257,12 @@ export function updateSubmissionStatus(
 
 export async function getSubmissionsByAssignment(
   assignmentId: number,
-  studentId?: number
+  studentId?: number,
+  problemId?: number
 ): Promise<FullSubmission[]> {
   const fn = "getSubmissionsByAssignment";
   logger.info(
-    { fn, assignmentId, studentId },
+    { fn, assignmentId, studentId, problemId },
     `Fetching submissions for assignment ${assignmentId}`
   );
   
@@ -301,6 +302,22 @@ export async function getSubmissionsByAssignment(
       });
     }
     
+    // Built up positionally so the optional student/problem filters stay in sync
+    // with their $N placeholders. The problem filter also matches legacy NULL
+    // problem_id rows: those only exist on single-problem assignments (one
+    // problem, so no cross-problem leak), while every multi-problem submission
+    // carries its problem_id and is scoped exactly.
+    const params: (number)[] = [assignmentId];
+    let whereClause = `WHERE s.assignment_id = $1`;
+    if (studentId !== undefined) {
+      params.push(studentId);
+      whereClause += ` AND s.student_id = $${params.length}`;
+    }
+    if (problemId !== undefined) {
+      params.push(problemId);
+      whereClause += ` AND (s.problem_id = $${params.length} OR s.problem_id IS NULL)`;
+    }
+
     const { rows: subs } = await client.query(
       `
       SELECT
@@ -323,11 +340,10 @@ export async function getSubmissionsByAssignment(
       FROM submissions s
       JOIN students st ON s.student_id = st.student_id
       JOIN users    u  ON st.user_id    = u.user_id
-      WHERE s.assignment_id = $1
-      ${studentId !== undefined ? "AND s.student_id = $2" : ""}
+      ${whereClause}
       ORDER BY s.submitted_at DESC
       `,
-      studentId !== undefined ? [assignmentId, studentId] : [assignmentId]
+      params
     );
 
     const submissionIds = subs.map(r => r.submission_id);

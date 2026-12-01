@@ -79,10 +79,14 @@ export async function getRemainingAttempts(assignmentId: number, problemId?: num
   return data.data.remainingAttempts;
 }
 
-export async function getMySubmission(assignmentId: number): Promise<FullSubmission | null> {
+export async function getMySubmission(
+  assignmentId: number,
+  problemId?: number
+): Promise<FullSubmission | null> {
   try {
     const { data } = await apiClient.get<{ success: boolean; submission: FullSubmission | null }>(
-      `/assignments/${assignmentId}/my-submission`
+      `/assignments/${assignmentId}/my-submission`,
+      { params: problemId != null ? { problem: problemId } : undefined }
     );
     return data.submission;
   } catch (error) {

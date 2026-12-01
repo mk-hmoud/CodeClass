@@ -260,6 +260,11 @@ export const getMySubmissionController = async (
 
     const assignmentId = Number(req.params.assignmentId);
     const studentId = req.user.role_id as number;
+    // Scope to one problem of a multi-problem assignment when asked, so the
+    // editor loads the submission for the problem being opened -- not whichever
+    // problem the student last submitted.
+    const problemIdRaw = Number(req.query.problem);
+    const problemId = Number.isInteger(problemIdRaw) && problemIdRaw > 0 ? problemIdRaw : undefined;
 
     if (isNaN(assignmentId) || assignmentId <= 0) {
       res.status(400).json({ success: false, message: 'Invalid assignment ID' });
@@ -267,11 +272,11 @@ export const getMySubmissionController = async (
     }
 
     logger.info(
-      { fn, assignmentId, studentId },
+      { fn, assignmentId, studentId, problemId },
       `Getting submission for assignment ${assignmentId} and student ${studentId}.`
     );
 
-    const submissions = await getSubmissionsByAssignment(assignmentId, studentId);
+    const submissions = await getSubmissionsByAssignment(assignmentId, studentId, problemId);
     let submission = submissions[0] ?? null;
 
     if (submission) {

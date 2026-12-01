@@ -146,10 +146,10 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
     // No "my submission" when an instructor is previewing (the endpoint 403s for
     // non-students, and preview records nothing).
     if (!assignmentId || preview) { setMySubmissionLoading(false); return; }
-    getMySubmission(Number(assignmentId))
+    getMySubmission(Number(assignmentId), activeProblemId)
       .then(setMySubmission)
       .finally(() => setMySubmissionLoading(false));
-  }, [assignmentId, preview]);
+  }, [assignmentId, activeProblemId, preview]);
 
   // Once the previous submission (if any) is loaded, surface it immediately in
   // the Submit tab so the student doesn't have to press Submit again just to

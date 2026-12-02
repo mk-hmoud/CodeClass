@@ -118,9 +118,31 @@ const coerceCases = (raw: unknown): SuggestedTestCase[] => {
     }));
 };
 
+/** A provider failure with no sensitive request details attached. Axios errors
+ *  carry the full request config -- including the Authorization header with the
+ *  API key -- so they must NEVER be logged or rethrown as-is. Everything here
+ *  throws this instead. */
+export class AiProviderError extends Error {
+  status?: number;
+  constructor(status?: number) {
+    super(`AI provider request failed${status ? ` (HTTP ${status})` : ""}`);
+    this.name = "AiProviderError";
+    this.status = status;
+  }
+}
+
+// Transient provider conditions worth retrying: overload (503), rate limit
+// (429), gateway/timeout. 503 "model overloaded" is the common Gemini flakiness.
+const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
+const MAX_ATTEMPTS = 3;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /**
  * One OpenAI-compatible chat call that asks for a JSON object back, returning
- * the raw message content. Shared by every AI helper in this module.
+ * the raw message content. Shared by every AI helper in this module. Retries a
+ * few times on transient provider errors (503/429/timeout) with backoff, and
+ * only ever throws AiProviderError -- never the raw axios error, which would
+ * leak the API key into logs.
  */
 const callChatJson = async (
   systemPrompt: string,
@@ -129,26 +151,38 @@ const callChatJson = async (
 ): Promise<string> => {
   if (!isAiConfigured()) throw new AiNotConfiguredError();
   const url = `${AI_BASE_URL!.replace(/\/+$/, "")}/chat/completions`;
-  const { data } = await axios.post(
-    url,
-    {
-      model: AI_MODEL,
-      temperature,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    },
-    {
-      headers: {
-        Authorization: `Bearer ${AI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      timeout: 60000,
+  const body = {
+    model: AI_MODEL,
+    temperature,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ],
+  };
+
+  let lastStatus: number | undefined;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    try {
+      const { data } = await axios.post(url, body, {
+        headers: { Authorization: `Bearer ${AI_API_KEY}`, "Content-Type": "application/json" },
+        timeout: 60000,
+      });
+      return data?.choices?.[0]?.message?.content ?? "";
+    } catch (err) {
+      const status: number | undefined = (err as { response?: { status?: number } })?.response?.status;
+      lastStatus = status;
+      const retryable = status === undefined || RETRYABLE_STATUS.has(status);
+      logger.warn(
+        { fn: "callChatJson", attempt, status, retryable },
+        `AI call failed (attempt ${attempt}/${MAX_ATTEMPTS})`
+      );
+      if (!retryable || attempt === MAX_ATTEMPTS) throw new AiProviderError(status);
+      // Backoff with jitter; a touch longer for rate limits.
+      await sleep((status === 429 ? 1200 : 500) * attempt + Math.random() * 300);
     }
-  );
-  return data?.choices?.[0]?.message?.content ?? "";
+  }
+  throw new AiProviderError(lastStatus);
 };
 
 /** Parse a JSON object from model output, salvaging the first {...} if the
@@ -487,21 +521,31 @@ export const generateProblemSet = async (
     return [];
   }
 
-  // Stage 2: flesh out each item, in parallel. A single item failing (null) is
-  // dropped rather than failing the whole set.
-  const drafts = await Promise.all(
-    items.map((it) =>
-      generateProblemDraft({
-        brief: `${params.brief}\n\nThis specific exercise — "${it.title}": ${it.brief}`,
-        kind,
-        outputType,
-        includeTestCases: true,
-      }).catch((err) => {
-        logger.warn({ fn: "generateProblemSet", title: it.title, err }, "A set item failed to draft");
-        return null;
-      })
-    )
+  // Stage 2: flesh out each item, with bounded concurrency so we don't hammer
+  // the provider (free-tier rate limits return 429). A single item failing
+  // (null) is dropped rather than failing the whole set.
+  const draftOne = (it: SetOutlineItem) =>
+    generateProblemDraft({
+      brief: `${params.brief}\n\nThis specific exercise — "${it.title}": ${it.brief}`,
+      kind,
+      outputType,
+      includeTestCases: true,
+    }).catch((err) => {
+      logger.warn({ fn: "generateProblemSet", title: it.title, status: (err as AiProviderError)?.status }, "A set item failed to draft");
+      return null;
+    });
+
+  const CONCURRENCY = 3;
+  const results: (GeneratedProblemDraft | null)[] = new Array(items.length).fill(null);
+  let cursor = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(CONCURRENCY, items.length) }, async () => {
+      while (cursor < items.length) {
+        const idx = cursor++;
+        results[idx] = await draftOne(items[idx]);
+      }
+    })
   );
 
-  return drafts.filter((d): d is GeneratedProblemDraft => d !== null);
+  return results.filter((d): d is GeneratedProblemDraft => d !== null);
 };

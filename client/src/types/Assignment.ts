@@ -40,6 +40,22 @@ export interface Assignment {
 }
 
 
+/** One problem's progress for the signed-in student, from
+ *  GET /assignments/:id/my-progress. Powers the multi-problem overview tracker
+ *  and the in-editor problem rail. */
+export interface ProblemProgress {
+  problemId: number;
+  submitted: boolean;
+  passedTests: number | null;
+  totalTests: number | null;
+  gradingStatus: "pending" | "system graded" | "graded" | null;
+  /** Release-gated: null until the grade is visible to the student. */
+  score: number | null;
+  gradesReleased: boolean;
+  /** null = unlimited attempts. */
+  remainingAttempts: number | null;
+}
+
 export interface AssignmentCreationData {
   classroomId: number;
   /** Primary problem; for multi-problem it must equal problems[0].problemId. */

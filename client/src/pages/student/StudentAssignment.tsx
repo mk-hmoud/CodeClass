@@ -9,10 +9,11 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { getAssignmentById, getAssignmentPreview, getRemainingAttempts } from "@/services/AssignmentService";
+import { getAssignmentById, getAssignmentPreview, getRemainingAttempts, getMyProgress } from "@/services/AssignmentService";
 import { toast } from "sonner";
-import { Assignment } from "@/types/Assignment";
+import { Assignment, ProblemProgress } from "@/types/Assignment";
 import { LANGUAGE_LABELS, normalizeAssignment } from "@/lib/assignmentUtils";
+import { problemStatus } from "@/components/student/ProblemRail";
 
 const ACCENTS = ["#3b82f6", "#8b5cf6", "#10b981", "#f59e0b", "#ef4444", "#06b6d4", "#6366f1", "#f97316"];
 
@@ -35,6 +36,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
   const navigate = useNavigate();
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
+  const [progressById, setProgressById] = useState<Map<number, ProblemProgress>>(new Map());
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("description");
 
@@ -64,6 +66,15 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
   useEffect(() => {
     if (!loading && !assignment) navigate(preview ? "/instructor/dashboard" : "/student/dashboard");
   }, [loading, assignment, navigate, preview]);
+
+  // Per-problem progress for the multi-problem tracker. Not available in preview
+  // (the endpoint is student-only), and pointless for single-problem assignments.
+  useEffect(() => {
+    if (preview || !assignmentId || (assignment?.problems?.length ?? 0) <= 1) return;
+    getMyProgress(parseInt(assignmentId, 10))
+      .then((rows) => setProgressById(new Map(rows.map((r) => [r.problemId, r]))))
+      .catch(() => {});
+  }, [assignmentId, assignment, preview]);
 
   if (loading) {
     return (
@@ -101,6 +112,9 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
 
   const problems = assignment.problems ?? [];
   const isMulti = problems.length > 1;
+  const doneCount = problems.filter(
+    (ap) => problemStatus(progressById.get(ap.problem.problemId)) === "done"
+  ).length;
   // Open the editor on a specific problem; the id rides in the URL (survives
   // refresh / shared links) and in nav state (fast path). Omit for the primary.
   const openProblem = (pid?: number) => {
@@ -327,32 +341,56 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                       Problems <span className="text-muted-foreground font-normal">({problems.length})</span>
                     </h3>
                     <span className="text-xs text-muted-foreground">
+                      <span className="font-semibold text-foreground">{doneCount}</span> of {problems.length} complete ·{" "}
                       {problems.reduce((s, ap) => s + (ap.points || 0), 0)} pts total
                     </span>
                   </div>
                   <ul className="divide-y divide-border">
-                    {problems.map((ap, i) => (
-                      <li key={ap.problem.problemId}>
-                        <button
-                          onClick={() => openProblem(ap.problem.problemId)}
-                          className="group w-full flex items-center gap-4 px-5 py-4 hover:bg-muted/50 transition-colors text-left"
-                        >
-                          <span
-                            className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-semibold shrink-0"
-                            style={{ backgroundColor: accent + "18", color: accent }}
+                    {problems.map((ap, i) => {
+                      const prog = progressById.get(ap.problem.problemId);
+                      const status = problemStatus(prog);
+                      const done = status === "done";
+                      return (
+                        <li key={ap.problem.problemId}>
+                          <button
+                            onClick={() => openProblem(ap.problem.problemId)}
+                            className="group w-full flex items-center gap-4 px-5 py-4 hover:bg-muted/50 transition-colors text-left"
                           >
-                            {i + 1}
-                          </span>
-                          <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium truncate">{ap.problem.title}</div>
-                          </div>
-                          <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
-                            <Zap size={12} /><span className="font-semibold text-foreground">{ap.points}</span> pts
-                          </span>
-                          <ChevronRight size={16} className="text-muted-foreground shrink-0 group-hover:text-foreground transition-colors" />
-                        </button>
-                      </li>
-                    ))}
+                            <span
+                              className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-semibold shrink-0"
+                              style={
+                                done
+                                  ? { backgroundColor: "hsl(var(--success) / 0.15)", color: "hsl(var(--success))" }
+                                  : { backgroundColor: accent + "18", color: accent }
+                              }
+                            >
+                              {done ? <Check size={16} /> : i + 1}
+                            </span>
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm font-medium truncate">{ap.problem.title}</div>
+                              <div className="text-xs text-muted-foreground mt-0.5">
+                                {status === "not_started"
+                                  ? "Not started"
+                                  : prog?.score != null
+                                  ? `${prog.score} / ${ap.points} pts`
+                                  : done
+                                  ? "Solved"
+                                  : prog && prog.totalTests
+                                  ? `${prog.passedTests ?? 0}/${prog.totalTests} tests passed`
+                                  : "Attempted"}
+                                {prog && prog.remainingAttempts != null && status !== "not_started" && (
+                                  <span className="ml-1.5">· {prog.remainingAttempts} attempt{prog.remainingAttempts === 1 ? "" : "s"} left</span>
+                                )}
+                              </div>
+                            </div>
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
+                              <Zap size={12} /><span className="font-semibold text-foreground">{ap.points}</span> pts
+                            </span>
+                            <ChevronRight size={16} className="text-muted-foreground shrink-0 group-hover:text-foreground transition-colors" />
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               </>

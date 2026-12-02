@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
@@ -21,12 +21,13 @@ import {
 import * as monaco from "monaco-editor";
 import "@/lib/monacoConfig";
 import { TestCase, JudgeVerdict } from "@/types/TestCase";
-import { Assignment } from "@/types/Assignment";
+import { Assignment, ProblemProgress } from "@/types/Assignment";
 import { FullSubmission } from "@/types/Submission";
 import { runCode, getRunStatus, submit, getSubmitStatus, runSystems, previewGrade } from "@/services/JudgeService";
-import { getRemainingAttempts, getAssignmentById, getAssignmentPreview, getMySubmission } from "@/services/AssignmentService";
+import { getRemainingAttempts, getAssignmentById, getAssignmentPreview, getMySubmission, getMyProgress } from "@/services/AssignmentService";
 import { getCodeDraft, removeCodeDraft, saveCodeDraft } from "@/utils/CodeDraftManager";
 import StudentIdentityBadge from "@/components/student/StudentIdentityBadge";
+import ProblemRail from "@/components/student/ProblemRail";
 import { LANGUAGE_LABELS, normalizeAssignment } from "@/lib/assignmentUtils";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useIsCompactLayout } from "@/hooks/use-media-query";
@@ -58,29 +59,30 @@ const withActiveProblem = (a: Assignment | null, pid?: number): Assignment | nul
   return { ...a, problem: match.problem, languages: match.languages ?? a.languages };
 };
 
-const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
+interface SolveWorkspaceProps {
+  preview: boolean;
+  /** The full assignment (with .problems), loaded once by the parent. */
+  assignment: Assignment;
+  /** Which problem of a multi-problem assignment is being solved. The parent
+   *  remounts this component (via key) whenever it changes, so all the mount-time
+   *  per-problem logic below just re-runs. */
+  activeProblemId?: number;
+  /** Called after a real (non-preview) submit succeeds, so the parent can
+   *  refresh the problem rail's progress. */
+  onSubmitted?: () => void;
+}
+
+const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, onSubmitted }: SolveWorkspaceProps) => {
   const navigate = useNavigate();
   const { classroomId, assignmentId } = useParams();
-  const location = useLocation();
-  const { state = {} } = location;
   const { theme } = useTheme();
   const isCompact = useIsCompactLayout();
-  // Which problem of a multi-problem assignment is being solved. Carried both in
-  // the URL (?problem=<id>, survives refresh / shared links) and in nav state.
-  // Absent -> the assignment's primary problem (single-problem assignments).
-  const activeProblemId: number | undefined =
-    Number(new URLSearchParams(location.search).get("problem")) ||
-    (state as { activeProblemId?: number })?.activeProblemId ||
-    undefined;
-  // "Start Coding" passes the full assignment via router state (fast path, no
-  // request needed). Anything that lands here without it -- a "Continue
-  // Working" draft link, a page refresh, a direct/shared URL -- needs to fetch
-  // it by id instead, or the editor renders with no language/description/tests.
-  const stateAssignment = (state as Assignment | null)?.assignmentId
-    ? withActiveProblem(state as Assignment, activeProblemId)
-    : null;
-  const [assignment, setAssignment] = useState<Assignment | null>(stateAssignment);
-  const [assignmentLoading, setAssignmentLoading] = useState(!stateAssignment);
+  // The assignment narrowed to the active problem, so the rest of the editor
+  // (built around assignment.problem) works on the selected problem.
+  const assignment = useMemo(
+    () => withActiveProblem(assignmentProp, activeProblemId),
+    [assignmentProp, activeProblemId]
+  );
   const [mySubmission, setMySubmission] = useState<FullSubmission | null>(null);
   const [mySubmissionLoading, setMySubmissionLoading] = useState(true);
   const [resubmitConfirmOpen, setResubmitConfirmOpen] = useState(false);
@@ -114,31 +116,6 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
   const isImageAssignment = assignment?.problem?.outputType === "image";
   const isSystems = assignment?.problem?.runtime === "systems";
 
-  // Fetch the assignment when it wasn't handed to us via navigation state.
-  useEffect(() => {
-    if (stateAssignment || !assignmentId) return;
-    (async () => {
-      try {
-        const raw = preview
-          ? await getAssignmentPreview(Number(assignmentId))
-          : await getAssignmentById(Number(assignmentId));
-        if (!raw?.assignment) throw new Error("Assignment not found");
-        setAssignment(withActiveProblem(normalizeAssignment(raw.assignment), activeProblemId));
-      } catch {
-        toast.error("Failed to load assignment");
-        navigate(preview
-          ? `/instructor/classrooms/${classroomId}/assignments/${assignmentId}/view`
-          : `/student/classrooms/${classroomId}/view`);
-      } finally {
-        setAssignmentLoading(false);
-      }
-    })();
-    // Intentionally only depends on assignmentId -- this decides once, at
-    // mount, whether a fetch is needed based on whatever state was present
-    // then; it shouldn't re-run just because setAssignment below updates state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignmentId]);
-
   // Fetch the student's own existing submission (if any) for this assignment --
   // independent of the assignment fetch above, so it runs in parallel rather
   // than waiting on it (both only need assignmentId, which is already known).
@@ -165,7 +142,7 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
 
   // ── Monaco setup ──────────────────────────────────────────────────────────
   useEffect(() => {
-    if (assignmentLoading || mySubmissionLoading || isSystems || !editorRef.current || monacoInstance.current) return;
+    if (mySubmissionLoading || isSystems || !editorRef.current || monacoInstance.current) return;
 
     const savedDraft = assignmentId ? getCodeDraft(assignmentId, assignment?.problem?.problemId) : null;
     // Priority: an in-progress local draft > the student's last submission (so
@@ -231,7 +208,7 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
 
     return () => { monacoInstance.current?.dispose(); monacoInstance.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignmentLoading, mySubmissionLoading]);
+  }, [mySubmissionLoading]);
 
   // Theme sync
   useEffect(() => {
@@ -427,6 +404,10 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
           feedback: undefined,
           verdict: statusData,
         }));
+
+        // Let the parent refresh the problem rail's progress so this task's
+        // status (done / score) updates without leaving the editor.
+        onSubmitted?.();
       }
     } catch (error) {
       const resp = (error as { response?: { status?: number; data?: { message?: string } } })?.response;
@@ -794,9 +775,9 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
     );
   };
 
-  if (assignmentLoading || mySubmissionLoading) {
+  if (mySubmissionLoading) {
     return (
-      <div className="h-screen flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
+      <div className="h-full flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
         <div className="w-10 h-10 rounded-full border-2 border-primary/20 border-t-primary animate-spin" />
         <p className="text-sm">Loading assignment…</p>
       </div>
@@ -805,7 +786,7 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
 
   return (
     <TooltipProvider>
-      <div className="h-screen flex flex-col bg-background overflow-hidden">
+      <div className="h-full flex flex-col bg-background overflow-hidden">
 
         {/* ── Top bar ─────────────────────────────────────────────────── */}
         <header className="shrink-0 flex items-center gap-3 px-3 py-2 border-b border-border bg-background">
@@ -1138,6 +1119,123 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
         </AlertDialogContent>
       </AlertDialog>
     </TooltipProvider>
+  );
+};
+
+/**
+ * Owns the assignment (loaded once) and, for a multi-problem assignment, the
+ * per-problem progress rail. The heavy editor body (SolveWorkspace) is remounted
+ * per active problem via `key`, so switching tasks reuses all of its mount-time
+ * per-problem logic (Monaco, draft, submission, attempts) with no extra plumbing.
+ */
+const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
+  const navigate = useNavigate();
+  const { classroomId, assignmentId } = useParams();
+  const location = useLocation();
+  const { state = {} } = location;
+  const isCompact = useIsCompactLayout();
+
+  // The active problem rides in the URL (?problem=<id>, survives refresh /
+  // shared links) and in nav state (fast path).
+  const activeProblemId: number | undefined =
+    Number(new URLSearchParams(location.search).get("problem")) ||
+    (state as { activeProblemId?: number })?.activeProblemId ||
+    undefined;
+
+  // "Start Coding" hands the full assignment over via router state (no request);
+  // a refresh / draft link / direct URL has to fetch it by id instead.
+  const stateAssignment = (state as Assignment | null)?.assignmentId ? (state as Assignment) : null;
+  const [assignment, setAssignment] = useState<Assignment | null>(stateAssignment);
+  const [loading, setLoading] = useState(!stateAssignment);
+  const [progress, setProgress] = useState<ProblemProgress[]>([]);
+
+  useEffect(() => {
+    if (stateAssignment || !assignmentId) return;
+    (async () => {
+      try {
+        const raw = preview
+          ? await getAssignmentPreview(Number(assignmentId))
+          : await getAssignmentById(Number(assignmentId));
+        if (!raw?.assignment) throw new Error("Assignment not found");
+        setAssignment(normalizeAssignment(raw.assignment));
+      } catch {
+        toast.error("Failed to load assignment");
+        navigate(preview
+          ? `/instructor/classrooms/${classroomId}/assignments/${assignmentId}/view`
+          : `/student/classrooms/${classroomId}/view`);
+      } finally {
+        setLoading(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assignmentId]);
+
+  const refreshProgress = useCallback(() => {
+    if (preview || !assignmentId) return;
+    getMyProgress(Number(assignmentId)).then(setProgress).catch(() => {});
+  }, [assignmentId, preview]);
+  useEffect(() => { refreshProgress(); }, [refreshProgress]);
+
+  const problems = assignment?.problems ?? [];
+  const isMulti = problems.length > 1;
+  const resolvedProblemId = activeProblemId ?? problems[0]?.problem?.problemId;
+  const progressById = useMemo(
+    () => new Map(progress.map((p) => [p.problemId, p])),
+    [progress]
+  );
+
+  const selectProblem = (pid: number) => {
+    if (pid === resolvedProblemId) return;
+    const base = preview
+      ? `/instructor/classrooms/${classroomId}/assignments/${assignmentId}/preview/solve`
+      : `/student/classrooms/${classroomId}/assignments/${assignmentId}/solve`;
+    navigate(`${base}?problem=${pid}`, { state: { ...assignment, activeProblemId: pid } });
+  };
+
+  if (loading || !assignment) {
+    return (
+      <div className="h-screen flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
+        <div className="w-10 h-10 rounded-full border-2 border-primary/20 border-t-primary animate-spin" />
+        <p className="text-sm">Loading assignment…</p>
+      </div>
+    );
+  }
+
+  const rail = isMulti ? (
+    <ProblemRail
+      problems={problems}
+      activeProblemId={resolvedProblemId}
+      progressById={progressById}
+      onSelect={selectProblem}
+    />
+  ) : null;
+
+  const workspace = (
+    <SolveWorkspace
+      key={resolvedProblemId ?? "primary"}
+      preview={preview}
+      assignment={assignment}
+      activeProblemId={resolvedProblemId}
+      onSubmitted={refreshProgress}
+    />
+  );
+
+  return (
+    <div className="h-screen flex flex-col overflow-hidden bg-background">
+      {isMulti && isCompact && (
+        <ProblemRail
+          problems={problems}
+          activeProblemId={resolvedProblemId}
+          progressById={progressById}
+          onSelect={selectProblem}
+          horizontal
+        />
+      )}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {isMulti && !isCompact && rail}
+        <div className="flex-1 min-w-0">{workspace}</div>
+      </div>
+    </div>
   );
 };
 

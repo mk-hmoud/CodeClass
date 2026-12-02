@@ -1,5 +1,5 @@
 import apiClient from './APIclient';
-import { Assignment, AssignmentAnalyticsPayload } from '../types/Assignment';
+import { Assignment, AssignmentAnalyticsPayload, ProblemProgress } from '../types/Assignment';
 import { FullSubmission } from '../types/Submission';
 
 export const createAssignment = async (assignmentData: any): Promise<Assignment> => {
@@ -92,6 +92,20 @@ export async function getMySubmission(
   } catch (error) {
     console.error("Error fetching my submission:", error);
     return null;
+  }
+}
+
+/** Per-problem progress for the current student across a (multi-problem)
+ *  assignment. Returns [] on error so callers can render without the data. */
+export async function getMyProgress(assignmentId: number): Promise<ProblemProgress[]> {
+  try {
+    const { data } = await apiClient.get<{ success: boolean; progress: ProblemProgress[] }>(
+      `/assignments/${assignmentId}/my-progress`
+    );
+    return data.progress ?? [];
+  } catch (error) {
+    console.error("Error fetching my progress:", error);
+    return [];
   }
 }
 

@@ -1061,6 +1061,88 @@ export async function getSubmissionAttemptCount(
   }
 }
 
+/** One problem's progress for a student within an assignment. Scores are the
+ *  raw stored values -- the controller release-gates them before responding. */
+export interface StudentProblemProgressRow {
+  problemId: number;
+  submitted: boolean;
+  passedTests: number | null;
+  totalTests: number | null;
+  gradingStatus: 'pending' | 'system graded' | 'graded' | null;
+  finalScore: number | null;
+  autoScore: number | null;
+  attemptsUsed: number;
+  maxSubmissions: number | null;
+}
+
+/**
+ * Per-problem progress for one student across an assignment's whole problem set.
+ * One row per problem (ordered by position), joined to the student's single
+ * retained submission for that problem (submissions are delete-and-replaced per
+ * (student, assignment, problem), so there is at most one). A legacy NULL
+ * problem_id submission/attempt is mapped to the assignment's primary problem,
+ * matching getAssignmentsForStudentClassroom's submittedProblemCount logic.
+ */
+export async function getStudentAssignmentProgress(
+  assignmentId: number,
+  studentId: number
+): Promise<StudentProblemProgressRow[]> {
+  const fn = "getStudentAssignmentProgress";
+  logger.info({ fn, assignmentId, studentId }, `Fetching per-problem progress for student ${studentId}`);
+
+  const primaryPidSql = `(
+    SELECT ap2.problem_id FROM assignment_problems ap2
+     WHERE ap2.assignment_id = ap.assignment_id
+     ORDER BY ap2.position, ap2.problem_id LIMIT 1
+  )`;
+
+  try {
+    const { rows } = await pool.query(
+      `
+      SELECT
+        ap.problem_id                       AS "problemId",
+        (s.submission_id IS NOT NULL)       AS "submitted",
+        s.passed_tests                      AS "passedTests",
+        s.total_tests                       AS "totalTests",
+        s.grading_status                    AS "gradingStatus",
+        s.final_score                       AS "finalScore",
+        s.auto_score                        AS "autoScore",
+        (
+          SELECT COUNT(*) FROM submission_attempts sa
+           WHERE sa.assignment_id = ap.assignment_id
+             AND sa.student_id    = $2
+             AND COALESCE(sa.problem_id, ${primaryPidSql}) = ap.problem_id
+        )                                   AS "attemptsUsed",
+        a.max_submissions                   AS "maxSubmissions"
+      FROM assignment_problems ap
+      JOIN assignments a ON a.assignment_id = ap.assignment_id
+      LEFT JOIN submissions s
+        ON s.assignment_id = ap.assignment_id
+       AND s.student_id    = $2
+       AND COALESCE(s.problem_id, ${primaryPidSql}) = ap.problem_id
+      WHERE ap.assignment_id = $1
+      ORDER BY ap.position, ap.problem_id
+      `,
+      [assignmentId, studentId]
+    );
+
+    return rows.map((r) => ({
+      problemId: r.problemId,
+      submitted: r.submitted === true,
+      passedTests: r.passedTests === null ? null : Number(r.passedTests),
+      totalTests: r.totalTests === null ? null : Number(r.totalTests),
+      gradingStatus: r.gradingStatus ?? null,
+      finalScore: r.finalScore === null ? null : Number(r.finalScore),
+      autoScore: r.autoScore === null ? null : Number(r.autoScore),
+      attemptsUsed: Number(r.attemptsUsed) || 0,
+      maxSubmissions: r.maxSubmissions === null ? null : Number(r.maxSubmissions),
+    }));
+  } catch (error) {
+    logger.error({ fn, assignmentId, studentId, error }, `Error in ${fn}`);
+    throw error;
+  }
+}
+
 export const getUpcomingDeadlines = async (
   studentId: number,
   hours: number = 24

@@ -1,6 +1,6 @@
 import logger from '../config/logger';
 import { Request, Response } from 'express';
-import { createAssignment, getAssignments, getAssignmentById, deleteAssignment, getRemainingAttempts, getAssignmentForStudent, getAssignmentPreviewForInstructor, getUpcomingDeadlines, getAssignmentReleaseInfo, getAssignmentOwnerInstructorId, releaseGrades, ASSIGNMENT_NOT_ACCESSIBLE } from '../models/AssignmentModel';
+import { createAssignment, getAssignments, getAssignmentById, deleteAssignment, getRemainingAttempts, getAssignmentForStudent, getAssignmentPreviewForInstructor, getUpcomingDeadlines, getAssignmentReleaseInfo, getAssignmentOwnerInstructorId, releaseGrades, getStudentAssignmentProgress, ASSIGNMENT_NOT_ACCESSIBLE } from '../models/AssignmentModel';
 import { getInstructorByUserId } from '../models/InstructorModel';
 import { getSubmissionsByAssignment } from '../models/SubmissionModel';
 import { isGradeVisible } from '../utils/gradeVisibility';
@@ -295,6 +295,68 @@ export const getMySubmissionController = async (
   } catch (err) {
     logger.error({ fn, error: err }, `Error fetching my submission: ${err}`);
     res.status(500).json({ success: false, message: "Could not fetch submission" });
+  }
+};
+
+/**
+ * Per-problem progress for the signed-in student across one assignment, for the
+ * multi-problem overview tracker and the in-editor problem rail. Scores are
+ * release-gated per row with isGradeVisible, exactly like getMySubmission.
+ */
+export const getMyProgressController = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  const fn = "getMyProgressController";
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: "Unauthorized" });
+      return;
+    }
+    if (req.user.role !== "student") {
+      res.status(403).json({ success: false, message: "Forbidden: Student role required" });
+      return;
+    }
+
+    const assignmentId = Number(req.params.assignmentId);
+    if (isNaN(assignmentId) || assignmentId <= 0) {
+      res.status(400).json({ success: false, message: "Invalid assignment ID" });
+      return;
+    }
+
+    const studentId = req.user.role_id as number;
+    const [rows, releaseInfo] = await Promise.all([
+      getStudentAssignmentProgress(assignmentId, studentId),
+      getAssignmentReleaseInfo(assignmentId),
+    ]);
+    const gradesReleased = releaseInfo ? isGradeVisible(releaseInfo) : true;
+
+    const progress = rows.map((r) => {
+      // The displayed score follows the same rule as the editor status line:
+      // a fully graded submission shows its final score, a system-graded one its
+      // auto score, and anything else has no score yet. Then release-gate it.
+      const rawScore =
+        r.gradingStatus === "graded" ? r.finalScore
+        : r.gradingStatus === "system graded" ? r.autoScore
+        : null;
+      const remainingAttempts =
+        r.maxSubmissions === null ? null : Math.max(0, r.maxSubmissions - r.attemptsUsed);
+      return {
+        problemId: r.problemId,
+        submitted: r.submitted,
+        passedTests: r.passedTests,
+        totalTests: r.totalTests,
+        gradingStatus: r.gradingStatus,
+        score: gradesReleased ? rawScore : null,
+        gradesReleased,
+        remainingAttempts,
+      };
+    });
+
+    res.status(200).json({ success: true, progress });
+  } catch (err) {
+    logger.error({ fn, error: err }, `Error fetching my progress: ${err}`);
+    res.status(500).json({ success: false, message: "Could not fetch progress" });
   }
 };
 

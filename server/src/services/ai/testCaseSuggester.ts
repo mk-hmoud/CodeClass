@@ -403,3 +403,105 @@ export const generateProblemDraft = async (
   const testCases = includeTestCases ? coerceCases(parsed).slice(0, count) : undefined;
   return { ...base, testCases };
 };
+
+// ── Problem-set drafting (a coherent ladder of N small problems) ─────────────
+
+export interface GenerateProblemSetInput {
+  /** The instructor's free-text description of the themed set / ladder. */
+  brief: string;
+  /** How many problems to produce (clamped 2..8). */
+  count?: number;
+  /** "standard" (default) or "systems" -- applies to the whole set. */
+  kind?: "standard" | "systems";
+  /** "text" | "sql" -- standard sets only; shapes each problem's description. */
+  outputType?: string;
+}
+
+interface SetOutlineItem {
+  title: string;
+  brief: string;
+}
+
+const buildSetOutlinePrompt = (kind: "standard" | "systems"): string =>
+  "You are an experienced computer-science instructor planning a short series of " +
+  "small, focused exercises (a 'ladder') on one theme, for a single assignment. The " +
+  "exercises must form a coherent progression: each builds on the previous, escalating " +
+  "in difficulty from a gentle warm-up to a challenging finish, with no redundancy. " +
+  (kind === "systems"
+    ? "These are C/C++ systems exercises (the student edits source; the judge compiles and runs it)."
+    : "These are standard exercises graded by comparing stdout to expected output.") +
+  " Return ONLY concise outline items -- a title and a one-or-two-sentence spec each -- " +
+  "NOT full problem statements; those are written in a later step.";
+
+const buildSetOutlineUserPrompt = (brief: string, count: number): string =>
+  [
+    "The instructor describes the set they want:",
+    "",
+    brief.trim(),
+    "",
+    `Produce exactly ${count} exercises in escalating order. Respond with ONLY a JSON ` +
+      'object of the form {"problems": [{"title": string, "brief": string}]}, where ' +
+      "`brief` is a one-or-two-sentence spec of that single exercise.",
+  ].join("\n");
+
+const coerceOutline = (raw: unknown): SetOutlineItem[] => {
+  const arr =
+    raw && typeof raw === "object" && Array.isArray((raw as { problems?: unknown }).problems)
+      ? (raw as { problems: unknown[] }).problems
+      : Array.isArray(raw)
+      ? raw
+      : [];
+  return arr
+    .filter((c): c is Record<string, unknown> => typeof c === "object" && c !== null)
+    .map((c) => ({
+      title: c.title == null ? "" : String(c.title).trim(),
+      brief: c.brief == null ? "" : String(c.brief).trim(),
+    }))
+    .filter((c) => c.title || c.brief);
+};
+
+/**
+ * Draft a coherent SET of N small problems from one brief. Two stages: first an
+ * outline call lays out the escalating ladder (titles + one-line specs), then
+ * each item is fleshed out with the existing single-problem generateProblemDraft
+ * (reused verbatim, so standard and systems both work). Returns the usable
+ * drafts in ladder order; the caller reviews/edits them before saving.
+ */
+export const generateProblemSet = async (
+  params: GenerateProblemSetInput
+): Promise<GeneratedProblemDraft[]> => {
+  const count = Math.min(Math.max(params.count ?? 5, 2), 8);
+  const kind = params.kind === "systems" ? "systems" : "standard";
+  const outputType = params.outputType ?? "text";
+
+  // Stage 1: the ladder outline.
+  const outlineRaw = await callChatJson(
+    buildSetOutlinePrompt(kind),
+    buildSetOutlineUserPrompt(params.brief, count),
+    0.6
+  );
+  const parsed = safeParseJson(outlineRaw);
+  const items = coerceOutline(parsed).slice(0, count);
+  if (items.length === 0) {
+    logger.warn({ fn: "generateProblemSet" }, "AI returned no usable set outline");
+    return [];
+  }
+
+  // Stage 2: flesh out each item, in parallel. A single item failing (null) is
+  // dropped rather than failing the whole set.
+  const drafts = await Promise.all(
+    items.map((it) =>
+      generateProblemDraft({
+        brief: `${params.brief}\n\nThis specific exercise — "${it.title}": ${it.brief}`,
+        kind,
+        outputType,
+        includeTestCases: true,
+      }).catch((err) => {
+        logger.warn({ fn: "generateProblemSet", title: it.title, err }, "A set item failed to draft");
+        return null;
+      })
+    )
+  );
+
+  return drafts.filter((d): d is GeneratedProblemDraft => d !== null);
+};

@@ -115,6 +115,19 @@ export const generateProblemDraft = async (params: {
   return response.data.data as GeneratedProblemDraft;
 };
 
+/** Draft a coherent SET of N small problems from one brief (an escalating
+ *  ladder). Each item has the same shape as a single generateProblemDraft;
+ *  the caller reviews/edits them before saving. */
+export const generateProblemSet = async (params: {
+  brief: string;
+  count?: number;
+  kind?: 'standard' | 'systems';
+  outputType?: string;
+}): Promise<GeneratedProblemDraft[]> => {
+  const response = await apiClient.post('/problems/ai/generate-problem-set', params);
+  return (response.data?.data?.problems ?? []) as GeneratedProblemDraft[];
+};
+
 export const deleteProblem = async (problemId: number): Promise<void> => {
   try {
     await apiClient.delete(`/problems/${problemId}`);

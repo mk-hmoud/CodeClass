@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { toast } from "sonner";
@@ -13,17 +13,39 @@ import ScheduleSection from "@/components/instructor/assignment/creation/Schedul
 import ConfirmationDialog from "@/components/instructor/assignment/creation/ConfirmationDialog";
 import { FormValues, formSchema } from "@/lib/assignmentUtils";
 import { createAssignment } from "@/services/AssignmentService";
+import { getProblems } from "@/services/ProblemService";
 import { getLanguages } from "@/services/LanguageService";
 import { AssignmentCreationData } from "@/types/Assignment";
 import { useQuery } from "@tanstack/react-query";
 
 const CreateAssignmentPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { classroomId } = useParams<{ classroomId: string }>();
 
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [formData, setFormData] = useState<FormValues | null>(null);
   const [problemSet, setProblemSet] = useState<ProblemSetItem[]>([]);
+
+  // Pre-load the problem set when arriving from "Draft a set → create assignment
+  // with these" (ids passed via nav state). Fetched from the bank and kept in the
+  // given order; points/languages are set here like the picker's own confirmAdd.
+  useEffect(() => {
+    const ids = (location.state as { preselectedProblemIds?: number[] } | null)?.preselectedProblemIds;
+    if (!ids?.length) return;
+    getProblems()
+      .then((bank) => {
+        const byId = new Map(bank.map((p) => [p.problemId, p]));
+        const items: ProblemSetItem[] = ids
+          .map((id) => byId.get(id))
+          .filter((p): p is NonNullable<typeof p> => !!p)
+          .map((problem) => ({ problem, points: 100, languages: [], codeByLanguage: {}, libraryIds: [], overrides: {} }));
+        if (items.length) setProblemSet(items);
+      })
+      .catch(() => {});
+    // Run once for the ids handed in at navigation time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),

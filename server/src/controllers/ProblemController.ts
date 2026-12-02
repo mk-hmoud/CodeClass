@@ -12,6 +12,7 @@ import { ProblemCreationData } from "../types";
 import {
   suggestTestCases,
   generateProblemDraft,
+  generateProblemSet,
   isAiConfigured,
   AiNotConfiguredError,
 } from "../services/ai/testCaseSuggester";
@@ -278,6 +279,60 @@ export const generateProblemController = async (
     res.status(502).json({
       success: false,
       message: "The AI provider could not draft a problem right now. Please try again.",
+    });
+  }
+};
+
+export const generateProblemSetController = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  const functionName = "generateProblemSetController";
+  try {
+    if (!req.user || !req.user.role_id) {
+      res.status(401).json({ success: false, message: "Unauthorized: Instructor not identified" });
+      return;
+    }
+
+    const { brief, count, kind, outputType } = req.body;
+    if (!brief?.trim()) {
+      res.status(400).json({
+        success: false,
+        message: "Describe the set of problems you want so the AI has something to work from.",
+      });
+      return;
+    }
+
+    logger.info({ fn: functionName }, "Received request to draft a problem set from a brief.");
+
+    const problems = await generateProblemSet({
+      brief,
+      count: typeof count === "number" ? count : undefined,
+      kind: kind === "systems" ? "systems" : "standard",
+      outputType,
+    });
+    if (problems.length === 0) {
+      res.status(502).json({
+        success: false,
+        message: "The AI didn't return a usable set. Try again, or add detail to your description.",
+      });
+      return;
+    }
+
+    res.status(200).json({ success: true, data: { problems } });
+  } catch (error) {
+    if (error instanceof AiNotConfiguredError) {
+      logger.warn({ fn: functionName }, "AI set drafting requested but not configured.");
+      res.status(503).json({
+        success: false,
+        message: "AI drafting isn't set up on this server yet. Add the provider key to enable it.",
+      });
+      return;
+    }
+    logger.error({ fn: functionName, error }, `Error drafting problem set: ${error}`);
+    res.status(502).json({
+      success: false,
+      message: "The AI provider could not draft a set right now. Please try again.",
     });
   }
 };

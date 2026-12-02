@@ -17,6 +17,7 @@ import ClassroomAnalytics from "./pages/instructor/ClassroomAnalytics";
 import InstructorAssignment from "./pages/instructor/InstructorAssignment";
 import AssignmentAnalytics from "./pages/instructor/AssignmentAnalytics";
 import ProblemCreation from "./pages/instructor/ProblemCreation";
+import ProblemSetCreation from "./pages/instructor/ProblemSetCreation";
 import LibraryCreation from "./pages/instructor/LibraryCreation";
 import SchemaLibraryCreation from "./pages/instructor/SchemaLibraryCreation";
 import AttendanceReport from "./pages/instructor/AttendanceReport";
@@ -84,6 +85,7 @@ const App = () => (
             </Route>
             <Route path="problems">
               <Route path="create" element={<ProblemCreation />} />
+              <Route path="draft-set" element={<ProblemSetCreation />} />
             </Route>
             <Route path="libraries">
               <Route path="create" element={<LibraryCreation />} />

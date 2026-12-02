@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ProblemList from "./ProblemList";
-import { Book, ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
+import { Book, ChevronDown, ChevronUp, Plus, Search, Wand2 } from "lucide-react";
 import ProblemDetailDialog from "./ProblemDetailDialog";
 import { Problem } from "../../../../types/Problem";
 import { useProblems } from "@/hooks/use-problems";
@@ -113,10 +113,16 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
             {showProblems ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </Button>
         </div>
-        <Button className="gap-2" onClick={() => openNewProblemDialog()}>
-          <Plus size={16} />
-          Create Problem
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" className="gap-2" onClick={() => navigate("/instructor/problems/draft-set")}>
+            <Wand2 size={16} />
+            Draft a set
+          </Button>
+          <Button className="gap-2" onClick={() => openNewProblemDialog()}>
+            <Plus size={16} />
+            Create Problem
+          </Button>
+        </div>
       </div>
 
       {loading && <div className="text-center py-8">Loading...</div>}

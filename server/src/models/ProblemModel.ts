@@ -143,7 +143,12 @@ export const getProblemsByInstructor = async (
             )
           ) FILTER (WHERE tc.test_case_id IS NOT NULL),
           '[]'
-        ) as testCases
+        ) as testCases,
+        (
+          SELECT COALESCE(json_agg(i.collection_id), '[]')
+            FROM problem_collection_items i
+           WHERE i.problem_id = p.problem_id
+        ) as collection_ids
       FROM problems p
       LEFT JOIN problem_test_cases tc ON p.problem_id = tc.problem_id
       WHERE p.instructor_id = $1
@@ -166,6 +171,8 @@ export const getProblemsByInstructor = async (
       created_at: row.created_at,
       testCases: row.testcases,
       outputType: row.output_type,
+      runtime: row.runtime,
+      collectionIds: row.collection_ids ?? [],
     }));
   } catch (error) {
     logger.error({ functionName, instructorId, error }, `Error fetching problems: ${error}`);

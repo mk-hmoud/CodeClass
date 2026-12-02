@@ -16,6 +16,8 @@ export interface Problem {
   buildCommand?: string;
   entrypoint?: string;
   files?: ProblemFile[];
+  /** Collections (by id) this problem belongs to (instructor dashboard list). */
+  collectionIds?: number[];
 }
 
 export interface ProblemFile {

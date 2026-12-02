@@ -643,3 +643,21 @@ CREATE TABLE submission_files (
   content       TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (submission_id, path)
 );
+
+-- Problem collections: named, per-instructor groups a problem can belong to
+-- (many-to-many), for organizing the problem library. See migration
+-- 2026-12-02_problem_collections.sql.
+CREATE TABLE problem_collections (
+  collection_id SERIAL PRIMARY KEY,
+  instructor_id INT NOT NULL REFERENCES instructors(instructor_id) ON DELETE CASCADE,
+  name          VARCHAR(255) NOT NULL,
+  created_at    TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (instructor_id, name)
+);
+
+CREATE TABLE problem_collection_items (
+  collection_id INT NOT NULL REFERENCES problem_collections(collection_id) ON DELETE CASCADE,
+  problem_id    INT NOT NULL REFERENCES problems(problem_id) ON DELETE CASCADE,
+  PRIMARY KEY (collection_id, problem_id)
+);
+CREATE INDEX idx_pci_problem ON problem_collection_items(problem_id);

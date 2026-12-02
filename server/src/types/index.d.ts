@@ -53,6 +53,8 @@ export interface Problem {
   buildCommand?: string;
   entrypoint?: string;
   files?: { path: string; content: string; role: 'template' | 'readonly' | 'hidden' }[];
+  /** Collections (by id) this problem belongs to, on the instructor list. */
+  collectionIds?: number[];
 }
 
 export interface ProblemCreationData {

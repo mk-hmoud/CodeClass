@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import ClassroomRoutes from './routes/ClassroomRoutes';
 import ProblemRoutes from './routes/ProblemRoutes';
+import CollectionRoutes from './routes/CollectionRoutes';
 import LibraryRoutes from './routes/LibraryRoutes';
 import SchemaLibraryRoutes from './routes/SchemaLibraryRoutes';
 import GroupRoutes from './routes/GroupRoutes';
@@ -37,6 +38,8 @@ app.use('/api/assignments', AssignmentRoutes);
 app.use('/api/quizzes', QuizRoutes);
 
 app.use('/api/problems', ProblemRoutes);
+
+app.use('/api/collections', CollectionRoutes);
 
 app.use('/api/libraries', LibraryRoutes);
 

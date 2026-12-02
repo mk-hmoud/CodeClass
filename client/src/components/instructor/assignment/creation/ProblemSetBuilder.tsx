@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { getProblems } from "@/services/ProblemService";
 import { getLibraries } from "@/services/LibraryService";
+import { getCollections, ProblemCollection } from "@/services/CollectionService";
 import { Problem } from "@/types/Problem";
 import { Library } from "@/types/Library";
 import { Language } from "@/types/Language";
@@ -52,6 +53,8 @@ const isSystems = (p: Problem) => p.runtime === "systems";
 const ProblemSetBuilder: React.FC<Props> = ({ value, onChange, languages, hasGroup }) => {
   const [bank, setBank] = useState<Problem[]>([]);
   const [libraries, setLibraries] = useState<Library[]>([]);
+  const [collections, setCollections] = useState<ProblemCollection[]>([]);
+  const [collectionFilter, setCollectionFilter] = useState<number | "all" | "uncat">("all");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
@@ -59,7 +62,14 @@ const ProblemSetBuilder: React.FC<Props> = ({ value, onChange, languages, hasGro
   useEffect(() => {
     getProblems().then(setBank).catch((e) => console.error("Error fetching problems:", e));
     getLibraries().then(setLibraries).catch((e) => console.error("Error fetching libraries:", e));
+    getCollections().then(setCollections).catch((e) => console.error("Error fetching collections:", e));
   }, []);
+
+  const visibleBank = bank.filter((p) => {
+    if (collectionFilter === "uncat") return (p.collectionIds?.length ?? 0) === 0;
+    if (typeof collectionFilter === "number") return (p.collectionIds ?? []).includes(collectionFilter);
+    return true;
+  });
 
   const takenIds = new Set(value.map((it) => it.problem.problemId));
   const totalPoints = value.reduce((s, it) => s + (Number(it.points) || 0), 0);
@@ -159,12 +169,32 @@ const ProblemSetBuilder: React.FC<Props> = ({ value, onChange, languages, hasGro
           <DialogHeader>
             <DialogTitle>Add problems</DialogTitle>
           </DialogHeader>
+          {collections.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pb-1">
+              <span className="text-xs text-muted-foreground mr-0.5">Collection:</span>
+              {([["all", "All"], ...collections.map((c) => [c.collectionId, c.name] as const), ["uncat", "Uncategorized"]] as const).map(
+                ([val, label]) => {
+                  const active = collectionFilter === val;
+                  return (
+                    <button
+                      key={String(val)}
+                      type="button"
+                      onClick={() => setCollectionFilter(val as number | "all" | "uncat")}
+                      className={`px-2.5 py-1 rounded-full text-xs border transition-colors ${active ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground hover:bg-muted"}`}
+                    >
+                      {label}
+                    </button>
+                  );
+                }
+              )}
+            </div>
+          )}
           <Command className="border border-border rounded-lg">
             <CommandInput placeholder="Search problems by title or tag…" />
             <CommandList className="max-h-[60vh]">
               <CommandEmpty>No problems found.</CommandEmpty>
               <CommandGroup>
-                {bank.map((p) => {
+                {visibleBank.map((p) => {
                   const already = takenIds.has(p.problemId);
                   const sel = picked.has(p.problemId);
                   return (

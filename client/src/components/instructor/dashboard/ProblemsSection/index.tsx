@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ProblemList from "./ProblemList";
-import { Book, ChevronDown, ChevronUp, Plus, Search, Wand2 } from "lucide-react";
+import { Book, ChevronDown, ChevronUp, Plus, Search, Wand2, Upload } from "lucide-react";
 import ProblemDetailDialog from "./ProblemDetailDialog";
 import { Problem } from "../../../../types/Problem";
 import { useProblems } from "@/hooks/use-problems";
@@ -114,6 +114,10 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
           </Button>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" className="gap-2" onClick={() => navigate("/instructor/problems/draft-set?mode=import")}>
+            <Upload size={16} />
+            Import
+          </Button>
           <Button variant="outline" className="gap-2" onClick={() => navigate("/instructor/problems/draft-set")}>
             <Wand2 size={16} />
             Draft a set

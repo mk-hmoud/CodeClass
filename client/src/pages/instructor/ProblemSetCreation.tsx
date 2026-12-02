@@ -1,9 +1,9 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   ArrowLeft, Sparkles, Plus, Trash2, Loader2, Check, RefreshCw,
-  Terminal, FileCode2, Wand2, ChevronRight,
+  Terminal, FileCode2, Wand2, ChevronRight, Upload, Copy, Download, FileJson,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import {
 } from "@/services/ProblemService";
 import { getClassrooms } from "@/services/ClassroomService";
 import { Classroom } from "@/types/Classroom";
+import { parseProblemImport, IMPORT_TEMPLATE, IMPORT_LLM_PROMPT } from "@/lib/problemImport";
 import SystemsAuthoring, { SystemsAuthoringHandle, SystemsDraft } from "./SystemsAuthoring";
 
 type Kind = "standard" | "systems";
@@ -75,8 +76,14 @@ SystemsDraftPane.displayName = "SystemsDraftPane";
 
 const ProblemSetCreation: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [phase, setPhase] = useState<"form" | "review" | "done">("form");
+  const [mode, setMode] = useState<"ai" | "import">(
+    searchParams.get("mode") === "import" ? "import" : "ai"
+  );
+  /** Where the current drafts came from — hides AI-only actions (Regenerate). */
+  const [source, setSource] = useState<"ai" | "import">("ai");
 
   // ── Generate form ──────────────────────────────────────────────────────────
   const [brief, setBrief] = useState("");
@@ -84,6 +91,10 @@ const ProblemSetCreation: React.FC = () => {
   const [kind, setKind] = useState<Kind>("standard");
   const [outputType, setOutputType] = useState<"text" | "sql">("text");
   const [generating, setGenerating] = useState(false);
+
+  // ── Import ───────────────────────────────────────────────────────────────
+  const [importText, setImportText] = useState("");
+  const [showFormat, setShowFormat] = useState(false);
 
   // ── Review ───────────────────────────────────────────────────────────────
   const [drafts, setDrafts] = useState<EditableDraft[]>([]);
@@ -116,6 +127,7 @@ const ProblemSetCreation: React.FC = () => {
       const editable = result.map((d) => toEditable(d, kind));
       setDrafts(editable);
       setSelectedId(editable[0].id);
+      setSource("ai");
       setPhase("review");
       toast.success(`Drafted ${editable.length} problem${editable.length === 1 ? "" : "s"} — review and edit before saving.`);
     } catch (err: any) {
@@ -123,6 +135,45 @@ const ProblemSetCreation: React.FC = () => {
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleImportFile = async (file: File) => {
+    try {
+      setImportText(await file.text());
+      toast.success(`Loaded ${file.name} — press "Load problems" to review.`);
+    } catch {
+      toast.error("Couldn't read that file.");
+    }
+  };
+
+  const handleImport = () => {
+    const result = parseProblemImport(importText);
+    if ("error" in result) { toast.error(result.error); return; }
+    const editable = result.problems.map((d) => toEditable(d, result.kind));
+    setKind(result.kind);
+    setOutputType(result.outputType);
+    setDrafts(editable);
+    setSelectedId(editable[0].id);
+    setSource("import");
+    setPhase("review");
+    toast.success(`Loaded ${editable.length} problem${editable.length === 1 ? "" : "s"} — review and edit before saving.`);
+  };
+
+  const copy = (text: string, label: string) => {
+    navigator.clipboard?.writeText(text).then(
+      () => toast.success(`${label} copied`),
+      () => toast.error("Couldn't copy")
+    );
+  };
+
+  const downloadTemplate = () => {
+    const blob = new Blob([IMPORT_TEMPLATE], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "codeclass-problems-template.json";
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const regenerate = async (id: string) => {
@@ -263,6 +314,90 @@ const ProblemSetCreation: React.FC = () => {
       <div className="flex-1 flex flex-col">
         {header}
         <div className="max-w-2xl mx-auto w-full px-6 py-8 space-y-5">
+          {/* Mode toggle: generate with AI, or import a file the instructor
+              authored themselves (by hand or with their own LLM). */}
+          <div className="inline-flex rounded-lg border border-border p-0.5 bg-muted/40">
+            <button
+              type="button"
+              onClick={() => setMode("ai")}
+              className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm transition-colors",
+                mode === "ai" ? "bg-background shadow-sm font-medium" : "text-muted-foreground hover:text-foreground")}
+            >
+              <Sparkles size={14} /> Generate with AI
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("import")}
+              className={cn("flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm transition-colors",
+                mode === "import" ? "bg-background shadow-sm font-medium" : "text-muted-foreground hover:text-foreground")}
+            >
+              <Upload size={14} /> Import JSON
+            </button>
+          </div>
+
+          {mode === "import" ? (
+            <div className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm">Paste JSON, or upload a file</Label>
+                  <label className="inline-flex items-center gap-1.5 text-xs text-primary cursor-pointer hover:underline">
+                    <Upload size={13} /> Upload .json
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      className="hidden"
+                      onChange={(e) => { const f = e.target.files?.[0]; if (f) handleImportFile(f); e.target.value = ""; }}
+                    />
+                  </label>
+                </div>
+                <Textarea
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                  className="mt-1.5 min-h-[220px] font-mono text-xs"
+                  placeholder='{ "problems": [ { "title": "...", "description": "...", "testCases": [...] } ] }'
+                />
+              </div>
+
+              <div className="rounded-lg border border-border">
+                <button
+                  type="button"
+                  onClick={() => setShowFormat((s) => !s)}
+                  className="w-full flex items-center justify-between px-4 py-2.5 text-sm"
+                >
+                  <span className="flex items-center gap-2"><FileJson size={14} /> Format &amp; example</span>
+                  <ChevronRight size={15} className={cn("transition-transform", showFormat && "rotate-90")} />
+                </button>
+                {showFormat && (
+                  <div className="border-t border-border p-4 space-y-3">
+                    <p className="text-xs text-muted-foreground">
+                      A file is an array of problems (or <code>{"{ \"problems\": [...] }"}</code>). All problems must be the
+                      same kind. Standard uses <code>testCases</code> (stdin → expected stdout); systems uses a
+                      <code> systems</code> object. The shape matches what the AI drafter produces.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => copy(IMPORT_TEMPLATE, "Example")}>
+                        <Copy size={13} /> Copy example
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => copy(IMPORT_LLM_PROMPT, "LLM prompt")}>
+                        <Copy size={13} /> Copy LLM prompt
+                      </Button>
+                      <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={downloadTemplate}>
+                        <Download size={13} /> Download template
+                      </Button>
+                    </div>
+                    <pre className="bg-muted/50 border border-border rounded-md p-3 text-[11px] font-mono overflow-x-auto max-h-56">
+                      {IMPORT_TEMPLATE}
+                    </pre>
+                  </div>
+                )}
+              </div>
+
+              <Button onClick={handleImport} disabled={!importText.trim()} className="gap-2 w-full">
+                <Upload size={16} /> Load problems
+              </Button>
+            </div>
+          ) : (
+          <>
           <div>
             <Label htmlFor="set-brief" className="text-sm">What should the set be about?</Label>
             <Textarea
@@ -319,6 +454,8 @@ const ProblemSetCreation: React.FC = () => {
             <p className="text-xs text-muted-foreground text-center">
               Planning the ladder, then writing each problem — this can take a moment.
             </p>
+          )}
+          </>
           )}
         </div>
       </div>
@@ -433,14 +570,16 @@ const ProblemSetCreation: React.FC = () => {
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-sm font-semibold text-muted-foreground">Editing problem {drafts.findIndex((d) => d.id === selected.id) + 1}</h2>
                   <div className="flex items-center gap-1.5">
-                    <Button
-                      variant="outline" size="sm" className="gap-1.5"
-                      onClick={() => regenerate(selected.id)}
-                      disabled={regenId === selected.id}
-                    >
-                      {regenId === selected.id ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
-                      Regenerate
-                    </Button>
+                    {source === "ai" && (
+                      <Button
+                        variant="outline" size="sm" className="gap-1.5"
+                        onClick={() => regenerate(selected.id)}
+                        disabled={regenId === selected.id}
+                      >
+                        {regenId === selected.id ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
+                        Regenerate
+                      </Button>
+                    )}
                     <Button
                       variant="ghost" size="sm"
                       className="gap-1.5 text-muted-foreground hover:text-destructive"

@@ -661,3 +661,14 @@ CREATE TABLE problem_collection_items (
   PRIMARY KEY (collection_id, problem_id)
 );
 CREATE INDEX idx_pci_problem ON problem_collection_items(problem_id);
+
+-- Image assets for rich (Markdown) problem descriptions. Stored in Postgres and
+-- served from the API by unguessable id. See migration 2026-12-06_problem_assets.sql.
+CREATE TABLE problem_assets (
+  asset_id      TEXT PRIMARY KEY,
+  instructor_id INT REFERENCES instructors(instructor_id) ON DELETE SET NULL,
+  content_type  TEXT NOT NULL,
+  byte_size     INT  NOT NULL,
+  bytes         BYTEA NOT NULL,
+  created_at    TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);

@@ -3,6 +3,7 @@ import express from 'express';
 import ClassroomRoutes from './routes/ClassroomRoutes';
 import ProblemRoutes from './routes/ProblemRoutes';
 import CollectionRoutes from './routes/CollectionRoutes';
+import AssetRoutes from './routes/AssetRoutes';
 import LibraryRoutes from './routes/LibraryRoutes';
 import SchemaLibraryRoutes from './routes/SchemaLibraryRoutes';
 import GroupRoutes from './routes/GroupRoutes';
@@ -28,6 +29,10 @@ app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
   credentials: true
 }));
+
+// Image assets are mounted BEFORE the global 100kb json parser: the upload route
+// uses its own larger parser, and the GET streams bytes (no body parsing).
+app.use('/api/assets', AssetRoutes);
 
 app.use(express.json());
 

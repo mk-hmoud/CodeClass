@@ -21,6 +21,7 @@ import {
 import { getClassrooms } from "@/services/ClassroomService";
 import { Classroom } from "@/types/Classroom";
 import { parseProblemImport, IMPORT_TEMPLATE, IMPORT_LLM_PROMPT } from "@/lib/problemImport";
+import MarkdownEditor from "@/components/MarkdownEditor";
 import SystemsAuthoring, { SystemsAuthoringHandle, SystemsDraft } from "./SystemsAuthoring";
 
 type Kind = "standard" | "systems";
@@ -600,11 +601,13 @@ const ProblemSetCreation: React.FC = () => {
                 </div>
                 <div>
                   <Label className="text-sm">Description</Label>
-                  <Textarea
-                    value={selected.description}
-                    onChange={(e) => patch(selected.id, { description: e.target.value })}
-                    className="mt-1.5 min-h-[180px] font-mono text-xs"
-                  />
+                  <div className="mt-1.5">
+                    <MarkdownEditor
+                      value={selected.description}
+                      onChange={(v) => patch(selected.id, { description: v })}
+                      minHeight={180}
+                    />
+                  </div>
                 </div>
 
                 {kind === "standard" ? (

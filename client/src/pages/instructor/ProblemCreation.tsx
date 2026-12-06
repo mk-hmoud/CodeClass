@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import MarkdownEditor from "@/components/MarkdownEditor";
 import { toast } from "sonner";
 import { ArrowLeft, ChevronRight, Copy, Download, Plus, Save, Sparkles, Trash, Upload } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -701,10 +702,11 @@ const ProblemCreation = () => {
                     Description <span className="text-destructive">*</span>
                   </FormLabel>
                   <FormControl>
-                    <Textarea
-                      placeholder="Detailed problem description with examples"
-                      className="min-h-[200px]"
-                      {...field}
+                    <MarkdownEditor
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      placeholder="Detailed problem description with examples — Markdown supported"
+                      minHeight={220}
                     />
                   </FormControl>
                   <FormMessage />

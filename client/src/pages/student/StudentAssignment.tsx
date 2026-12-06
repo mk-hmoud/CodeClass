@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { Assignment, ProblemProgress } from "@/types/Assignment";
 import { LANGUAGE_LABELS, normalizeAssignment } from "@/lib/assignmentUtils";
 import { problemStatus } from "@/components/student/ProblemRail";
+import Markdown from "@/components/Markdown";
 
 const ACCENTS = ["#3b82f6", "#8b5cf6", "#10b981", "#f59e0b", "#ef4444", "#06b6d4", "#6366f1", "#f97316"];
 
@@ -325,13 +326,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                     the editor). */}
                 <div className="bg-card border border-border rounded-xl p-6">
                   <h2 className="font-semibold text-lg mb-2">{assignment.title}</h2>
-                  {assignment.description ? (
-                    <div className="text-sm text-foreground/80 leading-relaxed whitespace-pre-wrap">
-                      {assignment.description}
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground italic text-sm">No description provided.</p>
-                  )}
+                  <Markdown>{assignment.description}</Markdown>
                 </div>
 
                 {/* Problems as a syllabus / module list. */}
@@ -419,13 +414,9 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
 
                 <TabsContent value="description" className="flex-1 p-6 mt-0 overflow-y-auto">
                   <h2 className="font-semibold text-lg mb-1">{assignment.title}</h2>
-                  {assignment.description ? (
-                    <div className="text-sm text-foreground/80 leading-relaxed whitespace-pre-wrap mt-3">
-                      {assignment.description}
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground italic text-sm mt-3">No description provided.</p>
-                  )}
+                  <div className="mt-3">
+                    <Markdown>{assignment.description}</Markdown>
+                  </div>
                 </TabsContent>
 
                 <TabsContent value="prerequisites" className="flex-1 p-6 mt-0 overflow-y-auto">

@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { FileText, Tag, BookOpen, Check, Eye, Terminal, FileCode2, Zap } from "lucide-react";
 import { Assignment, AssignmentProblem } from "../../../../types/Assignment";
 import { Problem } from "../../../../types/Problem";
+import Markdown from "@/components/Markdown";
 
 interface ProblemTabProps {
   assignment: Assignment;
@@ -47,7 +48,7 @@ const ProblemDetail: React.FC<{ problem: Problem; points?: number }> = ({ proble
 
       <Section icon={FileText} title="Description">
         <div className="bg-muted/30 border border-border rounded-lg p-4">
-          <p className="text-sm text-foreground/80 whitespace-pre-line leading-relaxed">{p.description}</p>
+          <Markdown>{p.description}</Markdown>
         </div>
       </Section>
 

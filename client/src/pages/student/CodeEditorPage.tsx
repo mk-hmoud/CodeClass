@@ -28,6 +28,7 @@ import { getRemainingAttempts, getAssignmentById, getAssignmentPreview, getMySub
 import { getCodeDraft, removeCodeDraft, saveCodeDraft } from "@/utils/CodeDraftManager";
 import StudentIdentityBadge from "@/components/student/StudentIdentityBadge";
 import ProblemRail from "@/components/student/ProblemRail";
+import Markdown from "@/components/Markdown";
 import { LANGUAGE_LABELS, normalizeAssignment } from "@/lib/assignmentUtils";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useIsCompactLayout } from "@/hooks/use-media-query";
@@ -887,20 +888,14 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
 
                     <div className="flex-1 overflow-y-auto p-4">
                       {descTab === "description" ? (
-                        <div className="prose prose-sm dark:prose-invert max-w-none">
+                        <div>
                           {/* The editor shows the PROBLEM's own title + description
                               (the assignment-level description lives on the outer
                               assignment page). */}
                           {assignment?.problem?.title && (
                             <h2 className="text-base font-semibold text-foreground mb-2">{assignment.problem.title}</h2>
                           )}
-                          {assignment?.problem?.description ? (
-                            <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-foreground bg-transparent p-0 m-0">
-                              {assignment.problem.description}
-                            </pre>
-                          ) : (
-                            <p className="text-muted-foreground italic text-sm">No description provided.</p>
-                          )}
+                          <Markdown>{assignment?.problem?.description}</Markdown>
                         </div>
                       ) : (
                         <div className="space-y-3 text-sm">

@@ -209,7 +209,7 @@ async function main() {
       [
         instructorId,
         'Two Sum',
-        'Write a program that takes a target sum followed by a space-separated list of integers. Find the indices of the two numbers such that they add up to the target. Output the indices sorted, separated by a space. Assume there is exactly one solution.',
+        'Write a program that takes a target sum followed by a list of integers as command-line arguments. Find the indices of the two numbers such that they add up to the target. Output the indices sorted, separated by a space. Assume there is exactly one solution.',
         'Arrays, Loops',
         'Using hash maps for O(n) lookup, or basic nested loops for O(n^2).',
         'Array, Hash Table',
@@ -243,13 +243,13 @@ async function main() {
       [assignmentId, problemId]
     );
 
-    const pythonStarter = `import sys\n\ndef solution(target, nums):\n    # TODO: implement\n    pass\n\ndata = sys.stdin.read().split('\\n')\ntarget = int(data[0])\nnums = list(map(int, data[1].split()))\nprint(*solution(target, nums))\n`;
+    const pythonStarter = `import sys\n\ndef solution(target, nums):\n    # TODO: implement\n    pass\n\n# The judge passes each test input as command-line arguments:\n# the target, then the numbers.\ntarget = int(sys.argv[1])\nnums = [int(x) for x in sys.argv[2:]]\nprint(*solution(target, nums))\n`;
     await client.query(
       `INSERT INTO assignment_languages_pairs (assignment_id, language_id, initial_code) VALUES ($1,$2,$3)`,
       [assignmentId, pythonId, pythonStarter]
     );
 
-    const solvedPythonCode = `import sys\n\ndef solution(target, nums):\n    seen = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return sorted([seen[target - n], i])\n        seen[n] = i\n\ndata = sys.stdin.read().split('\\n')\ntarget = int(data[0])\nnums = list(map(int, data[1].split()))\nprint(*solution(target, nums))\n`;
+    const solvedPythonCode = `import sys\n\ndef solution(target, nums):\n    seen = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return sorted([seen[target - n], i])\n        seen[n] = i\n\n# The judge passes each test input as command-line arguments:\n# the target, then the numbers.\ntarget = int(sys.argv[1])\nnums = [int(x) for x in sys.argv[2:]]\nprint(*solution(target, nums))\n`;
     const subRes = await client.query(
       `INSERT INTO submissions (student_id, assignment_id, language_id, code, passed_tests, total_tests, grading_status, auto_score, final_score, status)
        VALUES ($1,$2,$3,$4,$5,$6,'graded',100,100,'completed')

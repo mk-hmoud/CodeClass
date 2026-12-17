@@ -33,6 +33,9 @@ try {
 }
 
 const app = express();
+// The bundled nginx is the only way in (the server port is not published), so
+// trust exactly one hop for the client address in req.ip.
+app.set('trust proxy', 1);
 const port = process.env.PORT || 5000;
 
 app.use(cors({

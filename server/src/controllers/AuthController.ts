@@ -5,6 +5,7 @@ import { getJwtSecret } from '../config/jwt';
 import { createUser, findUserByEmail, findUserById, validateUserPassword, setOwnPassword } from '../models/AuthModel';
 import bcrypt from 'bcrypt';
 import { getMaintenanceMode } from '../models/SystemSettingsModel';
+import { recordLoginFailure } from '../middleware/RateLimit';
 
 const TOKEN_EXPIRY = '24h';
 
@@ -31,6 +32,7 @@ export const login: RequestHandler = async (req, res, next) => {
     const user = await findUserByEmail(email);
     if (!user) {
       logger.warn({ fn: functionName, email }, `Login failed: No user found with email: ${email}`);
+      await recordLoginFailure(req, email);
       res.status(401).json({
         success: false,
         message: 'Invalid email or password'
@@ -41,6 +43,7 @@ export const login: RequestHandler = async (req, res, next) => {
     const isPasswordValid = await validateUserPassword(user, password);
     if (!isPasswordValid) {
       logger.warn({ fn: functionName, email }, `Login failed: Invalid password for email: ${email}`);
+      await recordLoginFailure(req, email);
       res.status(401).json({
         success: false,
         message: 'Invalid email or password'

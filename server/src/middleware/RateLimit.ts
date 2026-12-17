@@ -79,3 +79,65 @@ export const runBackpressure = async (req: Request, res: Response, next: NextFun
   }
   next();
 };
+
+/**
+ * Failed-login throttle. Only failures count, so a lab full of students
+ * logging in at once is never slowed down. Two counters per 15-minute window:
+ * one per account, against guessing one person's password, and a much higher
+ * one per IP, against spraying many accounts (set high because a whole
+ * classroom can share one address).
+ */
+export const LOGIN_LIMITS = {
+  perAccount: envInt('LOGIN_FAILURES_PER_ACCOUNT', 10),
+  perIp: envInt('LOGIN_FAILURES_PER_IP', 100),
+  windowSec: 15 * 60,
+};
+
+const loginKeys = (req: Request, email: unknown) => {
+  const bucket = Math.floor(Date.now() / 1000 / LOGIN_LIMITS.windowSec);
+  const account = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  return {
+    account: account ? `login:fail:acct:${account}:${bucket}` : null,
+    ip: `login:fail:ip:${req.ip ?? 'unknown'}:${bucket}`,
+  };
+};
+
+export const loginThrottle = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  if (!redisClient.isReady) {
+    next();
+    return;
+  }
+  try {
+    const keys = loginKeys(req, req.body?.email);
+    const [ip, account] = await Promise.all([
+      redisClient.get(keys.ip),
+      keys.account ? redisClient.get(keys.account) : Promise.resolve(null),
+    ]);
+    if (Number(ip ?? 0) >= LOGIN_LIMITS.perIp || Number(account ?? 0) >= LOGIN_LIMITS.perAccount) {
+      const retryAfter = LOGIN_LIMITS.windowSec - (Math.floor(Date.now() / 1000) % LOGIN_LIMITS.windowSec);
+      logger.warn({ fn: 'loginThrottle', ip: req.ip, email: req.body?.email }, 'Login throttled after repeated failures');
+      res.setHeader('Retry-After', String(retryAfter));
+      res.status(429).json({
+        success: false,
+        message: `Too many failed login attempts. Try again in ${Math.ceil(retryAfter / 60)} minute(s).`,
+      });
+      return;
+    }
+  } catch (err) {
+    logger.error({ fn: 'loginThrottle', error: err }, `Login throttle check failed, letting request through: ${err}`);
+  }
+  next();
+};
+
+/** Called by the login handler on a wrong email or password. */
+export const recordLoginFailure = async (req: Request, email: unknown): Promise<void> => {
+  if (!redisClient.isReady) return;
+  try {
+    const keys = loginKeys(req, email);
+    const m = redisClient.multi().incr(keys.ip).expire(keys.ip, LOGIN_LIMITS.windowSec * 2);
+    if (keys.account) m.incr(keys.account).expire(keys.account, LOGIN_LIMITS.windowSec * 2);
+    await m.exec();
+  } catch (err) {
+    logger.error({ fn: 'recordLoginFailure', error: err }, `Could not record login failure: ${err}`);
+  }
+};

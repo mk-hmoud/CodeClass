@@ -90,6 +90,15 @@ python_id = sql("SELECT language_id FROM languages WHERE name = 'python'")
 # The runners pass a test case's input as argv.
 good = "import sys\nt=int(sys.argv[1]);n=list(map(int,sys.argv[2:]))\nseen={}\nfor i,x in enumerate(n):\n    if t-x in seen: print(seen[t-x], i); break\n    seen[x]=i\n"
 
+print("--- health")
+st, health = wait_for(lambda: (lambda r: r if r[0] == 200 else None)(req("GET", "/health")), timeout=40) or (None, None)
+check("health is ok with a live judge", st == 200 and health["judge"]["alive"], health)
+
+print("--- failed logins are throttled")
+victim = "nobody-%d@example.edu" % int(time.time())
+codes = [req("POST", "/auth/login", {"email": victim, "password": "wrong"})[0] for _ in range(11)]
+check("10 failures answered 401, the 11th 429", codes[:10] == [401] * 10 and codes[10] == 429, codes)
+
 print("--- judge routes need a login")
 check("run without token -> 401", req("POST", "/judge/run", {"code": "print(1)", "language": "python", "testCases": []})[0] == 401)
 check("submit status without token -> 401", req("GET", "/judge/status/submit/1")[0] == 401)

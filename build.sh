@@ -14,28 +14,7 @@ fi
 
 
 echo "=== Setting up judge dependencies ==="
-DEPS_DIR="$PWD/judge/dependencies"
-mkdir -p "$DEPS_DIR"
-
-if [ ! -d "$DEPS_DIR/json" ]; then
-  echo "Cloning nlohmann/json..."
-  git clone https://github.com/nlohmann/json.git $DEPS_DIR/json
-else
-  echo "nlohmann/json already exists."
-fi
-
-if [ ! -f "$DEPS_DIR/hiredis/lib/libhiredis.a" ]; then
-  echo "Cloning and building hiredis..."
-  rm -rf "$DEPS_DIR/hiredis"
-  git clone https://github.com/redis/hiredis.git "$DEPS_DIR/hiredis"
-  pushd "$DEPS_DIR/hiredis"
-    make
-    make install PREFIX="$DEPS_DIR/hiredis"
-  popd
-else
-  echo "hiredis is already built and installed locally."
-fi
-
+./judge/scripts/fetch_deps.sh --build-hiredis
 echo "Judge dependencies are set up."
 
 echo "=== Building the C++ judge ==="
@@ -83,19 +62,7 @@ fi
 echo "Waiting for PostgreSQL to be ready..."
 sleep 5
 
-# Run schema.sql
-SCHEMA_FILE="server/db/schema.sql"
-if [ -f "$SCHEMA_FILE" ]; then
-  echo "Applying database schema..."
-  PGPASSWORD=$DB_PASSWORD psql -h $DB_HOST -U $DB_USER -p $DB_PORT -d $DB_NAME -f $SCHEMA_FILE || {
-    echo "❌ Failed to apply schema.sql"
-    exit 1
-  }
-  echo "✅ Database schema applied."
-else
-  echo "❌ schema.sql not found at $SCHEMA_FILE"
-  exit 1
-fi
+# The schema is applied by the server itself on first start (server/src/config/migrate.ts).
 
 echo "=== Installing client dependencies ==="
 cd client

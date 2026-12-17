@@ -92,7 +92,7 @@ docker run -d --rm --name cc-test-pg -e POSTGRES_USER=cc -e POSTGRES_PASSWORD=cc
 cd server && npm test
 
 # client
-cd client && npm run typecheck && npm run lint
+cd client && npm run typecheck && npm run lint && npm test
 
 # end to end, against a running compose stack with demo data
 python3 e2e/e2e.py --api http://localhost:8080/api --sql "docker compose exec -T db psql -U user -d codeclass"

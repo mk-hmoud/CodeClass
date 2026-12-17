@@ -39,20 +39,6 @@ const ParticipationEngagementTab: React.FC<ParticipationEngagementTabProps> = ({
   data,
   isLoading = false,
 }) => {
-  if (isLoading || !data) {
-    return (
-      <div className="space-y-6">
-        <h2 className="text-2xl font-bold">Participation & Engagement</h2>
-        <Card className="bg-card border-border">
-          <CardContent className="p-6 text-center text-muted-foreground">
-            {isLoading
-              ? "Loading participation data..."
-              : "No participation data available."}
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   const {
     totalStudents = 0,
@@ -60,7 +46,7 @@ const ParticipationEngagementTab: React.FC<ParticipationEngagementTabProps> = ({
     activeStudentsPercentage = 0,
     submissionRate = 0,
     submissionTrend = [],
-  } = data;
+  } = (data ?? {}) as Partial<ParticipationData>;
 
   const processedTrendData = React.useMemo(() => {
     const trendDataArray = Array.isArray(submissionTrend)
@@ -95,6 +81,25 @@ const ParticipationEngagementTab: React.FC<ParticipationEngagementTabProps> = ({
         };
       });
   }, [submissionTrend, totalStudents]);
+
+  // Hooks above must run on every render, so the loading/empty view is
+  // returned only after them (an early return before useMemo crashed the
+  // tab when data arrived).
+  if (isLoading || !data) {
+    return (
+      <div className="space-y-6">
+        <h2 className="text-2xl font-bold">Participation & Engagement</h2>
+        <Card className="bg-card border-border">
+          <CardContent className="p-6 text-center text-muted-foreground">
+            {isLoading
+              ? "Loading participation data..."
+              : "No participation data available."}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
 
   const formatNumber = (
     value: number | null | undefined,

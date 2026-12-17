@@ -23,22 +23,8 @@ const TimingsPacingTab: React.FC<TimingsPacingTabProps> = ({
   data,
   isLoading = false,
 }) => {
-  if (isLoading || !data) {
-    return (
-      <div className="space-y-6">
-        <h2 className="text-2xl font-bold">Timings & Pacing</h2>
-        <Card className="bg-card border-border">
-          <CardContent className="p-6 text-center text-muted-foreground">
-            {isLoading
-              ? "Loading timings data..."
-              : "No timings data available."}
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
-  const { heatmap = [] } = data;
+  const { heatmap = [] } = (data ?? {}) as Partial<TimingsData>;
 
   const {
     heatmapGrid,
@@ -131,6 +117,25 @@ const TimingsPacingTab: React.FC<TimingsPacingTabProps> = ({
       hasData,
     };
   }, [heatmap]);
+
+  // Hooks above must run on every render, so the loading/empty view is
+  // returned only after them (an early return before useMemo crashed the
+  // tab when data arrived).
+  if (isLoading || !data) {
+    return (
+      <div className="space-y-6">
+        <h2 className="text-2xl font-bold">Timings & Pacing</h2>
+        <Card className="bg-card border-border">
+          <CardContent className="p-6 text-center text-muted-foreground">
+            {isLoading
+              ? "Loading timings data..."
+              : "No timings data available."}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
 
   const getHeatmapColor = (count: number, maxCount: number): string => {
     const intensity = maxCount > 0 ? count / maxCount : 0;

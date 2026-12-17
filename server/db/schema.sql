@@ -195,6 +195,19 @@ ALTER TABLE assignments
 ALTER TABLE assignment_problems
   ADD COLUMN library_id INT REFERENCES libraries(library_id) ON DELETE SET NULL;
 
+-- A problem can link several libraries, concatenated in `position` order when
+-- grading. assignment_problems.library_id above is the legacy single link and
+-- is only used as a fallback when a problem has no rows here.
+CREATE TABLE assignment_problem_libraries (
+  assignment_id INT NOT NULL,
+  problem_id    INT NOT NULL,
+  library_id    INT NOT NULL REFERENCES libraries(library_id) ON DELETE CASCADE,
+  position      INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (assignment_id, problem_id, library_id),
+  FOREIGN KEY (assignment_id, problem_id)
+    REFERENCES assignment_problems(assignment_id, problem_id) ON DELETE CASCADE
+);
+
 CREATE TABLE schema_libraries (
   schema_library_id SERIAL PRIMARY KEY,
   instructor_id INT NOT NULL,
@@ -310,6 +323,7 @@ CREATE TABLE submissions (
 
 CREATE INDEX idx_submissions_status ON submissions(status);
 CREATE INDEX idx_submissions_student_assignment ON submissions(assignment_id, student_id, submitted_at DESC);
+CREATE INDEX idx_submissions_student_assignment_problem ON submissions(assignment_id, student_id, problem_id, submitted_at DESC);
 
 CREATE TABLE submission_results (
   submission_id     INT NOT NULL REFERENCES submissions(submission_id) ON DELETE CASCADE,

@@ -20,6 +20,11 @@ const CodeEditorBase: React.FC<CodeEditorBaseProps> = ({
     null
   );
   const [language, setLanguage] = useState(defaultLanguage);
+  // Monaco is created once, so its change listener must not capture the
+  // first render's onChange: callers close over state (other languages' code,
+  // edit mode) that would otherwise be stale and silently overwrite edits.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   useEffect(() => {
     if (editorRef.current && !monacoInstance.current) {
@@ -51,9 +56,7 @@ const CodeEditorBase: React.FC<CodeEditorBaseProps> = ({
         if (monacoInstance.current) {
           const value = monacoInstance.current.getValue();
 
-          if (onChange) {
-            onChange(value);
-          }
+          onChangeRef.current?.(value);
         }
       });
 
@@ -64,6 +67,8 @@ const CodeEditorBase: React.FC<CodeEditorBaseProps> = ({
         }
       };
     }
+    // Created once; value and language are synced by the effects below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

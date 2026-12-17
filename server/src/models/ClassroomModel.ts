@@ -1,7 +1,5 @@
 import pool from "../config/db";
 import logger from "../config/logger";
-import { systemEventEmitter } from "../services/statistics/emitter";
-import { StudentEnrolledEvent } from "../services/statistics/events";
 import { Classroom, ClassroomStudent, Assignment } from "../types";
 import { getAssignmentsForClassroom, getAssignmentsForStudentClassroom, studentVisibleAssignmentSql } from "./AssignmentModel";
 
@@ -377,17 +375,6 @@ export const joinClassroom = async (studentId: number, code: string): Promise<vo
       { functionName, studentId, classroomId, enrollmentId },
       `Student ${studentId} enrolled in classroom ${classroomId}.`
     );
-
-    const enrolledEvent: StudentEnrolledEvent = {
-      type: "STUDENT_ENROLLED",
-      timestamp: new Date().toISOString(),
-      payload: {
-        enrollmentId,
-        classroomId,
-        studentId,
-      },
-    };
-    systemEventEmitter.emit("STUDENT_ENROLLED", enrolledEvent.payload);
 
   } catch (error) {
     logger.error(

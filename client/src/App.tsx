@@ -13,9 +13,7 @@ import Profile from "./pages/shared/Profile";
 import InstructorLayout from "./layouts/InstructorLayout";
 import InstructorDashboard from "./pages/instructor/InstructorDashboard";
 import InstructorClassroom from "./pages/instructor/InstructorClassroom";
-import ClassroomAnalytics from "./pages/instructor/ClassroomAnalytics";
 import InstructorAssignment from "./pages/instructor/InstructorAssignment";
-import AssignmentAnalytics from "./pages/instructor/AssignmentAnalytics";
 import ProblemCreation from "./pages/instructor/ProblemCreation";
 import ProblemSetCreation from "./pages/instructor/ProblemSetCreation";
 import LibraryCreation from "./pages/instructor/LibraryCreation";
@@ -70,7 +68,6 @@ const App = () => (
                 <Route path="create" element={<AssignmentCreation />} />
                 <Route path=":assignmentId">
                   <Route path="view" element={<InstructorAssignment />} />
-                  <Route path="analytics" element={<AssignmentAnalytics />} />
                   <Route path="attendance" element={<AttendanceReport />} />
                 </Route>
               </Route>
@@ -81,7 +78,6 @@ const App = () => (
                   <Route path="edit" element={<LiveQuizCreator />} />
                 </Route>
               </Route>
-              <Route path="analytics" element={<ClassroomAnalytics />} />
             </Route>
             <Route path="problems">
               <Route path="create" element={<ProblemCreation />} />

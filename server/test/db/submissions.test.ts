@@ -1,8 +1,7 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import pool from '../../src/config/db';
 import { createSubmission, AttemptLimitReachedError } from '../../src/models/SubmissionModel';
 import { finalizeAssignmentSubmission, sweep, submitVerdictKey } from '../../src/services/grading/Finalizer';
-import { systemEventEmitter } from '../../src/services/statistics/emitter';
 import { fakeRedis } from '../helpers/fakeRedis';
 import { createAssignment, one, verdictFor, AssignmentFixture } from '../helpers/fixtures';
 
@@ -14,9 +13,6 @@ const attempts = async (fx: AssignmentFixture) =>
 
 const passAll = (fx: AssignmentFixture) => verdictFor(fx.testCaseIds, [true, true, true], [true, true, false]);
 
-const completedEvents: any[] = [];
-systemEventEmitter.on('SUBMISSION_COMPLETED', (e: any) => completedEvents.push(e.payload));
-afterEach(() => { completedEvents.length = 0; });
 
 describe('attempt limits', () => {
   it('refuses a submission past max_submissions', async () => {
@@ -44,7 +40,7 @@ describe('attempt limits', () => {
 });
 
 describe('finalizeAssignmentSubmission', () => {
-  it('stores results, grades, and announces exactly once under concurrent callers', async () => {
+  it('stores results and grades exactly once under concurrent callers', async () => {
     const fx = await createAssignment();
     const id = await submit(fx);
     const raw = passAll(fx);
@@ -54,11 +50,6 @@ describe('finalizeAssignmentSubmission', () => {
     expect(row).toMatchObject({ status: 'completed', passed_tests: 3, total_tests: 3 });
     expect(Number(row.auto_score)).toBeGreaterThan(0);
     expect(Number((await one(`SELECT count(*) FROM submission_results WHERE submission_id = $1`, [id])).count)).toBe(3);
-    const mine = completedEvents.filter((e) => e.submissionId === id);
-    expect(mine).toHaveLength(1);
-    // The status route had no auth, so this used to be 0.
-    expect(mine[0].studentId).toBe(fx.student.roleId);
-    expect(mine[0].publicTotalTests).toBe(2);
   });
 
   it('gives the attempt back on a compile error', async () => {
@@ -68,7 +59,7 @@ describe('finalizeAssignmentSubmission', () => {
     await finalizeAssignmentSubmission(id, JSON.stringify({ status: 'compile_error', error: { errorMessage: 'bad' } }));
     expect((await one(`SELECT status FROM submissions WHERE submission_id = $1`, [id])).status).toBe('error');
     expect(await attempts(fx)).toBe(0);
-    expect(completedEvents).toHaveLength(0);
+    expect((await one(`SELECT auto_score FROM submissions WHERE submission_id = $1`, [id])).auto_score).toBeNull();
   });
 
   it('gives the attempt back when the judge fails', async () => {

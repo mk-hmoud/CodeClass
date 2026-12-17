@@ -14,7 +14,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 
 const FEATURES = [
   { icon: Zap, label: "Multi-language code execution", desc: "Python, C++, and JavaScript, run in isolated sandboxes." },
-  { icon: BarChart3, label: "Automated grading", desc: "Test-case results and classroom performance analytics." },
+  { icon: BarChart3, label: "Automated grading", desc: "Every submission is run against the test cases and scored automatically." },
   { icon: Users, label: "Classroom management", desc: "Classrooms, assignments, and per-student tracking." },
 ];
 

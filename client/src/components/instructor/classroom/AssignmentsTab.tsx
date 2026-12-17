@@ -2,14 +2,13 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Plus, Eye, BarChart2, Trash2, MoreHorizontal,
+  Plus, Eye, Trash2, MoreHorizontal,
   Clock, CheckCircle, AlertCircle, BookOpen,
 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useNavigate } from "react-router-dom";
@@ -94,10 +93,6 @@ const AssignmentRow = ({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => navigate(`/instructor/classrooms/${classroomId}/assignments/${assignment.assignmentId}/analytics`)}>
-              <BarChart2 size={13} className="mr-2" />Statistics
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
               onClick={() => onDelete(assignment.assignmentId)}

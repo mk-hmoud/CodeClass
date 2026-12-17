@@ -7,7 +7,7 @@ import logger from '../config/logger';
 const SUPERVISOR_INSTRUCTOR = { email: 'ckalyoncu@eul.edu.tr', password: 'eul12345!', first_name: 'Cem', last_name: 'Kalyoncu' };
 const SUPERVISOR_STUDENT = { email: '20001000@eul.edu.tr', password: 'eul12345!', first_name: 'Student', last_name: 'Test' };
 
-// A couple of extra students so the classroom/analytics screens don't look empty.
+// A couple of extra students so the classroom screens don't look empty.
 const EXTRA_STUDENTS = [
   { email: '20001001@eul.edu.tr', first_name: 'Alex', last_name: 'Johnson' },
   { email: '20001002@eul.edu.tr', first_name: 'Sam', last_name: 'Lee' },

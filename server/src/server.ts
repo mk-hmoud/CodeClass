@@ -17,8 +17,6 @@ import JudgeRoutes from './routes/JudgeRoutes';
 import SubmissionRoutes from './routes/SubmissionRoutes';
 import ExportRoutes from './routes/ExportRoutes';
 import cors from 'cors';
-import { AssignmentStatisticsService } from './services/statistics/AssignmentAnlaysis/AssignmentStatistics';
-import { ClassroomStatisticsService } from './services/statistics/ClassroomAnalysis/calculator';
 import { startFinalizer } from './services/grading/Finalizer';
 
 import logger from './config/logger';
@@ -84,8 +82,6 @@ runMigrations(pool)
     app.listen(port, () => {
       logger.info(`Server running at http://localhost:${port}!`);
     });
-    AssignmentStatisticsService.getInstance();
-    ClassroomStatisticsService.getInstance();
     startFinalizer();
   })
   .catch((err) => {

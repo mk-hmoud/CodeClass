@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Users, BookOpen, Calendar, BarChart2, ArrowLeft, Copy, Check } from "lucide-react";
+import { Users, BookOpen, Calendar, ArrowLeft, Copy, Check } from "lucide-react";
 import { motion } from "framer-motion";
 
 import AssignmentsTab from "@/components/instructor/classroom/AssignmentsTab";
@@ -163,15 +163,6 @@ const InstructorClassroom = () => {
                     <span style={{ color: accent }}>{classroom.code}</span>
                   </button>
                 )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => navigate(`/instructor/classrooms/${classroomId}/analytics`)}
-                  className="gap-1.5"
-                >
-                  <BarChart2 size={14} />
-                  Analytics
-                </Button>
               </div>
             </div>
           </motion.div>

@@ -1,5 +1,5 @@
 import apiClient from './APIclient';
-import { Assignment, AssignmentAnalyticsPayload, ProblemProgress } from '../types/Assignment';
+import { Assignment, ProblemProgress } from '../types/Assignment';
 import { FullSubmission } from '../types/Submission';
 
 export const createAssignment = async (assignmentData: any): Promise<Assignment> => {
@@ -115,19 +115,3 @@ export async function releaseGrades(assignmentId: number): Promise<{ grades_rele
   );
   return data.data;
 }
-
-export const getAssignmentAnalytics = async (
-  assignmentId: string | number
-): Promise<AssignmentAnalyticsPayload> => {
-  try {
-    const response = await apiClient.get<{
-      data: AssignmentAnalyticsPayload;
-    }>(`/assignments/${assignmentId}/analytics`, {
-      headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-    });
-    return response.data.data;
-  } catch (error) {
-    console.error("Error fetching assignment analytics:", error);
-    throw error;
-  }
-};

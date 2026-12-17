@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   MoreVertical, Trash2, Clock, Calendar, BookOpen,
-  BarChart2, ArrowLeft, Zap, ClipboardCheck, Megaphone, Eye,
+  ArrowLeft, Zap, ClipboardCheck, Megaphone, Eye,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -209,14 +209,6 @@ const InstructorAssignment: React.FC = () => {
                   onClick={() => navigate(`/instructor/classrooms/${classroomId}/assignments/${assignmentId}/attendance`)}
                 >
                   <ClipboardCheck size={14} />Attendance
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-1.5"
-                  onClick={() => navigate(`/instructor/classrooms/${classroomId}/assignments/${assignmentId}/analytics`)}
-                >
-                  <BarChart2 size={14} />Analytics
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>

@@ -9,8 +9,6 @@ import { getAssignmentTestCases, getProblemOutputTypeForAssignment } from '../..
 import { getLibraryCodeForAssignment } from '../../models/LibraryModel';
 import { createSubmission, AttemptLimitReachedError, storeSubmissionFiles, getSubmissionStudentId, getSubmissionOutcome } from '../../models/SubmissionModel';
 import { assembleSystemsJob } from '../../services/systems/runnerJob';
-import { systemEventEmitter } from '../../services/statistics/emitter';
-import { SubmissionCreatedEvent } from '../../services/statistics/events';
 import { canStudentAccessAssignment, getSubmissionAttemptCount, getAssignmentRuntime, resolveAssignmentProblemId } from '../../models/AssignmentModel';
 import { finalizeAssignmentSubmission, interpretSubmitVerdict, submitVerdictKey } from '../../services/grading/Finalizer';
 
@@ -104,13 +102,6 @@ export const submitHandler = async (req: Request, res: Response): Promise<void> 
       { fn: functionName, submissionId, assignmentId, studentId },
       `Created submission ${submissionId}`
     );
-
-    const createdEvent: SubmissionCreatedEvent = {
-      type: 'SUBMISSION_CREATED',
-      timestamp: new Date().toISOString(),
-      payload: { submissionId, assignmentId, studentId }
-    };
-    systemEventEmitter.emit('SUBMISSION_CREATED', createdEvent.payload);
 
   } catch (err) {
     if (err instanceof AttemptLimitReachedError) {

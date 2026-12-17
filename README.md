@@ -1,6 +1,6 @@
 # CodeClass
 
-CodeClass is a classroom platform for programming courses. Instructors write problems, group them into assignments and live quizzes, and see analytics. Students solve problems in an in-browser editor and have their code judged against the test cases in isolated sandboxes.
+CodeClass is a classroom platform for programming courses. Instructors write problems and group them into assignments and live quizzes. Students solve problems in an in-browser editor and have their code judged against the test cases in isolated sandboxes.
 
 ## How it fits together
 

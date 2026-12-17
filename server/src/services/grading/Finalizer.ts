@@ -12,7 +12,6 @@ import {
   saveQuizSubmissionResults,
 } from "../../models/QuizSubmissionModel";
 import { calculateGrade } from "./Grader";
-import { systemEventEmitter } from "../statistics/emitter";
 
 /**
  * Turns judge verdicts into stored results and grades.
@@ -164,23 +163,6 @@ export const finalizeAssignmentSubmission = async (submissionId: number, raw: st
   } catch (err) {
     logger.error({ fn, submissionId, error: err }, `Error calculating grade: ${err}`);
   }
-
-  const publicTotal = v.totalTests - (metrics.privateTestsTotal ?? 0);
-  systemEventEmitter.emit("SUBMISSION_COMPLETED", {
-    submissionId,
-    assignmentId: claimed.assignmentId,
-    studentId: claimed.studentId,
-    score: v.totalTests > 0 ? (v.passedTests / v.totalTests) * 100 : 0,
-    passedTests: v.passedTests,
-    totalTests: v.totalTests,
-    publicPassedTests: v.passedTests - (metrics.privatePassedTests ?? 0),
-    publicTotalTests: publicTotal,
-    privatePassedTests: metrics.privatePassedTests ?? 0,
-    privateTotalTests: metrics.privateTestsTotal ?? 0,
-    averageRuntime: metrics.averageRuntime ?? 0,
-    status: "completed",
-    testResults: v.testResults,
-  });
 };
 
 /** Quiz counterpart of finalizeAssignmentSubmission; same guarantees. */

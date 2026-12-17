@@ -1,10 +1,10 @@
 import logger from '../config/logger';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../config/jwt';
 import { getMaintenanceMode } from '../models/SystemSettingsModel';
 import { getMustChangePassword } from '../models/AuthModel';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_secret_key';
 
 
 declare global {
@@ -56,7 +56,7 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
     logger.trace({ fn }, "Extracted token from Authorization header");
     
     
-    const decoded = jwt.verify(token, JWT_SECRET) as {
+    const decoded = jwt.verify(token, getJwtSecret()) as {
       id: number;
       email: string;
       first_name?: string;

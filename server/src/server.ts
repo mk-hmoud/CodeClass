@@ -21,6 +21,15 @@ import { AssignmentStatisticsService } from './services/statistics/AssignmentAnl
 import { ClassroomStatisticsService } from './services/statistics/ClassroomAnalysis/calculator';
 
 import logger from './config/logger';
+import { getJwtSecret } from './config/jwt';
+
+// Fail at boot, not at the first login, when the token secret is missing.
+try {
+  getJwtSecret();
+} catch (err) {
+  logger.fatal({ fn: 'startup' }, (err as Error).message);
+  process.exit(1);
+}
 
 const app = express();
 const port = process.env.PORT || 5000;

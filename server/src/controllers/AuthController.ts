@@ -1,11 +1,11 @@
 import logger from '../config/logger';
 import { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../config/jwt';
 import { createUser, findUserByEmail, findUserById, validateUserPassword, setOwnPassword } from '../models/AuthModel';
 import bcrypt from 'bcrypt';
 import { getMaintenanceMode } from '../models/SystemSettingsModel';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_secret_key';
 const TOKEN_EXPIRY = '24h';
 
 
@@ -74,7 +74,7 @@ export const login: RequestHandler = async (req, res, next) => {
         role_id: user.role_id,
         must_change_password: user.must_change_password,
       },
-      JWT_SECRET,
+      getJwtSecret(),
       { expiresIn: TOKEN_EXPIRY }
     );
     logger.info({ fn: functionName, email }, `Login successful for email: ${email}`);
@@ -114,7 +114,7 @@ export const validateToken: RequestHandler = async (req, res, next) => {
       return;
     }
     logger.debug({ fn: functionName }, 'Verifying token...');
-    const decoded = jwt.verify(token, JWT_SECRET) as { id: number; role_id: number };
+    const decoded = jwt.verify(token, getJwtSecret()) as { id: number; role_id: number };
     const user = await findUserById(decoded.id);
     if (!user) {
       logger.warn(
@@ -216,7 +216,7 @@ export const changeOwnPassword: RequestHandler = async (req, res) => {
         role_id: user.role_id,
         must_change_password: false,
       },
-      JWT_SECRET,
+      getJwtSecret(),
       { expiresIn: TOKEN_EXPIRY }
     );
 

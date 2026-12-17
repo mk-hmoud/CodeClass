@@ -154,11 +154,14 @@ export const submitProblemController = async (req: Request, res: Response): Prom
 
     const submissionId = await createQuizSubmission(sessionId, quizProblemId, languageId, code);
 
-    await redisClient.hSet(`judge:${submissionId}`, {
+    // Quiz submissions number from their own sequence, so a bare id collides
+    // with the assignment submission of the same number in the judge's keys.
+    const jobId = `quiz-${submissionId}`;
+    await redisClient.hSet(`judge:${jobId}`, {
       data: JSON.stringify({ code, language, testCases, mode: "submit" }),
       createdAt: Date.now().toString(),
     });
-    await redisClient.lPush("judge:queue", submissionId.toString());
+    await redisClient.lPush("judge:queue", jobId);
 
     logger.info({ fn, submissionId, sessionId, quizProblemId }, "Quiz problem enqueued");
     res.status(202).json({
@@ -197,7 +200,7 @@ export const getQuizSubmitStatusController = async (req: Request, res: Response)
       return;
     }
 
-    const raw = await redisClient.get(`judge:submit:verdict:${submissionId}`);
+    const raw = await redisClient.get(`judge:submit:verdict:quiz-${submissionId}`);
     if (raw === null) {
       res.status(200).json({ status: "pending" } as JudgeVerdict);
       return;

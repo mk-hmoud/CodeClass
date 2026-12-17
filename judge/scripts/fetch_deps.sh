@@ -11,14 +11,14 @@ mkdir -p "$DEPS_DIR"
 
 if [ ! -d "$DEPS_DIR/json/.git" ]; then
   echo "Fetching nlohmann/json $JSON_VERSION..."
-  git clone --quiet --depth 1 --branch "$JSON_VERSION" https://github.com/nlohmann/json.git "$DEPS_DIR/json"
+  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$JSON_VERSION" https://github.com/nlohmann/json.git "$DEPS_DIR/json"
 else
   echo "nlohmann/json already present."
 fi
 
 if [ ! -d "$DEPS_DIR/hiredis/.git" ]; then
   echo "Fetching hiredis $HIREDIS_VERSION..."
-  git clone --quiet --depth 1 --branch "$HIREDIS_VERSION" https://github.com/redis/hiredis.git "$DEPS_DIR/hiredis"
+  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$HIREDIS_VERSION" https://github.com/redis/hiredis.git "$DEPS_DIR/hiredis"
 else
   echo "hiredis already present."
 fi

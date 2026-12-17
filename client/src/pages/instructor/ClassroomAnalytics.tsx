@@ -9,7 +9,7 @@ import ProgressTrendsTab from "@/components/instructor/classroom/analytics/Progr
 import { ClassroomAnalyticsPayload } from "@/types/Classroom";
 import { getClassroomAnalytics } from "@/services/ClassroomService";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, ArrowLeft } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const ClassroomAnalytics = () => {

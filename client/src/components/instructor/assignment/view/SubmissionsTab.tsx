@@ -16,6 +16,7 @@ interface SubmissionsTabProps {
 
 const SubmissionsTab: React.FC<SubmissionsTabProps> = ({
   submissions,
+  onGraded,
   formatDate,
   assignmentTitle = "Assignment",
   assignmentDescription,

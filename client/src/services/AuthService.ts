@@ -10,7 +10,7 @@ interface SignupData {
   name: string;
   email: string;
   password: string;
-  role: "instructor" | "student";
+  role: "admin" | "instructor" | "student";
 }
 
 export const MUST_CHANGE_PASSWORD_KEY = "mustChangePassword";
@@ -24,7 +24,7 @@ interface AuthResponse {
   user?: {
     id: string;
     email: string;
-    role: "instructor" | "student";
+    role: "admin" | "instructor" | "student";
     name?: string;
     mustChangePassword?: boolean;
   };

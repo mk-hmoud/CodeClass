@@ -42,7 +42,7 @@ const SchemaLibraryCreation = () => {
 
   const onSubmit = async (data: FormValues) => {
     try {
-      await createSchemaLibrary(data);
+      await createSchemaLibrary({ name: data.name, description: data.description, setupSql: data.setupSql });
       toast.success(`Schema library "${data.name}" created successfully`);
       navigate("/instructor/dashboard");
     } catch (error) {

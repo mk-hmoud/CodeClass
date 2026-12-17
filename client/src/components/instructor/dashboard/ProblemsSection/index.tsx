@@ -73,7 +73,8 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
   const toggleSelect = (id: number) =>
     setSelectedIds((prev) => {
       const n = new Set(prev);
-      n.has(id) ? n.delete(id) : n.add(id);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
       return n;
     });
 
@@ -92,7 +93,8 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
         prev.map((p) => {
           if (!idSet.has(p.problemId)) return p;
           const cur = new Set(p.collectionIds ?? []);
-          add ? cur.add(collectionId) : cur.delete(collectionId);
+          if (add) cur.add(collectionId);
+          else cur.delete(collectionId);
           return { ...p, collectionIds: [...cur] };
         })
       );

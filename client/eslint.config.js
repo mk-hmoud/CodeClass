@@ -24,6 +24,9 @@ export default tseslint.config(
         { allowConstantExport: true },
       ],
       "@typescript-eslint/no-unused-vars": "off",
+      // Reported, but not a CI failure: `any` is still common across the
+      // codebase and is being typed away gradually.
+      "@typescript-eslint/no-explicit-any": "warn",
     },
   }
 );

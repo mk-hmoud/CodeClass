@@ -83,7 +83,8 @@ const ProblemSetBuilder: React.FC<Props> = ({ value, onChange, languages, hasGro
   const toggleExpand = (problemId: number) =>
     setExpanded((prev) => {
       const n = new Set(prev);
-      n.has(problemId) ? n.delete(problemId) : n.add(problemId);
+      if (n.has(problemId)) n.delete(problemId);
+      else n.add(problemId);
       return n;
     });
 
@@ -206,7 +207,8 @@ const ProblemSetBuilder: React.FC<Props> = ({ value, onChange, languages, hasGro
                         if (already) return;
                         setPicked((prev) => {
                           const n = new Set(prev);
-                          n.has(p.problemId) ? n.delete(p.problemId) : n.add(p.problemId);
+                          if (n.has(p.problemId)) n.delete(p.problemId);
+                          else n.add(p.problemId);
                           return n;
                         });
                       }}

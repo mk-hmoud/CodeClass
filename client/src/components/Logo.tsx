@@ -1,6 +1,6 @@
 import { Brackets } from "lucide-react";
 
-const Logo = ({}: {}) => {
+const Logo = () => {
   return (
     <div className="flex items-center gap-2">
       <Brackets className="text-primary h-8 w-8" />

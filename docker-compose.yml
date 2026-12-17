@@ -1,6 +1,15 @@
+# Container logs are capped at 3 x 20 MB per service; Docker keeps them forever
+# otherwise.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "3"
+
 services:
 
   db:
+    logging: *logging
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -17,6 +26,7 @@ services:
 
   # Daily database dumps into ./backups, kept BACKUP_KEEP_DAYS (default 30).
   backup:
+    logging: *logging
     image: postgres:16-alpine
     restart: unless-stopped
     # Write the dumps as the checkout's owner, not root, so they can be copied
@@ -37,6 +47,7 @@ services:
         condition: service_healthy
 
   redis:
+    logging: *logging
     image: redis:7-alpine
     restart: unless-stopped
     volumes:
@@ -48,6 +59,7 @@ services:
       retries: 10
 
   server:
+    logging: *logging
     build:
       context: ./server
     restart: unless-stopped
@@ -68,6 +80,7 @@ services:
       retries: 10
 
   client:
+    logging: *logging
     build:
       context: ./client
     restart: unless-stopped
@@ -78,6 +91,7 @@ services:
         condition: service_healthy
 
   judge:
+    logging: *logging
     build:
       context: ./judge
     restart: unless-stopped

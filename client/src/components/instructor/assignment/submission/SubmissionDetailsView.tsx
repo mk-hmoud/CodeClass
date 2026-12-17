@@ -14,6 +14,7 @@ import { TestResult } from "@/types/TestCase";
 import { FullSubmission } from "@/types/Submission";
 import { updateManualGrade } from "@/services/GradesService";
 import type { GradedSubmission } from "@/types/Submission";
+import { safeImageUrl } from "@/lib/safeImageUrl";
 
 interface SubmissionDetailsViewProps {
   assignmentScore: number;
@@ -112,7 +113,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
                   className="group relative w-full flex justify-center border border-border rounded-md bg-checkerboard p-4 hover:border-primary/50 transition-colors"
                 >
                   <img
-                    src={result.actual}
+                    src={safeImageUrl(result.actual)}
                     alt="Program output"
                     className="rounded"
                     style={{ minWidth: 120, minHeight: 120, maxWidth: "100%", imageRendering: "pixelated" }}
@@ -404,7 +405,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
           {lightboxImage && (
             <div className="bg-checkerboard rounded-md flex items-center justify-center p-4 max-h-[80vh] overflow-auto">
               <img
-                src={lightboxImage}
+                src={safeImageUrl(lightboxImage)}
                 alt="Produced output, full size"
                 className="rounded shadow-sm"
                 style={{ width: "min(640px, 85vw)", height: "auto", imageRendering: "pixelated" }}
@@ -412,7 +413,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
             </div>
           )}
           <a
-            href={lightboxImage ?? undefined}
+            href={safeImageUrl(lightboxImage)}
             download="output.png"
             className="absolute left-4 top-4 inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md bg-background/90 border border-border hover:bg-muted transition-colors"
           >

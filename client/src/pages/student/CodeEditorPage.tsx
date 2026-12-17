@@ -34,6 +34,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { useIsCompactLayout } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import SystemsEditorPane, { SystemsEditorPaneHandle } from "./SystemsEditorPane";
+import { safeImageUrl } from "@/lib/safeImageUrl";
 
 const POLL_INTERVAL = 1000;
 const AUTO_SAVE_INTERVAL = 30000;
@@ -582,7 +583,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
                         onClick={() => setLightboxImage(result.actual!)}
                         className="w-6 h-6 rounded border border-border overflow-hidden bg-checkerboard shrink-0 hover:ring-2 hover:ring-primary/50 transition-shadow"
                       >
-                        <img src={result.actual} alt="" className="w-full h-full object-cover" style={{ imageRendering: "pixelated" }} />
+                        <img src={safeImageUrl(result.actual)} alt="" className="w-full h-full object-cover" style={{ imageRendering: "pixelated" }} />
                       </button>
                     ) : result.status === "passed" ? (
                       <CheckCircle size={14} />
@@ -694,7 +695,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
                       className="group relative w-full border border-border rounded-md p-2 bg-checkerboard flex justify-center hover:border-primary/50 transition-colors"
                     >
                       <img
-                        src={activeTestResult.actual}
+                        src={safeImageUrl(activeTestResult.actual)}
                         alt="Program output"
                         className="rounded"
                         style={{ minWidth: 120, minHeight: 120, maxWidth: "100%", imageRendering: "pixelated" }}
@@ -1078,7 +1079,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
           {lightboxImage && (
             <div className="bg-checkerboard rounded-md flex items-center justify-center p-4 max-h-[80vh] overflow-auto">
               <img
-                src={lightboxImage}
+                src={safeImageUrl(lightboxImage)}
                 alt="Produced output, full size"
                 className="rounded shadow-sm"
                 style={{ width: "min(640px, 85vw)", height: "auto", imageRendering: "pixelated" }}
@@ -1086,7 +1087,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
             </div>
           )}
           <a
-            href={lightboxImage ?? undefined}
+            href={safeImageUrl(lightboxImage)}
             download="output.png"
             className="absolute left-4 top-4 inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md bg-background/90 border border-border hover:bg-muted transition-colors"
           >

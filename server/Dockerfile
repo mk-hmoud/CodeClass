@@ -19,6 +19,9 @@ COPY package*.json ./
 RUN npm install --omit=dev
 
 COPY --from=builder /app/dist ./dist
+# schema.sql and migrations/ are applied by the server at startup (config/migrate.ts).
+COPY db/schema.sql ./db/schema.sql
+COPY db/migrations ./db/migrations
 
 ENV NODE_ENV=production
 

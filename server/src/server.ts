@@ -23,6 +23,8 @@ import { startFinalizer } from './services/grading/Finalizer';
 
 import logger from './config/logger';
 import { getJwtSecret } from './config/jwt';
+import pool from './config/db';
+import { runMigrations } from './config/migrate';
 
 // Fail at boot, not at the first login, when the token secret is missing.
 try {
@@ -76,10 +78,17 @@ app.use('/api/submissions', SubmissionRoutes);
 
 app.use('/api/export', ExportRoutes);
 
-app.listen(port, () => {
-  logger.info(`Server running at http://localhost:${port}!`);
-});
-
-AssignmentStatisticsService.getInstance();
-ClassroomStatisticsService.getInstance();
-startFinalizer();
+// Bring the schema up to date before taking any traffic.
+runMigrations(pool)
+  .then(() => {
+    app.listen(port, () => {
+      logger.info(`Server running at http://localhost:${port}!`);
+    });
+    AssignmentStatisticsService.getInstance();
+    ClassroomStatisticsService.getInstance();
+    startFinalizer();
+  })
+  .catch((err) => {
+    logger.fatal({ fn: 'startup', error: (err as Error).message }, `Database migration failed, not starting: ${(err as Error).message}`);
+    process.exit(1);
+  });

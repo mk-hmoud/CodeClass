@@ -37,6 +37,28 @@ namespace
 
     const char *const CONTAINER_LABEL = "codeclass.judge=1";
 
+    // Optional OCI runtime for the sandboxes, e.g. "runsc" for gVisor, which
+    // gives each run its own user-space kernel so an escape does not reach
+    // the host's. Must be registered with the Docker daemon. Unset = runc.
+    const std::string &sandboxRuntime()
+    {
+        static const std::string runtime = []
+        {
+            const char *v = std::getenv("JUDGE_SANDBOX_RUNTIME");
+            std::string r = v ? v : "";
+            for (char c : r)
+                if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_' && c != '.')
+                {
+                    LOG_ERROR("Ignoring invalid JUDGE_SANDBOX_RUNTIME '" << r << "'");
+                    return std::string();
+                }
+            if (!r.empty())
+                LOG_INFO("Sandbox containers will use the '" << r << "' runtime");
+            return r;
+        }();
+        return runtime;
+    }
+
     std::atomic<unsigned long> containerSeq{0};
 
     // Docker names allow [a-zA-Z0-9_.-]; job ids are nanoids or numbers, but be strict.
@@ -116,7 +138,7 @@ namespace
         ScopedTempFile outputFile("/tmp/judge_output_XXXXXX");
         inputFile.write(input);
 
-        const std::vector<std::string> args = {
+        std::vector<std::string> args = {
             "docker", "run",
             "--rm",
             "-i",
@@ -130,8 +152,10 @@ namespace
             "--memory=256m",
             "--memory-swap", "256m",
             "--cpus=0.5",
-            "--tmpfs", "/tmp:exec",
-            image};
+            "--tmpfs", "/tmp:exec"};
+        if (!sandboxRuntime().empty())
+            args.push_back("--runtime=" + sandboxRuntime());
+        args.push_back(image);
         // Built before fork: the child of a multi-threaded process should only
         // make async-signal-safe calls, so no allocation after fork().
         std::vector<char *> argv;

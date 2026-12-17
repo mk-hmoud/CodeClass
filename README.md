@@ -64,6 +64,7 @@ Needs Node 20, Docker, Redis, `g++` and `cmake`.
 | `JUDGE_RUN_QUEUE_LIMIT` (100) | server | Above this many waiting jobs, Run is refused; Submit still works |
 | `JUDGE_THREADS` (4 × cores) | judge | Concurrent sandboxes |
 | `JUDGE_CONTAINER_TIMEOUT_SECONDS` (300) | judge | Hard cap on one sandbox run |
+| `JUDGE_SANDBOX_RUNTIME` | judge | `runsc` runs the sandboxes under gVisor (install it once with `sudo ops/gvisor/install.sh`); empty uses Docker's default |
 | `BACKUP_KEEP_DAYS` (30), `BACKUP_UID`/`BACKUP_GID` (1000) | backup | Retention, and the owner of the dump files |
 | `VITE_API_URL` | client (build time) | `/api` behind the bundled nginx |
 

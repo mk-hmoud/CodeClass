@@ -104,6 +104,9 @@ services:
       # sandbox's own --cpus limit, so this needs tuning per host rather
       # than left at the aggressive default.
       JUDGE_THREADS: 8
+      # "runsc" runs every sandbox under gVisor (see ops/gvisor/install.sh).
+      # Empty = Docker's default runtime.
+      JUDGE_SANDBOX_RUNTIME: ${JUDGE_SANDBOX_RUNTIME:-}
     volumes:
       # Docker-out-of-Docker: share the host Docker socket so the judge
       # can spawn sandbox containers (judge-py, judge-cpp, judge-js) on the host

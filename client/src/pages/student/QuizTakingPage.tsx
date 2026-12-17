@@ -155,7 +155,7 @@ const QuizTakingPage: React.FC = () => {
     if (secondsLeft <= 0) {
       if (!autoSubmitRef.current) {
         autoSubmitRef.current = true;
-        handleSubmitQuiz(true);
+        handleSubmitQuizRef.current(true);
       }
       return;
     }
@@ -293,6 +293,10 @@ const QuizTakingPage: React.FC = () => {
       }
     }
   };
+
+  // The timer effect calls the latest version, with the current session.
+  const handleSubmitQuizRef = useRef(handleSubmitQuiz);
+  handleSubmitQuizRef.current = handleSubmitQuiz;
 
   // ── Problem status helpers ────────────────────────────────────────────────────
   const getProblemStatusIcon = (problem: Problem) => {

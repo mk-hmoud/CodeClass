@@ -112,8 +112,8 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
   const [descTab, setDescTab] = useState<"description" | "details">("description");
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
-  const supportedLanguages = assignment?.languages?.map((l) => l.language.name) ?? [];
-  const initialCodes = assignment?.languages?.map((l) => l.initial_code) ?? [];
+  const supportedLanguages = useMemo(() => assignment?.languages?.map((l) => l.language.name) ?? [], [assignment]);
+  const initialCodes = useMemo(() => assignment?.languages?.map((l) => l.initial_code) ?? [], [assignment]);
   const publicTestCases: TestCase[] = assignment?.problem?.testCases ?? [];
   const isImageAssignment = assignment?.problem?.outputType === "image";
   const isSystems = assignment?.problem?.runtime === "systems";
@@ -226,10 +226,10 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
   // Auto-save
   useEffect(() => {
     const interval = setInterval(() => {
-      if (saveStatus === "unsaved") doSave(true);
+      if (saveStatus === "unsaved") doSaveRef.current(true);
     }, AUTO_SAVE_INTERVAL);
     return () => clearInterval(interval);
-  }, [saveStatus, selectedLanguage]);
+  }, [saveStatus]);
 
   // Lock scroll
   useEffect(() => {
@@ -263,6 +263,9 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
       else toast.error("Failed to save code");
     }
   };
+  // The auto-save timer calls the latest doSave (current language and code).
+  const doSaveRef = useRef(doSave);
+  doSaveRef.current = doSave;
 
   const handleLanguageChange = useCallback((lang: string) => {
     const idx = supportedLanguages.indexOf(lang);

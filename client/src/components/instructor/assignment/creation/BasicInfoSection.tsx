@@ -63,12 +63,12 @@ const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({
   const imageLocked = singleProblem && primaryProblem?.outputType === "image";
   useEffect(() => {
     if (imageLocked) form.setValue("grading_method", "Manual");
-  }, [imageLocked]);
+  }, [imageLocked, form]);
 
   // Grade release only applies to auto-graded assignments.
   useEffect(() => {
     if (watchGradingMethod === "Manual") form.setValue("grade_release_mode", "immediate");
-  }, [watchGradingMethod]);
+  }, [watchGradingMethod, form]);
 
   const autofillFromProblem = () => {
     if (!primaryProblem) return;

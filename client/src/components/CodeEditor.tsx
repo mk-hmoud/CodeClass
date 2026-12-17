@@ -38,6 +38,8 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
   const monacoInstance = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   // Keep latest callbacks in refs so the Monaco listener never holds stale closures
   const onChangeRef = useRef(onChange);
+  const showButtonsRef = useRef(showButtons);
+  showButtonsRef.current = showButtons;
   const onRunCodeRef = useRef(onRunCode);
   useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
   useEffect(() => { onRunCodeRef.current = onRunCode; }, [onRunCode]);
@@ -71,7 +73,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
       monacoInstance.current.onDidChangeModelContent(() => {
         if (monacoInstance.current) {
           const value = monacoInstance.current.getValue();
-          if (!showButtons) {
+          if (!showButtonsRef.current) {
             onRunCodeRef.current(value);
           }
           onChangeRef.current?.(value);
@@ -83,6 +85,8 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
         monacoInstance.current = null;
       };
     }
+    // Created once; value and language are synced by the effects below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

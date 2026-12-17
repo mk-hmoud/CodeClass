@@ -49,12 +49,12 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
     defaultValues: { manualScore: submission.manualScore ?? 0, feedback: submission.feedback ?? "" },
   });
 
+  const watchedManualScore = form.watch("manualScore");
   useEffect(() => {
     if (gradingType === "Hybrid") {
-      const manualScore = form.watch("manualScore") ?? 0;
-      setCalculatedFinalScore(Math.round(((submission.autoScore ?? 0) + manualScore) / 2));
+      setCalculatedFinalScore(Math.round(((submission.autoScore ?? 0) + (watchedManualScore ?? 0)) / 2));
     }
-  }, [form.watch("manualScore"), submission.autoScore, gradingType]);
+  }, [watchedManualScore, submission.autoScore, gradingType]);
 
   const handleSubmitGrade = async (values: { manualScore: number; feedback: string }) => {
     try {

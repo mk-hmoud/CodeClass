@@ -2,6 +2,11 @@
 #include "Logger.h"
 #include "RedisHandler.h"
 
+#include <chrono>
+#include <ctime>
+#include <string>
+#include <thread>
+
 JudgeEngine::JudgeEngine(const std::string &redisHost, int redisPort, size_t numThreads)
     : judgeWorker_(),
       threadPool_(numThreads)
@@ -30,6 +35,18 @@ void JudgeEngine::start()
     }
     if (recoveredCount > 0)
         LOG_INFO("Recovered " << recoveredCount << " unfinished job(s)");
+
+    // Liveness for the server's /api/health: a key that lives 30s, refreshed
+    // every 10s. If the judge dies or wedges, it expires and health reports it.
+    std::thread([]
+                {
+        while (true)
+        {
+            REDIS()->set("judge:heartbeat", std::to_string(std::time(nullptr)));
+            REDIS()->expire("judge:heartbeat", 30);
+            std::this_thread::sleep_for(std::chrono::seconds(10));
+        } })
+        .detach();
 
     LOG_INFO("JudgeEngine starting main loop and listening for jobs.");
 

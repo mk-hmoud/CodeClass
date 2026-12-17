@@ -12,6 +12,7 @@ import AssignmentRoutes from './routes/AssignmentRoutes';
 import QuizRoutes from './routes/QuizRoutes';
 import LanguageRoutes from './routes/LanguageRoutes';
 import AuthRoutes from './routes/AuthRoutes';
+import HealthRoutes from './routes/HealthRoutes';
 import AdminRoutes from './routes/AdminRoutes';
 import JudgeRoutes from './routes/JudgeRoutes';
 import SubmissionRoutes from './routes/SubmissionRoutes';
@@ -66,6 +67,8 @@ app.use('/api/schema-libraries', SchemaLibraryRoutes);
 app.use('/api/groups', GroupRoutes);
 
 app.use('/api/attendance', AttendanceRoutes);
+
+app.use('/api/health', HealthRoutes);
 
 app.use('/api/auth', AuthRoutes);
 

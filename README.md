@@ -66,6 +66,10 @@ Needs Node 20, Docker, Redis, `g++` and `cmake`.
 | `JUDGE_CONTAINER_TIMEOUT_SECONDS` (300) | judge | Hard cap on one sandbox run |
 | `VITE_API_URL` | client (build time) | `/api` behind the bundled nginx |
 
+## Health and backups
+
+`GET /api/health` needs no login. It answers 200 when Postgres and Redis are reachable, the judge's heartbeat is fresh and no submission has waited more than 10 minutes, and 503 with a list of problems otherwise. Point an uptime monitor at it.
+
 ## Database changes
 
 `server/db/schema.sql` is the full current schema. Every change also gets a dated file in `server/db/migrations/`. The server applies new migration files at startup, in filename order, and records them in `schema_migrations`. When you change the schema:

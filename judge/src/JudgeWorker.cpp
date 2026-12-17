@@ -124,6 +124,8 @@ namespace
             "--label", CONTAINER_LABEL,
             "--read-only",
             "--network", "none",
+            "--cap-drop", "ALL",
+            "--security-opt", "no-new-privileges",
             "--pids-limit", "64",
             "--memory=256m",
             "--memory-swap", "256m",

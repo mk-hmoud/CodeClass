@@ -103,6 +103,12 @@ services:
     image: judge-sql
     profiles: ["runners"]
 
+  runner-systems:
+    build:
+      context: ./judge/docker_images/systems
+    image: judge-systems
+    profiles: ["runners"]
+
 volumes:
   db_data:
   redis_data:

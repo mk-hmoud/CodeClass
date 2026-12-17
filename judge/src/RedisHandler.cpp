@@ -1,6 +1,25 @@
 #include "RedisHandler.h"
 #include "Logger.h"
 #include <hiredis/hiredis.h>
+#include <cstdlib>
+
+namespace
+{
+    // hiredis contexts never recover once they hit an I/O error (Redis
+    // restarted, network blip), so every later command on them fails and the
+    // judge would sit idle forever. Exit instead and let the container restart
+    // policy bring up a fresh process; jobs that were mid-flight are recovered
+    // from the processing queue on startup. _Exit, not exit: other worker
+    // threads may still be using this handler, so static destructors must not run.
+    void dieIfBroken(redisContext *ctx, const char *op)
+    {
+        if (ctx && ctx->err)
+        {
+            LOG_ERROR("Redis connection broken during " << op << ": " << ctx->errstr << ". Exiting so the judge restarts.");
+            std::_Exit(1);
+        }
+    }
+}
 
 std::unique_ptr<RedisHandler> RedisHandler::instance_ = nullptr;
 
@@ -76,6 +95,7 @@ void RedisHandler::set(const std::string &key, const std::string &value)
     LOG_DEBUG("SET on command connection. Key: " << key);
     redisReply *reply = static_cast<redisReply *>(
         redisCommand(command_context_, "SET %b %b", key.data(), key.size(), value.data(), value.size()));
+    dieIfBroken(command_context_, "SET");
     if (reply)
     {
         if (reply->type == REDIS_REPLY_ERROR)
@@ -92,6 +112,7 @@ bool RedisHandler::expire(const std::string &key, int seconds)
     LOG_DEBUG("EXPIRE on command connection. Key: " << key);
     redisReply *reply = static_cast<redisReply *>(
         redisCommand(command_context_, "EXPIRE %s %d", key.c_str(), seconds));
+    dieIfBroken(command_context_, "EXPIRE");
     if (!reply)
     {
         LOG_ERROR("Redis EXPIRE command failed: no reply");
@@ -148,6 +169,7 @@ bool RedisHandler::brpoplpush(const std::string &source, const std::string &dest
     redisReply *reply = static_cast<redisReply *>(
         redisCommand(blocking_context_, "BRPOPLPUSH %s %s %d",
                      source.c_str(), destination.c_str(), timeout));
+    dieIfBroken(blocking_context_, "BRPOPLPUSH");
 
     if (!reply)
     {
@@ -180,6 +202,7 @@ void RedisHandler::lrem(const std::string &key, int count, const std::string &va
     std::lock_guard<std::mutex> lock(command_mutex_);
     redisReply *reply = static_cast<redisReply *>(
         redisCommand(command_context_, "LREM %s %d %b", key.c_str(), count, value.data(), value.size()));
+    dieIfBroken(command_context_, "LREM");
 
     if (reply)
         freeReplyObject(reply);
@@ -190,6 +213,7 @@ bool RedisHandler::hget(const std::string &key, const std::string &field, std::s
     std::lock_guard<std::mutex> lock(command_mutex_);
     redisReply *reply = static_cast<redisReply *>(
         redisCommand(command_context_, "HGET %s %s", key.c_str(), field.c_str()));
+    dieIfBroken(command_context_, "HGET");
 
     if (reply && reply->type == REDIS_REPLY_STRING)
     {
@@ -200,4 +224,25 @@ bool RedisHandler::hget(const std::string &key, const std::string &field, std::s
     if (reply)
         freeReplyObject(reply);
     return false;
+}
+
+bool RedisHandler::lmoveRightRight(const std::string &source, const std::string &destination, std::string &outValue)
+{
+    std::lock_guard<std::mutex> lock(command_mutex_);
+    redisReply *reply = static_cast<redisReply *>(
+        redisCommand(command_context_, "LMOVE %s %s RIGHT RIGHT", source.c_str(), destination.c_str()));
+    dieIfBroken(command_context_, "LMOVE");
+    bool moved = false;
+    if (reply && reply->type == REDIS_REPLY_STRING)
+    {
+        outValue = std::string(reply->str, reply->len);
+        moved = true;
+    }
+    else if (reply && reply->type == REDIS_REPLY_ERROR)
+    {
+        LOG_ERROR("Redis LMOVE failed: " << reply->str);
+    }
+    if (reply)
+        freeReplyObject(reply);
+    return moved;
 }

@@ -64,7 +64,10 @@ class JudgeWorker
 {
 public:
     explicit JudgeWorker();
+    // Always leaves a verdict (results or a system_error) for the job and
+    // never throws.
     void processSubmission(const std::string &jobId, const std::string &jsonSubmissionData);
+    static void killLeftoverContainers();
 
 private:
     Submission parseSubmission(const std::string &jsonSubmissionData);

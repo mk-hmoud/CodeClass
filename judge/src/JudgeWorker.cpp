@@ -4,6 +4,13 @@
 #include <sstream>
 #include <sys/wait.h>
 #include <fcntl.h>
+#include <atomic>
+#include <cctype>
+#include <csignal>
+#include <cstdio>
+#include <thread>
+#include <chrono>
+#include <vector>
 
 #include "JudgeWorker.h"
 #include "Logger.h"
@@ -14,145 +21,294 @@ using json = nlohmann::json;
 
 JudgeWorker::JudgeWorker() {}
 
-void JudgeWorker::processSubmission(const std::string &jobId,
-                                    const std::string &jsonSubmissionData)
+namespace
 {
-    // not used
-    Submission submission = parseSubmission(jsonSubmissionData);
-    LOG_INFO("Processing job " << jobId);
-
-    // The input is a json,meaning my parsing is useless.
-    json inputJson;
-    inputJson["language"] = submission.language;
-    inputJson["code"] = submission.code;
-    inputJson["libraryCode"] = submission.libraryCode;
-    inputJson["outputType"] = submission.outputType;
-    inputJson["testCases"] = json::array();
-    for (const auto &tc : submission.testCases)
+    // Hard cap on one sandbox container's whole run (build + every test). The
+    // runners enforce per-test timeouts themselves; this only catches a runner
+    // that hangs or a job that would otherwise hold a worker thread forever.
+    // Generous by default: a systems problem may build for 20s and then run
+    // each test for up to 10s.
+    int containerTimeoutSeconds()
     {
-        json tcJson;
-        tcJson["testCaseId"] = tc.test_case_id;
-        tcJson["input"] = tc.input;
-        tcJson["expectedOutput"] = tc.expected_output;
-        tcJson["isPublic"] = tc.is_public;
-        inputJson["testCases"].push_back(tcJson);
+        const char *v = std::getenv("JUDGE_CONTAINER_TIMEOUT_SECONDS");
+        int n = v ? std::atoi(v) : 0;
+        return n > 0 ? n : 300;
     }
-    // Systems jobs forward the server-assembled payload verbatim; everything
-    // else uses the field-by-field reconstruction above.
-    std::string inputStr = submission.runtime == "systems" && !submission.runnerInput.empty()
-                               ? submission.runnerInput
-                               : inputJson.dump();
 
-    try
+    const char *const CONTAINER_LABEL = "codeclass.judge=1";
+
+    std::atomic<unsigned long> containerSeq{0};
+
+    // Docker names allow [a-zA-Z0-9_.-]; job ids are nanoids or numbers, but be strict.
+    std::string containerNameFor(const std::string &jobId)
     {
-        std::cout << "inputStr: " << inputStr;
+        std::string safe;
+        for (char c : jobId)
+            safe += (std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-') ? c : '_';
+        return "judge-" + safe + "-" + std::to_string(::getpid()) + "-" + std::to_string(++containerSeq);
+    }
 
+    json systemError(const std::string &errorType, const std::string &message)
+    {
+        return json{{"status", "system_error"},
+                    {"error", {{"errorType", errorType}, {"errorMessage", message}, {"fullError", message}}}};
+    }
+
+    // Every job ends with a verdict, error or not: the server and the student's
+    // editor wait on this key, and without it they wait forever. When the mode
+    // could not be read, write both keys -- only the one being polled matters.
+    void writeVerdict(const std::string &jobId, const std::string &mode, const json &verdict)
+    {
+        const std::string body = verdict.dump();
+        std::vector<std::string> prefixes;
+        if (mode == "submit")
+            prefixes = {"judge:submit:verdict:"};
+        else if (mode == "run")
+            prefixes = {"judge:run:verdict:"};
+        else
+            prefixes = {"judge:submit:verdict:", "judge:run:verdict:"};
+        for (const auto &prefix : prefixes)
+        {
+            REDIS()->set(prefix + jobId, body);
+            REDIS()->expire(prefix + jobId, 3600);
+        }
+    }
+
+    // fork+exec a short docker CLI command (no shell) and wait for it.
+    void runDockerCommand(const std::vector<std::string> &args)
+    {
+        std::vector<char *> argv;
+        for (const auto &a : args)
+            argv.push_back(const_cast<char *>(a.c_str()));
+        argv.push_back(nullptr);
+        pid_t pid = fork();
+        if (pid == 0)
+        {
+            int devnull = open("/dev/null", O_WRONLY);
+            if (devnull >= 0)
+            {
+                dup2(devnull, STDOUT_FILENO);
+                dup2(devnull, STDERR_FILENO);
+            }
+            execvp("docker", argv.data());
+            _exit(127);
+        }
+        if (pid > 0)
+        {
+            int status = 0;
+            waitpid(pid, &status, 0);
+        }
+    }
+
+    struct ContainerRun
+    {
+        bool started = false;
+        bool timedOut = false;
+        int exitCode = -1;
+        std::string output;
+    };
+
+    // Runs one sandbox container with the job on stdin and returns its stdout.
+    ContainerRun runContainer(const std::string &image, const std::string &name, const std::string &input)
+    {
+        ContainerRun run;
         ScopedTempFile inputFile("/tmp/judge_input_XXXXXX");
         ScopedTempFile outputFile("/tmp/judge_output_XXXXXX");
+        inputFile.write(input);
 
-        inputFile.write(inputStr);
+        const std::vector<std::string> args = {
+            "docker", "run",
+            "--rm",
+            "-i",
+            "--name", name,
+            "--label", CONTAINER_LABEL,
+            "--read-only",
+            "--network", "none",
+            "--pids-limit", "64",
+            "--memory=256m",
+            "--memory-swap", "256m",
+            "--cpus=0.5",
+            "--tmpfs", "/tmp:exec",
+            image};
+        // Built before fork: the child of a multi-threaded process should only
+        // make async-signal-safe calls, so no allocation after fork().
+        std::vector<char *> argv;
+        for (const auto &a : args)
+            argv.push_back(const_cast<char *>(a.c_str()));
+        argv.push_back(nullptr);
+        const std::string inPath = inputFile.getPath();
+        const std::string outPath = outputFile.getPath();
 
         pid_t pid = fork();
         if (pid < 0)
         {
             LOG_ERROR("fork() failed: " << strerror(errno));
-            return;
+            return run;
         }
-        else if (pid == 0)
+        if (pid == 0)
         {
-            int inFd = open(inputFile.getPath().c_str(), O_RDONLY);
-            int outFd = open(outputFile.getPath().c_str(), O_WRONLY | O_TRUNC);
-
-            if (dup2(inFd, STDIN_FILENO) < 0 || dup2(outFd, STDOUT_FILENO) < 0)
-            {
-                std::cerr << "open() failed: " << strerror(errno) << "\n";
-                _exit(1);
-            }
+            int inFd = open(inPath.c_str(), O_RDONLY);
+            int outFd = open(outPath.c_str(), O_WRONLY | O_TRUNC);
+            if (inFd < 0 || outFd < 0 || dup2(inFd, STDIN_FILENO) < 0 || dup2(outFd, STDOUT_FILENO) < 0)
+                _exit(126);
             close(inFd);
             close(outFd);
-
-            const char *image = "judge-cpp:latest";
-            if (submission.runtime == "systems")
-                image = "judge-systems:latest";
-            else if (submission.language == "python")
-                image = "judge-py:latest";
-            else if (submission.language == "javascript" || submission.language == "typescript")
-                image = "judge-js:latest";
-            else if (submission.language == "c")
-                image = "judge-cpp:latest";
-            else if (submission.language == "sql")
-                image = "judge-sql:latest";
-
-            // exec() docker WITHOUT a shell
-            execlp("docker", "docker", "run",
-                   "--rm",
-                   "-i",
-                   "--read-only",
-                   "--network", "none",
-                   "--pids-limit", "64",
-                   "--tmpfs", "/tmp:exec",
-                   "--memory=256m",
-                   "--memory-swap", "256m",
-                   "--cpus=0.5",
-                   "--tmpfs", "/tmp:exec",
-                   image,
-                   (char *)nullptr);
-
-            std::cerr << "execlp(docker) failed: " << strerror(errno) << "\n";
-            _exit(1);
+            execvp("docker", argv.data());
+            _exit(127);
         }
-        else
+        run.started = true;
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(containerTimeoutSeconds());
+        int status = 0;
+        while (true)
         {
-            int status = 0;
-            if (waitpid(pid, &status, 0) < 0)
+            pid_t done = waitpid(pid, &status, WNOHANG);
+            if (done == pid)
+                break;
+            if (done < 0)
             {
                 LOG_ERROR("waitpid() failed: " << strerror(errno));
+                break;
             }
-            else if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+            if (std::chrono::steady_clock::now() >= deadline)
             {
-                LOG_WARNING("Docker exited with status "
-                            << (WIFEXITED(status)
-                                    ? WEXITSTATUS(status)
-                                    : -1));
+                // Killing only the docker CLI would leave the container running,
+                // so kill it by name, then reap the CLI.
+                run.timedOut = true;
+                LOG_WARNING("Container " << name << " exceeded " << containerTimeoutSeconds() << "s, killing it");
+                runDockerCommand({"docker", "kill", name});
+                kill(pid, SIGKILL);
+                waitpid(pid, &status, 0);
+                break;
             }
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+        run.exitCode = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+
+        std::ifstream outputStream(outPath);
+        run.output.assign((std::istreambuf_iterator<char>(outputStream)), std::istreambuf_iterator<char>());
+        return run;
+    }
+}
+
+void JudgeWorker::killLeftoverContainers()
+{
+    // A judge that crashed or was restarted can leave sandbox containers behind
+    // (the docker daemon keeps them running without the CLI). Their jobs are
+    // about to be re-queued, so stop the old copies first.
+    LOG_INFO("Killing any sandbox containers left over from a previous run");
+    std::string cmd = std::string("docker ps -q --filter label=") + CONTAINER_LABEL;
+    FILE *pipe = popen(cmd.c_str(), "r");
+    if (!pipe)
+        return;
+    char buf[128];
+    std::vector<std::string> ids;
+    while (fgets(buf, sizeof(buf), pipe))
+    {
+        std::string id(buf);
+        while (!id.empty() && (id.back() == '\n' || id.back() == '\r'))
+            id.pop_back();
+        if (!id.empty())
+            ids.push_back(id);
+    }
+    pclose(pipe);
+    for (const auto &id : ids)
+        runDockerCommand({"docker", "kill", id});
+    if (!ids.empty())
+        LOG_INFO("Killed " << ids.size() << " leftover container(s)");
+}
+
+void JudgeWorker::processSubmission(const std::string &jobId,
+                                    const std::string &jsonSubmissionData)
+{
+    LOG_INFO("Processing job " << jobId);
+
+    // Read the mode first, on its own, so even a job whose payload is
+    // otherwise malformed still gets an error verdict on the right key.
+    std::string mode;
+    try
+    {
+        mode = json::parse(jsonSubmissionData).value("mode", std::string(""));
+    }
+    catch (const std::exception &)
+    {
+    }
+
+    try
+    {
+        Submission submission = parseSubmission(jsonSubmissionData);
+
+        json inputJson;
+        inputJson["language"] = submission.language;
+        inputJson["code"] = submission.code;
+        inputJson["libraryCode"] = submission.libraryCode;
+        inputJson["outputType"] = submission.outputType;
+        inputJson["testCases"] = json::array();
+        for (const auto &tc : submission.testCases)
+        {
+            json tcJson;
+            tcJson["testCaseId"] = tc.test_case_id;
+            tcJson["input"] = tc.input;
+            tcJson["expectedOutput"] = tc.expected_output;
+            tcJson["isPublic"] = tc.is_public;
+            inputJson["testCases"].push_back(tcJson);
+        }
+        // Systems jobs forward the server-assembled payload verbatim; everything
+        // else uses the field-by-field reconstruction above.
+        std::string inputStr = submission.runtime == "systems" && !submission.runnerInput.empty()
+                                   ? submission.runnerInput
+                                   : inputJson.dump();
+
+        const char *image = "judge-cpp:latest";
+        if (submission.runtime == "systems")
+            image = "judge-systems:latest";
+        else if (submission.language == "python")
+            image = "judge-py:latest";
+        else if (submission.language == "javascript" || submission.language == "typescript")
+            image = "judge-js:latest";
+        else if (submission.language == "c")
+            image = "judge-cpp:latest";
+        else if (submission.language == "sql")
+            image = "judge-sql:latest";
+
+        LOG_DEBUG("Job " << jobId << " -> " << image << " (" << inputStr.size() << " bytes of input)");
+        ContainerRun run = runContainer(image, containerNameFor(jobId), inputStr);
+
+        if (!run.started)
+        {
+            writeVerdict(jobId, mode, systemError("JUDGE_ERROR", "The judge could not start a sandbox. Please try again."));
+            return;
+        }
+        if (run.timedOut)
+        {
+            writeVerdict(jobId, mode, systemError("JUDGE_TIMEOUT",
+                                                  "Judging took longer than " + std::to_string(containerTimeoutSeconds()) +
+                                                      "s and was stopped. Check for code that never finishes."));
+            return;
         }
 
-        std::ifstream outputStream(outputFile.getPath());
-        std::string outputStr((std::istreambuf_iterator<char>(outputStream)),
-                              std::istreambuf_iterator<char>());
-
+        json results;
         try
         {
-            auto results = json::parse(outputStr);
-            LOG_INFO("Job " << jobId << " processed with results: " << results.dump(4));
-            std::string prefix;
-            if (submission.mode == "submit")
-            {
-                prefix = "judge:submit:verdict:";
-            }
-            else if (submission.mode == "run")
-            {
-                prefix = "judge:run:verdict:";
-            }
-            else
-            {
-                LOG_ERROR("Unknown submission mode for job " << jobId << ": " << submission.mode);
-                return;
-            }
-
-            std::string verdictKey = prefix + jobId;
-            REDIS()->set(verdictKey, results.dump());
-            REDIS()->expire(verdictKey, 3600);
-            LOG_INFO("DONE");
+            results = json::parse(run.output);
         }
         catch (const json::parse_error &e)
         {
-            LOG_ERROR("Result parsing failed for job " << jobId << ": " << e.what() << ". Raw output: " << outputStr);
+            LOG_ERROR("Result parsing failed for job " << jobId << " (docker exit " << run.exitCode << "): " << e.what()
+                                                       << ". Raw output: " << run.output.substr(0, 2000));
+            writeVerdict(jobId, mode, systemError("JUDGE_ERROR", "The judge could not read the sandbox output. Please try again."));
+            return;
         }
+        if (run.exitCode != 0)
+            LOG_WARNING("Docker exited with status " << run.exitCode << " for job " << jobId << " but produced a result");
+
+        LOG_INFO("Job " << jobId << " processed");
+        writeVerdict(jobId, mode, results);
     }
     catch (const std::exception &e)
     {
-        LOG_ERROR("System error in JudgeWorker: " << e.what());
+        LOG_ERROR("System error in JudgeWorker for job " << jobId << ": " << e.what());
+        writeVerdict(jobId, mode, systemError("JUDGE_ERROR", "The judge hit an internal error. Please try again."));
     }
 }
 

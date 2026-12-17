@@ -26,6 +26,8 @@ public:
     bool hget(const std::string &key, const std::string &field, std::string &outValue);
     void set(const std::string &key, const std::string &value);
     bool expire(const std::string &key, int seconds);
+    // LMOVE source destination RIGHT RIGHT. Returns false when source is empty.
+    bool lmoveRightRight(const std::string &source, const std::string &destination, std::string &outValue);
 
 private:
     RedisHandler(const char *host, int port);

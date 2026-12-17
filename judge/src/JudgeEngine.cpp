@@ -12,10 +12,26 @@ JudgeEngine::JudgeEngine(const std::string &redisHost, int redisPort, size_t num
 
 void JudgeEngine::start()
 {
-    LOG_INFO("JudgeEngine starting main loop and listening for jobs.");
-
     const std::string QUEUE_PENDING = "judge:queue";
     const std::string QUEUE_PROCESSING = "judge:processing_queue";
+
+    // Anything still in the processing queue was taken by a judge that died
+    // (crash, OOM, redeploy) before finishing it. Assumes a single judge
+    // instance: with two, one would steal the other's in-flight jobs here.
+    // Stop old containers first, then put those jobs back at the front of the
+    // pending queue so they run next.
+    JudgeWorker::killLeftoverContainers();
+    std::string recovered;
+    size_t recoveredCount = 0;
+    while (REDIS()->lmoveRightRight(QUEUE_PROCESSING, QUEUE_PENDING, recovered))
+    {
+        ++recoveredCount;
+        LOG_WARNING("Re-queued job " << recovered << " left unfinished by a previous judge run");
+    }
+    if (recoveredCount > 0)
+        LOG_INFO("Recovered " << recoveredCount << " unfinished job(s)");
+
+    LOG_INFO("JudgeEngine starting main loop and listening for jobs.");
 
     while (true)
     {
@@ -31,9 +47,6 @@ void JudgeEngine::start()
         if (!REDIS()->hget("judge:" + jobId, "data", submissionData))
         {
             LOG_ERROR("Job " << jobId << " exists in queue but data missing in Hash!");
-            // edge case Data missing. Remove from processing to prevent clog?
-            // Or move to 'judge:failed'?
-            // For now, we remove it.
             REDIS()->lrem(QUEUE_PROCESSING, 1, jobId);
             continue;
         }
@@ -41,11 +54,24 @@ void JudgeEngine::start()
         LOG_INFO("Job " << jobId << " moved to processing queue.");
 
         threadPool_.enqueue([this, jobId, submissionData, QUEUE_PROCESSING]
-                            { 
-            this->judgeWorker_.processSubmission(jobId, submissionData); 
-            
+                            {
+            try
+            {
+                this->judgeWorker_.processSubmission(jobId, submissionData);
+            }
+            catch (...)
+            {
+                LOG_ERROR("Unexpected exception escaped processSubmission for job " << jobId);
+            }
+
+            // Always leave the processing queue, even on failure, or the job
+            // would be re-run on every judge restart.
             REDIS()->lrem(QUEUE_PROCESSING, 1, jobId);
-            
+            // The job hash was never cleaned up and piled up in Redis forever.
+            // Keep it as long as the verdict (the server checks run-job
+            // ownership against it), then let Redis drop it.
+            REDIS()->expire("judge:" + jobId, 3600);
+
             LOG_INFO("Job " << jobId << " completed and removed from processing queue."); });
     }
 }

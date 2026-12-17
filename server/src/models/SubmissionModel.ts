@@ -163,27 +163,6 @@ export const uncountAttemptForSubmission = async (submissionId: number): Promise
   }
 };
 
-export const getSubmissionById = async (
-    submissionId: number
-  ): Promise<SubmissionRecord> => {
-    const fn = "getSubmissionById";
-    logger.info({ fn, submissionId }, `Fetching submission ${submissionId}`);
-    const { rows, rowCount } = await pool.query<SubmissionRecord>(
-      `SELECT submission_id, assignment_id, code
-         FROM submissions
-        WHERE submission_id = $1`,
-      [submissionId]
-    );
-    if (rowCount === 0) {
-      const err = `Submission ${submissionId} not found`;
-      logger.warn({ fn, submissionId }, `Submission ${submissionId} not found`);
-      throw new Error(err);
-    }
-    logger.info({ fn, submissionId }, `Found submission ${submissionId}`);
-    return rows[0];
-  };
-  
-
 /** The student a submission belongs to, or null if it does not exist (a
  *  resubmit deletes the previous one). */
 export async function getSubmissionStudentId(
@@ -195,77 +174,6 @@ export async function getSubmissionStudentId(
   );
   return rows[0]?.student_id ?? null;
 }
-
-export async function getSubmissionStatus(
-  submissionId: number
-): Promise<string | null> {
-  const { rows } = await pool.query<{ status: string }>(
-    `SELECT status FROM submissions WHERE submission_id = $1`,
-    [submissionId]
-  );
-  return rows[0]?.status ?? null;
-}
-
-export function updateSubmissionStatus(
-  submissionId: number,
-  status: string
-): Promise<void> {
-  const fn = "updateSubmissionStatus";
-  const validStatuses = new Set(["queued", "running", "completed", "error"]);
-
-  if (!validStatuses.has(status)) {
-    return Promise.reject(
-      new Error(`Invalid status '${status}' for submission ${submissionId}`)
-    );
-  }
-
-  logger.info(
-    { fn, submissionId, status },
-    `Attempting to update submission ${submissionId} → ${status}`
-  );
-
-  const queryText = `
-    UPDATE submissions
-    SET status = $1
-    WHERE submission_id = $2
-    RETURNING submission_id, status`;
-
-  const params = [status, submissionId];
-
-  return pool
-    .query(queryText, params)
-    .then((result) => {
-      if (result.rowCount === 0) {
-        throw new Error(`Submission ${submissionId} not found`);
-      }
-      logger.info(
-        { fn, submissionId, status },
-        `Successfully updated submission ${submissionId} to ${status}`
-      );
-      
-    })
-    .catch((err) => {
-      const errorMessage = err instanceof Error ? err.message : String(err);
-      const errorStack = err instanceof Error ? err.stack : undefined;
-
-      
-      logger.error(
-        { fn, submissionId, status, error: errorMessage, stack: errorStack },
-        `FAILED updating submission ${submissionId}: ${errorMessage}`
-      );
-
-      console.error({
-        context: fn,
-        submissionId,
-        status,
-        error: errorMessage,
-        stack: errorStack,
-      });
-
-      throw new Error(`Failed to update submission status: ${errorMessage}`);
-    });
-}
-
 
 export async function getSubmissionsByAssignment(
   assignmentId: number,
@@ -478,86 +386,99 @@ export async function getSubmissionsByAssignment(
   }
 }
 
-export function saveSubmissionResults(
-  submissionId: number,
-  testResults: TestResult[]
-): Promise<void> {
-  const functionName = "saveSubmissionResults";
-  logger.info(
-    { functionName, submissionId, testCaseCount: testResults.length },
-    `Saving submission results for submission ${submissionId} with ${testResults.length} test cases.`
+/** Submissions not yet judged, newest window only (see the finalizer). */
+export async function getUnfinishedSubmissions(
+  withinHours: number,
+  limit: number
+): Promise<{ submissionId: number; ageSeconds: number }[]> {
+  const { rows } = await pool.query(
+    `SELECT submission_id, EXTRACT(EPOCH FROM (NOW() - submitted_at))::int AS age
+       FROM submissions
+      WHERE status IN ('queued', 'running')
+        AND submitted_at > NOW() - make_interval(hours => $1)
+      ORDER BY submission_id
+      LIMIT $2`,
+    [withinHours, limit]
   );
+  return rows.map((r) => ({ submissionId: r.submission_id, ageSeconds: r.age }));
+}
 
-  return pool
-    .connect()
-    .then((client) => {
-      const submissionIds: number[] = [];
-      const testCaseIds: number[] = [];
-      const passedArray: boolean[] = [];
-      const actualOutputs: (string | null)[] = [];
-      const executionTimes: (number | null)[] = [];
-      const memoryUsages: (number | null)[] = [];
-      const errorMessages: (string | null)[] = [];
+/**
+ * Moves a submission out of queued/running into its final status and stores
+ * its per-test results, in one transaction. The status guard is the claim: of
+ * any number of concurrent callers (status polls, the background finalizer)
+ * exactly one gets the row back, so grading and statistics run once.
+ * Returns null when the submission is already final or no longer exists.
+ *
+ * If the results cannot be stored (bad data from the judge), the status still
+ * moves on without them: leaving the row queued would only retry the same
+ * failure forever.
+ */
+export async function claimSubmissionForFinalize(
+  submissionId: number,
+  status: "completed" | "error",
+  testResults: TestResult[],
+  counts: { passedTests: number | null; totalTests: number | null }
+): Promise<{ studentId: number; assignmentId: number } | null> {
+  const fn = "claimSubmissionForFinalize";
+  const claimSql = `UPDATE submissions
+                       SET status = $2, passed_tests = $3, total_tests = $4
+                     WHERE submission_id = $1 AND status IN ('queued', 'running')
+                 RETURNING student_id, assignment_id`;
+  const claimParams = [submissionId, status, counts.passedTests, counts.totalTests];
 
-      for (const result of testResults) {
-        submissionIds.push(submissionId);
-        testCaseIds.push(result.testCaseId ?? 0);
-        passedArray.push(result.status === "passed");
-        actualOutputs.push(result.actual ?? null);
-        executionTimes.push(result.executionTime ?? null);
-        errorMessages.push(result.errorMessage ?? null);
-      }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const claimed = await client.query<{ student_id: number; assignment_id: number }>(claimSql, claimParams);
+    if (claimed.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    if (testResults.length > 0) {
+      await client.query(
+        `INSERT INTO submission_results
+           (submission_id, test_case_id, passed, actual_output, execution_time_ms, memory_usage_kb, error_message)
+         SELECT * FROM UNNEST ($1::integer[], $2::integer[], $3::boolean[], $4::text[], $5::integer[], $6::integer[], $7::text[])
+         ON CONFLICT (submission_id, test_case_id) DO NOTHING`,
+        [
+          testResults.map(() => submissionId),
+          testResults.map((r) => r.testCaseId ?? 0),
+          testResults.map((r) => r.status === "passed"),
+          testResults.map((r) => r.actual ?? null),
+          testResults.map((r) => (typeof r.executionTime === "number" ? Math.round(r.executionTime) : null)),
+          testResults.map(() => null),
+          testResults.map((r) => r.errorMessage ?? null),
+        ]
+      );
+    }
+    await client.query("COMMIT");
+    const row = claimed.rows[0];
+    return { studentId: row.student_id, assignmentId: row.assignment_id };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    logger.error(
+      { fn, submissionId, error },
+      `Storing results for submission ${submissionId} failed; finalizing without them: ${error}`
+    );
+  } finally {
+    client.release();
+  }
 
-      return client
-        .query(
-          `
-      INSERT INTO submission_results (
-        submission_id,
-        test_case_id,
-        passed,
-        actual_output,
-        execution_time_ms,
-        memory_usage_kb,
-        error_message
-      )
-      SELECT * FROM UNNEST (
-        $1::integer[],
-        $2::integer[],
-        $3::boolean[],
-        $4::text[],
-        $5::integer[],
-        $6::integer[],
-        $7::text[]
-      )
-    `,
-          [
-            submissionIds,
-            testCaseIds,
-            passedArray,
-            actualOutputs,
-            executionTimes,
-            memoryUsages,
-            errorMessages,
-          ]
-        )
-        .then(() => {
-          logger.info(
-            { functionName, submissionId, testCaseCount: testResults.length },
-            `Successfully inserted ${testResults.length} test results for submission ${submissionId}.`
-          );
-        })
-        .catch((err) => {
-          logger.error(
-            { functionName, submissionId, error: err },
-            `Error saving submission results: ${err}`
-          );
-          throw err;
-        })
-        .finally(() => {
-          client.release();
-        });
-    })
-    .catch((err) => {
-      return Promise.reject(err);
-    });
+  const fallback = await pool.query<{ student_id: number; assignment_id: number }>(claimSql, claimParams);
+  if (fallback.rowCount === 0) return null;
+  return { studentId: fallback.rows[0].student_id, assignmentId: fallback.rows[0].assignment_id };
+}
+
+/** Final state of a submission, for answering a status poll after the judge's
+ *  verdict has expired from Redis. */
+export async function getSubmissionOutcome(
+  submissionId: number
+): Promise<{ status: string; passedTests: number | null; totalTests: number | null } | null> {
+  const { rows } = await pool.query(
+    `SELECT status, passed_tests, total_tests FROM submissions WHERE submission_id = $1`,
+    [submissionId]
+  );
+  if (!rows[0]) return null;
+  return { status: rows[0].status, passedTests: rows[0].passed_tests, totalTests: rows[0].total_tests };
 }

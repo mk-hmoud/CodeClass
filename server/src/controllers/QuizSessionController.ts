@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import redisClient from "../config/redis";
 import pool from "../config/db";
 import logger from "../config/logger";
-import { JudgeVerdict, TestResult } from "../types";
+import { JudgeVerdict } from "../types";
 import {
   startSession,
   getSession,
@@ -19,8 +19,8 @@ import {
   getQuizSubmission,
   getSessionResults,
   getQuizResults,
-  saveQuizSubmissionResults,
 } from "../models/QuizSubmissionModel";
+import { finalizeQuizSubmission, interpretSubmitVerdict, quizJobId, submitVerdictKey } from "../services/grading/Finalizer";
 
 // ── Session management ────────────────────────────────────────────────────────
 
@@ -154,9 +154,7 @@ export const submitProblemController = async (req: Request, res: Response): Prom
 
     const submissionId = await createQuizSubmission(sessionId, quizProblemId, languageId, code);
 
-    // Quiz submissions number from their own sequence, so a bare id collides
-    // with the assignment submission of the same number in the judge's keys.
-    const jobId = `quiz-${submissionId}`;
+    const jobId = quizJobId(submissionId);
     await redisClient.hSet(`judge:${jobId}`, {
       data: JSON.stringify({ code, language, testCases, mode: "submit" }),
       createdAt: Date.now().toString(),
@@ -200,59 +198,36 @@ export const getQuizSubmitStatusController = async (req: Request, res: Response)
       return;
     }
 
-    const raw = await redisClient.get(`judge:submit:verdict:quiz-${submissionId}`);
-    if (raw === null) {
+    const raw = await redisClient.get(submitVerdictKey(quizJobId(submissionId)));
+    let submission = await getQuizSubmission(submissionId);
+
+    if (raw !== null && (submission.status === "queued" || submission.status === "running")) {
+      await finalizeQuizSubmission(submissionId, raw);
+      submission = await getQuizSubmission(submissionId);
+    }
+
+    if (submission.status === "queued" || submission.status === "running") {
       res.status(200).json({ status: "pending" } as JudgeVerdict);
       return;
     }
 
-    const parsedData = JSON.parse(raw);
-
-    if (parsedData.status === "compile_error") {
-      await pool.query(
-        "UPDATE quiz_submissions SET status = 'error' WHERE submission_id = $1",
-        [submissionId]
-      );
-      const verdict: JudgeVerdict = {
-        status: "compile_error",
-        error: {
-          errorType: parsedData.errorType ?? "COMPILATION_FAILED",
-          errorMessage: parsedData.errorMessage ?? "Compilation failed",
-          fullError: parsedData.fullError ?? parsedData.errorMessage ?? "Unknown error",
-        },
-      };
+    if (raw !== null) {
+      const { verdict } = interpretSubmitVerdict(raw);
+      // Quizzes show plain pass counts, without the public/private split.
+      if (verdict.status === "completed" && verdict.metrics) {
+        verdict.metrics = {
+          passedTests: verdict.metrics.passedTests,
+          totalTests: verdict.metrics.totalTests,
+          averageRuntime: verdict.metrics.averageRuntime,
+        };
+      }
       res.status(200).json(verdict);
       return;
     }
 
-    let testResults: TestResult[] = [];
-    if (Array.isArray(parsedData)) {
-      testResults = parsedData;
-    } else if (parsedData.testResults && Array.isArray(parsedData.testResults)) {
-      testResults = parsedData.testResults;
-    }
-
-    // Lazy-save results on first completed poll
-    const submission = await getQuizSubmission(submissionId);
-    if (submission.status !== "completed" && testResults.length > 0) {
-      await saveQuizSubmissionResults(submissionId, testResults, submission.points);
-    }
-
-    const passed = testResults.filter((t) => t.status === "passed").length;
-    const total = testResults.length;
-    const avg =
-      testResults.filter((t) => typeof t.executionTime === "number").length > 0
-        ? Math.round(
-            testResults.reduce((sum, t) => sum + (t.executionTime || 0), 0) /
-              testResults.length
-          )
-        : 0;
-
-    const verdict: JudgeVerdict = {
-      status: "completed",
-      testResults,
-      metrics: { passedTests: passed, totalTests: total, averageRuntime: avg },
-    };
+    const verdict: JudgeVerdict = submission.status === "completed"
+      ? { status: "completed", testResults: [], metrics: { passedTests: submission.passed_tests ?? 0, totalTests: submission.total_tests ?? 0 } }
+      : { status: "system_error", error: { errorType: "NOT_GRADED", errorMessage: "This submission could not be graded.", fullError: "This submission could not be graded." } };
     res.status(200).json(verdict);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";

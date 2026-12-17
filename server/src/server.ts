@@ -19,6 +19,7 @@ import ExportRoutes from './routes/ExportRoutes';
 import cors from 'cors';
 import { AssignmentStatisticsService } from './services/statistics/AssignmentAnlaysis/AssignmentStatistics';
 import { ClassroomStatisticsService } from './services/statistics/ClassroomAnalysis/calculator';
+import { startFinalizer } from './services/grading/Finalizer';
 
 import logger from './config/logger';
 import { getJwtSecret } from './config/jwt';
@@ -81,3 +82,4 @@ app.listen(port, () => {
 
 AssignmentStatisticsService.getInstance();
 ClassroomStatisticsService.getInstance();
+startFinalizer();

@@ -364,6 +364,12 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
 
       if (statusData.status === "compile_error") {
         toast.error(`Compile error: ${statusData.error?.errorMessage}`);
+      } else if (statusData.status === "system_error") {
+        // The judge failed, not the student's code; the attempt is given back.
+        toast.error(statusData.error?.errorMessage || "The judge could not grade this. Please try again.");
+        if (!preview && assignmentId) {
+          getRemainingAttempts(Number(assignmentId), assignment?.problem?.problemId).then(setRemainingAttempts).catch(() => {});
+        }
       } else if (preview && statusData.status === "completed" && statusData.metrics) {
         const { passedTests = 0, totalTests = 0 } = statusData.metrics;
         if (passedTests === totalTests) toast.success(`Preview: all ${totalTests} tests passed 🎉`);

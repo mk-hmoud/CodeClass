@@ -7,13 +7,13 @@ import redisClient from '../config/redis';
 import { JudgeVerdict, TestCase, TestResult } from '../types';
 import { getAssignmentTestCases, getProblemOutputTypeForAssignment } from '../models/ProblemModel';
 import { getLibraryCodeForAssignment } from '../models/LibraryModel';
-import { createSubmission, getSubmissionById, getSubmissionStatus, saveSubmissionResults, updateSubmissionStatus, uncountAttemptForSubmission, AttemptLimitReachedError, storeSubmissionFiles, getSubmissionStudentId } from '../models/SubmissionModel';
+import { createSubmission, AttemptLimitReachedError, storeSubmissionFiles, getSubmissionStudentId, getSubmissionOutcome } from '../models/SubmissionModel';
 import { assembleSystemsJob } from '../services/systems/runnerJob';
 import { systemEventEmitter } from '../services/statistics/emitter'; 
-import { SubmissionCompletedEvent, SubmissionCreatedEvent } from '../services/statistics/events';
+import { SubmissionCreatedEvent } from '../services/statistics/events';
 import { canStudentAccessAssignment, getSubmissionAttemptCount, getAssignmentRuntime, resolveAssignmentProblemId, getAssignmentOwnerInstructorId } from '../models/AssignmentModel';
 import { getInstructorByUserId } from '../models/InstructorModel';
-import { calculateGrade } from '../services/grading/Grader';
+import { finalizeAssignmentSubmission, interpretSubmitVerdict, submitVerdictKey } from '../services/grading/Finalizer';
 
 
 interface RunCodeRequest {
@@ -587,23 +587,16 @@ export const getSubmitStatusHandler = async (
 ): Promise<void> => {
   const fn = 'getSubmitStatus'
   const submissionId = parseInt(req.params.jobId as string, 10);
-  logger.info(
-    { fn, submissionId },
-    `Checking submit status for job ${submissionId}`
-  );
-
-  if (!redisClient.isReady) {
-    
-    logger.error(
-      { fn },
-      'Redis client not ready'
-    );
-    res.status(503).json({ error: "Service temporarily unavailable" });
-    return;
-  }
+  logger.debug({ fn, submissionId }, `Checking submit status for job ${submissionId}`);
 
   if (Number.isNaN(submissionId)) {
     res.status(400).json({ error: "Invalid submission id" });
+    return;
+  }
+
+  if (!redisClient.isReady) {
+    logger.error({ fn }, 'Redis client not ready');
+    res.status(503).json({ error: "Service temporarily unavailable" });
     return;
   }
 
@@ -615,169 +608,34 @@ export const getSubmitStatusHandler = async (
       return;
     }
 
-    await updateSubmissionStatus(submissionId, "running");
+    const raw = await redisClient.get(submitVerdictKey(submissionId));
+    let outcome = await getSubmissionOutcome(submissionId);
 
-    const raw = await redisClient.get(`judge:submit:verdict:${submissionId}`);
+    // The background finalizer would get to it within seconds; doing it here
+    // means the student watching gets their stored grade in this response.
+    if (raw !== null && (outcome?.status === "queued" || outcome?.status === "running")) {
+      await finalizeAssignmentSubmission(submissionId, raw);
+      outcome = await getSubmissionOutcome(submissionId);
+    }
 
-    if (raw === null) {
-      const verdict: JudgeVerdict = { status: "pending" };
-      res.status(200).json(verdict);
+    if (!outcome || outcome.status === "queued" || outcome.status === "running") {
+      res.status(200).json({ status: "pending" } as JudgeVerdict);
       return;
     }
 
-    const parsedData = JSON.parse(raw);
-    logger.debug(
-      { fn: 'getSubmitStatus', submissionId, rawSnippet: raw.substring(0, 200) },
-      `Raw verdict data: ${raw.substring(0, 200)}...`
-    );
-
-    if (parsedData.status === "compile_error") {
-      await updateSubmissionStatus(submissionId, "error");
-      // A compile error is a typo, not a real attempt -- give it back.
-      await uncountAttemptForSubmission(submissionId);
-      const verdict: JudgeVerdict = {
-        status: "compile_error",
-        error: {
-          errorType: parsedData.errorType ?? "COMPILATION_FAILED",
-          errorMessage: parsedData.errorMessage ?? "Compilation failed",
-          fullError:
-            parsedData.fullError ??
-            parsedData.errorMessage ??
-            "Unknown compilation error",
-        },
-      };
-      res.status(200).json(verdict);
+    if (raw !== null) {
+      res.status(200).json(interpretSubmitVerdict(raw).verdict);
       return;
     }
 
-    let testResults: TestResult[] = [];
-    if (Array.isArray(parsedData)) {
-      testResults = parsedData;
-    } else if (
-      parsedData.testResults &&
-      Array.isArray(parsedData.testResults)
-    ) {
-      testResults = parsedData.testResults;
-    } else {
-      logger.warn(
-        {
-          fn,
-          submissionId,
-          rawSnippet: JSON.stringify(parsedData).substring(0, 200)
-        },
-        `No valid test results in: ${JSON.stringify(parsedData).substring(0, 200)}`
-      );
-    }
-
-    const publicTests = testResults.filter((t) => t.isPublic);
-    const privateTests = testResults.filter((t) => !t.isPublic);
-
-    const passedPublic = publicTests.filter((t) => t.status === "passed")
-      .length;
-    const passedPrivate = privateTests.filter((t) => t.status === "passed")
-      .length;
-
-    const allWithTime = testResults.filter(
-      (t) => typeof t.executionTime === "number"
-    );
-    const avgRuntime =
-      allWithTime.length > 0
-        ? Math.round(
-            allWithTime.reduce((sum, t) => sum + (t.executionTime || 0), 0) /
-              allWithTime.length
-          )
-        : 0;
-
-    const verdict: JudgeVerdict = {
-      status: "completed",
-      testResults,
-      metrics: {
-        privatePassedTests: passedPrivate,
-        privateTestsTotal: privateTests.length,
-        passedTests: passedPublic + passedPrivate,
-        totalTests: publicTests.length + privateTests.length,
-        averageRuntime: avgRuntime,
-      },
-    };
-
-    const currentStatus = await getSubmissionStatus(submissionId);
-    if (currentStatus === "completed" || currentStatus === "error") {
-      // A previous poll already ran grading/statistics for this submission --
-      // just return the verdict, don't repeat that work.
-      logger.debug(
-        { fn, submissionId, currentStatus },
-        "Submission already fully processed by an earlier poll; skipping grading/statistics side effects"
-      );
-      res.status(200).json(verdict);
-      return;
-    }
-
-    updateSubmissionStatus(submissionId, "completed");
-    saveSubmissionResults(submissionId, testResults).catch((error) => {
-      // This was previously fire-and-forget with no .catch() at all -- any
-      // failure here (bad data, a constraint violation, whatever) was totally
-      // silent: the response below still reports success, grading still runs
-      // off the in-memory verdict, and submission_results just quietly ends up
-      // empty for that submission with no trace anywhere.
-      logger.error(
-        { fn, submissionId, error },
-        `Failed to persist submission results for submission ${submissionId}: ${error}`
-      );
-    });
+    // Final, but the judge's full verdict has expired from Redis: answer from
+    // what was stored.
+    const verdict: JudgeVerdict = outcome.status === "completed"
+      ? { status: "completed", testResults: [], metrics: { passedTests: outcome.passedTests ?? 0, totalTests: outcome.totalTests ?? 0 } }
+      : { status: "system_error", error: { errorType: "NOT_GRADED", errorMessage: "This submission could not be graded.", fullError: "This submission could not be graded." } };
     res.status(200).json(verdict);
-
-    const submission = await getSubmissionById(submissionId);
-
-        try {
-          const gradeResult = await calculateGrade(
-            submissionId,
-            testResults,
-            {
-              passedTests: passedPublic + passedPrivate,
-              totalTests: publicTests.length + privateTests.length,
-              privatePassedTests: passedPrivate,
-              privateTotalTests: privateTests.length,
-              averageRuntime: avgRuntime
-            },
-            submission.assignment_id
-          );
-          
-          logger.info(
-            { fn, submissionId, autoScore: gradeResult.autoScore },
-            `Grade calculated for submission ${submissionId}: ${gradeResult.autoScore}`
-          );
-          
-          
-        } catch (gradeError) {
-          logger.error({fn}, `Error calculating grade: ${gradeError}`);
-        }
-
-    const completedEvent: SubmissionCompletedEvent = {
-      type: 'SUBMISSION_COMPLETED',
-      timestamp: new Date().toISOString(),
-      payload: {
-        submissionId,
-        assignmentId: submission.assignment_id,
-        studentId: ownerStudentId,
-        score: (passedPublic + passedPrivate) / (publicTests.length + privateTests.length) * 100,
-        passedTests: passedPublic + passedPrivate,
-        totalTests: (publicTests.length + privateTests.length),
-        publicPassedTests: passedPublic,
-        publicTotalTests: publicTests.length + privateTests.length,
-        privatePassedTests: passedPrivate,
-        privateTotalTests: privateTests.length,
-        averageRuntime: avgRuntime,
-        status: verdict.status,
-        testResults
-      }
-    };
-    systemEventEmitter.emit('SUBMISSION_COMPLETED', completedEvent.payload);
-
   } catch (err) {
-    logger.error(
-      { fn: 'getSubmitStatus', error: err },
-      `Error fetching verdict: ${err}`
-    );
+    logger.error({ fn, submissionId, error: err }, `Error fetching verdict: ${err}`);
     res.status(500).json({
       status: "system_error",
       error: {

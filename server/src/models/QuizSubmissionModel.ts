@@ -40,17 +40,37 @@ export const createQuizSubmission = async (
   return submissionId;
 };
 
+/**
+ * Stores a judged quiz submission's results and score. Runs only while the
+ * submission is still queued/running: the row lock below makes concurrent
+ * callers (status polls, the background finalizer) take turns, and every one
+ * after the first sees it already completed and backs out. Returns whether
+ * this call did the work.
+ */
 export const saveQuizSubmissionResults = async (
   submissionId: number,
-  testResults: TestResult[],
-  pointsForProblem: number
-): Promise<void> => {
+  testResults: TestResult[]
+): Promise<boolean> => {
   const fn = "saveQuizSubmissionResults";
   logger.info({ fn, submissionId, testResultCount: testResults.length }, "Saving quiz submission results");
 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+
+    const claim = await client.query(
+      `SELECT sub.status, qp.points
+         FROM quiz_submissions sub
+         JOIN quiz_problems qp ON qp.quiz_problem_id = sub.quiz_problem_id
+        WHERE sub.submission_id = $1
+        FOR UPDATE OF sub`,
+      [submissionId]
+    );
+    if (claim.rowCount === 0 || !["queued", "running"].includes(claim.rows[0].status)) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+    const pointsForProblem: number = claim.rows[0].points;
 
     // Insert per-test results
     for (const r of testResults) {
@@ -107,6 +127,7 @@ export const saveQuizSubmissionResults = async (
     );
 
     await client.query("COMMIT");
+    return true;
   } catch (err) {
     await client.query("ROLLBACK");
     logger.error({ fn, submissionId, err }, "Error saving quiz submission results");
@@ -114,6 +135,34 @@ export const saveQuizSubmissionResults = async (
   } finally {
     client.release();
   }
+};
+
+/** Marks a quiz submission that failed to compile or could not be judged.
+ *  Same claim rule as saveQuizSubmissionResults; returns whether it moved. */
+export const markQuizSubmissionError = async (submissionId: number): Promise<boolean> => {
+  const res = await pool.query(
+    `UPDATE quiz_submissions SET status = 'error'
+      WHERE submission_id = $1 AND status IN ('queued', 'running')`,
+    [submissionId]
+  );
+  return (res.rowCount ?? 0) > 0;
+};
+
+/** Quiz submissions not yet judged, newest window only (see the finalizer). */
+export const getUnfinishedQuizSubmissions = async (
+  withinHours: number,
+  limit: number
+): Promise<{ submissionId: number; ageSeconds: number }[]> => {
+  const { rows } = await pool.query(
+    `SELECT submission_id, EXTRACT(EPOCH FROM (NOW() - submitted_at))::int AS age
+       FROM quiz_submissions
+      WHERE status IN ('queued', 'running')
+        AND submitted_at > NOW() - make_interval(hours => $1)
+      ORDER BY submission_id
+      LIMIT $2`,
+    [withinHours, limit]
+  );
+  return rows.map((r) => ({ submissionId: r.submission_id, ageSeconds: r.age }));
 };
 
 export const getQuizSubmission = async (submissionId: number) => {

@@ -231,6 +231,8 @@ const QuizTakingPage: React.FC = () => {
 
       if (verdict.status === "compile_error") {
         toast.error(`Compilation error: ${verdict.error?.errorMessage}`);
+      } else if (verdict.status === "system_error") {
+        toast.error(verdict.error?.errorMessage || "The judge could not grade this. Please try again.");
       } else if (verdict.status === "completed" && verdict.metrics) {
         const { passedTests = 0, totalTests = 0 } = verdict.metrics;
         if (passedTests === totalTests) {

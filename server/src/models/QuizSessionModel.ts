@@ -170,3 +170,75 @@ export const submitSession = async (sessionId: number, studentId: number) => {
   );
   logger.info({ fn, sessionId }, "Session marked as submitted");
 };
+
+/** Seconds of slack after the time limit / quiz end, so a submit fired as the
+ *  clock runs out is not refused over network latency. */
+const SUBMIT_GRACE_SECONDS = 30;
+
+export type QuizSubmitCheck = { ok: true } | { ok: false; status: number; message: string };
+
+/**
+ * Whether a student may submit code for a problem in a quiz session: the
+ * session must be theirs and still in progress, inside the time limit and the
+ * quiz window, and the problem must belong to that session's quiz.
+ */
+export const checkQuizProblemSubmittable = async (
+  sessionId: number,
+  studentId: number,
+  quizProblemId: number
+): Promise<QuizSubmitCheck> => {
+  const { rows } = await pool.query(
+    `SELECT qs.status, qs.start_time, q.time_limit_minutes, q.end_date,
+            EXISTS (SELECT 1 FROM quiz_problems qp
+                     WHERE qp.quiz_id = q.quiz_id AND qp.quiz_problem_id = $3) AS has_problem
+       FROM quiz_sessions qs
+       JOIN quizzes q ON q.quiz_id = qs.quiz_id
+      WHERE qs.session_id = $1 AND qs.student_id = $2`,
+    [sessionId, studentId, quizProblemId]
+  );
+  if (rows.length === 0) return { ok: false, status: 404, message: "Session not found." };
+  const s = rows[0];
+  if (!s.has_problem) return { ok: false, status: 404, message: "Problem not found in this quiz." };
+  if (s.status !== "in_progress") return { ok: false, status: 409, message: "This quiz has already been submitted." };
+
+  const graceMs = SUBMIT_GRACE_SECONDS * 1000;
+  const now = Date.now();
+  if (s.time_limit_minutes && now > new Date(s.start_time).getTime() + s.time_limit_minutes * 60000 + graceMs) {
+    return { ok: false, status: 409, message: "Time is up for this quiz." };
+  }
+  if (s.end_date && now > new Date(s.end_date).getTime() + graceMs) {
+    return { ok: false, status: 409, message: "This quiz has ended." };
+  }
+  return { ok: true };
+};
+
+/** Who a quiz session belongs to: the student who took it and the instructor
+ *  who owns the quiz. Null if the session does not exist. */
+export const getSessionOwners = async (
+  sessionId: number
+): Promise<{ studentId: number; instructorId: number } | null> => {
+  const { rows } = await pool.query(
+    `SELECT qs.student_id, q.instructor_id
+       FROM quiz_sessions qs JOIN quizzes q ON q.quiz_id = qs.quiz_id
+      WHERE qs.session_id = $1`,
+    [sessionId]
+  );
+  return rows[0] ? { studentId: rows[0].student_id, instructorId: rows[0].instructor_id } : null;
+};
+
+/** The student who made a quiz submission, or null if it does not exist. */
+export const getQuizSubmissionStudentId = async (submissionId: number): Promise<number | null> => {
+  const { rows } = await pool.query(
+    `SELECT qs.student_id
+       FROM quiz_submissions sub JOIN quiz_sessions qs ON qs.session_id = sub.session_id
+      WHERE sub.submission_id = $1`,
+    [submissionId]
+  );
+  return rows[0]?.student_id ?? null;
+};
+
+/** The instructor who owns a quiz, or null if it does not exist. */
+export const getQuizInstructorId = async (quizId: number): Promise<number | null> => {
+  const { rows } = await pool.query(`SELECT instructor_id FROM quizzes WHERE quiz_id = $1`, [quizId]);
+  return rows[0]?.instructor_id ?? null;
+};

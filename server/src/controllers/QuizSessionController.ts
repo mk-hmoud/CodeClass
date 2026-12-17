@@ -3,7 +3,16 @@ import redisClient from "../config/redis";
 import pool from "../config/db";
 import logger from "../config/logger";
 import { JudgeVerdict, TestResult } from "../types";
-import { startSession, getSession, submitSession, getMySession } from "../models/QuizSessionModel";
+import {
+  startSession,
+  getSession,
+  submitSession,
+  getMySession,
+  checkQuizProblemSubmittable,
+  getSessionOwners,
+  getQuizSubmissionStudentId,
+  getQuizInstructorId,
+} from "../models/QuizSessionModel";
 import {
   createQuizSubmission,
   getQuizProblemTestCases,
@@ -116,6 +125,12 @@ export const submitProblemController = async (req: Request, res: Response): Prom
       return;
     }
 
+    const check = await checkQuizProblemSubmittable(sessionId, req.user!.role_id, quizProblemId);
+    if (!check.ok) {
+      res.status(check.status).json({ success: false, message: check.message });
+      return;
+    }
+
     if (!redisClient.isReady) {
       res.status(503).json({ success: false, message: "Judge service temporarily unavailable." });
       return;
@@ -167,6 +182,13 @@ export const getQuizSubmitStatusController = async (req: Request, res: Response)
     const submissionId = parseInt(req.params.submissionId as string, 10);
     if (isNaN(submissionId)) {
       res.status(400).json({ success: false, message: "Invalid submission ID." });
+      return;
+    }
+
+    // Only the student who made the submission may read its verdict.
+    const ownerStudentId = await getQuizSubmissionStudentId(submissionId);
+    if (ownerStudentId === null || req.user?.role !== "student" || ownerStudentId !== req.user.role_id) {
+      res.status(404).json({ success: false, message: "Submission not found." });
       return;
     }
 
@@ -247,6 +269,19 @@ export const getSessionResultsController = async (req: Request, res: Response): 
     const sessionId = parseInt(req.params.sessionId as string, 10);
     if (isNaN(sessionId)) { res.status(400).json({ success: false, message: "Invalid session ID." }); return; }
 
+    // The student who took the session, the instructor who owns the quiz, or an admin.
+    const owners = await getSessionOwners(sessionId);
+    const user = req.user!;
+    const allowed =
+      owners !== null &&
+      (user.role === "admin" ||
+        (user.role === "student" && owners.studentId === user.role_id) ||
+        (user.role === "instructor" && owners.instructorId === user.role_id));
+    if (!allowed) {
+      res.status(404).json({ success: false, message: "Session not found." });
+      return;
+    }
+
     const results = await getSessionResults(sessionId);
     res.status(200).json({ success: true, data: results });
   } catch (error) {
@@ -265,6 +300,11 @@ export const getQuizResultsController = async (req: Request, res: Response): Pro
   try {
     const quizId = parseInt(req.params.quizId as string, 10);
     if (isNaN(quizId)) { res.status(400).json({ success: false, message: "Invalid quiz ID." }); return; }
+
+    if ((await getQuizInstructorId(quizId)) !== req.user!.role_id) {
+      res.status(404).json({ success: false, message: "Quiz not found." });
+      return;
+    }
 
     const results = await getQuizResults(quizId);
     res.status(200).json({ success: true, data: results });

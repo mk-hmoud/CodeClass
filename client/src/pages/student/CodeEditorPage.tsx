@@ -313,8 +313,9 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
         }
         setActiveTestCaseId(publicTestCases[0]?.testCaseId ?? 0);
       }
-    } catch {
-      toast.error("Failed to run code");
+    } catch (error) {
+      const serverMsg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(serverMsg || "Failed to run code");
     } finally {
       setIsRunning(false);
     }

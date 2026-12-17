@@ -260,8 +260,9 @@ const QuizTakingPage: React.FC = () => {
           };
         });
       }
-    } catch {
-      toast.error("Failed to submit. Please try again.");
+    } catch (error) {
+      const serverMsg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(serverMsg || "Failed to submit. Please try again.");
       setVerdicts((prev) => ({ ...prev, [qpId]: { status: "pending" } }));
     } finally {
       setSubmitting((prev) => ({ ...prev, [qpId]: false }));

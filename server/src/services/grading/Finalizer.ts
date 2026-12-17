@@ -232,7 +232,8 @@ const sweepOne = async (
 
 let sweeping = false;
 
-const sweep = async (): Promise<void> => {
+/** One pass of the background sweep; exported for tests. */
+export const sweep = async (): Promise<void> => {
   if (sweeping || !redisClient.isReady) return;
   sweeping = true;
   try {

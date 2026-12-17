@@ -9,7 +9,7 @@ console.log('Current ENV:', process.env.NODE_ENV || '(not set)');
  */
 const logger = pino(
   {
-    level: isDevelopment ? 'debug' : 'info',
+    level: process.env.LOG_LEVEL || (isDevelopment ? 'debug' : 'info'),
     
     formatters: {
       level: (label) => {

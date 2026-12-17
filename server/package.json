@@ -10,7 +10,9 @@
     "start": "node -r dotenv/config dist/server.js",
     "start:dev": "nodemon -r dotenv/config --exec ts-node --files src/server.ts",
     "dev": "nodemon -r dotenv/config src/server.ts",
-    "build": "tsc"
+    "build": "tsc",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
     "@fast-csv/format": "^5.0.2",
@@ -41,6 +43,7 @@
     "nodemon": "^3.1.9",
     "pino-pretty": "^13.1.2",
     "ts-node": "^10.9.2",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "vitest": "^3.2.7"
   }
 }

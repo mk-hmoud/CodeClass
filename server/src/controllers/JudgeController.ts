@@ -7,7 +7,7 @@ import redisClient from '../config/redis';
 import { JudgeVerdict, TestCase, TestResult } from '../types';
 import { getAssignmentTestCases, getProblemOutputTypeForAssignment } from '../models/ProblemModel';
 import { getLibraryCodeForAssignment } from '../models/LibraryModel';
-import { createSubmission, getSubmissionById, getSubmissionStatus, saveSubmissionResults, updateSubmissionStatus, uncountAttemptForSubmission, AttemptLimitReachedError, storeSubmissionFiles } from '../models/SubmissionModel';
+import { createSubmission, getSubmissionById, getSubmissionStatus, saveSubmissionResults, updateSubmissionStatus, uncountAttemptForSubmission, AttemptLimitReachedError, storeSubmissionFiles, getSubmissionStudentId } from '../models/SubmissionModel';
 import { assembleSystemsJob } from '../services/systems/runnerJob';
 import { systemEventEmitter } from '../services/statistics/emitter'; 
 import { SubmissionCompletedEvent, SubmissionCreatedEvent } from '../services/statistics/events';
@@ -24,12 +24,43 @@ interface RunCodeRequest {
   assignmentId?: number;
 }
 
+/**
+ * Whether the signed-in user may run code against this assignment's problem
+ * (which pulls its library code and, for systems problems, its hidden files
+ * into the job): an enrolled student who can see it, the instructor who owns
+ * it, or an admin.
+ */
+const canUseAssignment = async (user: NonNullable<Request['user']>, assignmentId: number): Promise<boolean> => {
+  if (user.role === 'admin') return true;
+  if (user.role === 'student') return canStudentAccessAssignment(assignmentId, user.role_id);
+  if (user.role === 'instructor') return (await getAssignmentOwnerInstructorId(assignmentId)) === user.role_id;
+  return false;
+};
+
+/** Run jobs carry the id of the user who queued them, so only that user can
+ *  read the verdict back (job ids are random, but they also travel in URLs). */
+const RUN_OWNER_FIELD = 'ownerUserId';
+
 export const runCodeHandler = async (req: Request, res: Response): Promise<void> => {
   const startTime = Date.now();
   const { code, language, testCases, outputType, assignmentId } = req.body as RunCodeRequest;
   const runtime = (req.body as { runtime?: string }).runtime;
   const files = (req.body as { files?: { path: string; content: string }[] }).files;
   const bodyProblemId = (req.body as { problemId?: number }).problemId;
+  const user = req.user!;
+
+  if (assignmentId) {
+    try {
+      if (!(await canUseAssignment(user, assignmentId))) {
+        res.status(404).json({ error: "Assignment not found" });
+        return;
+      }
+    } catch (err) {
+      logger.error({ fn: "runCode", assignmentId, error: err }, `Error checking assignment access: ${err}`);
+      res.status(500).json({ error: "Failed to verify assignment access" });
+      return;
+    }
+  }
 
   // Systems Run: build + run against PUBLIC tests only, no attempt recorded.
   if (runtime === "systems") {
@@ -54,6 +85,7 @@ export const runCodeHandler = async (req: Request, res: Response): Promise<void>
       await redisClient.hSet(`judge:${jobId}`, {
         data: JSON.stringify({ runtime: "systems", runnerInput: JSON.stringify(job), language: "c", mode: "run" }),
         createdAt: Date.now().toString(),
+        [RUN_OWNER_FIELD]: String(user.id),
       });
       await redisClient.lPush("judge:queue", jobId);
       res.status(202).json({ job_id: jobId, status_url: `/api/judge/status/${jobId}` });
@@ -121,6 +153,7 @@ export const runCodeHandler = async (req: Request, res: Response): Promise<void>
     await redisClient.hSet(`judge:${jobId}`, {
       data: JSON.stringify({ code, language, testCases, mode, outputType: outputType || 'text', libraryCode }),
       createdAt: Date.now().toString(),
+      [RUN_OWNER_FIELD]: String(user.id),
     });
 
     await redisClient.lPush('judge:queue', jobId);
@@ -216,7 +249,7 @@ export const previewGradeHandler = async (req: Request, res: Response): Promise<
       try { outputType = await getProblemOutputTypeForAssignment(assignmentId, problemId); } catch { /* default */ }
       data = JSON.stringify({ code, language, testCases, mode: "run", libraryCode, outputType });
     }
-    await redisClient.hSet(`judge:${jobId}`, { data, createdAt: Date.now().toString() });
+    await redisClient.hSet(`judge:${jobId}`, { data, createdAt: Date.now().toString(), [RUN_OWNER_FIELD]: String(req.user.id) });
     await redisClient.lPush("judge:queue", jobId);
     logger.info({ fn, assignmentId, problemId, jobId }, `Queued preview grade ${jobId}`);
     res.status(202).json({ job_id: jobId, status_url: `/api/judge/status/run/${jobId}` });
@@ -244,6 +277,13 @@ export const getRunStatusHandler = async (req: Request, res: Response): Promise<
   }
 
   try {
+    // Unknown job and someone else's job look the same: 404.
+    const owner = await redisClient.hGet(`judge:${jobId}`, RUN_OWNER_FIELD);
+    if (owner === undefined || owner === null || owner !== String(req.user!.id)) {
+      res.status(404).json({ error: 'Job not found' });
+      return;
+    }
+
     const raw = await redisClient.get(`judge:run:verdict:${jobId}`);
     
     if (raw === null) {
@@ -562,7 +602,19 @@ export const getSubmitStatusHandler = async (
     return;
   }
 
+  if (Number.isNaN(submissionId)) {
+    res.status(400).json({ error: "Invalid submission id" });
+    return;
+  }
+
   try {
+    // Only the student who made the submission may read its verdict.
+    const ownerStudentId = await getSubmissionStudentId(submissionId);
+    if (ownerStudentId === null || req.user?.role !== "student" || ownerStudentId !== req.user.role_id) {
+      res.status(404).json({ error: "Submission not found" });
+      return;
+    }
+
     await updateSubmissionStatus(submissionId, "running");
 
     const raw = await redisClient.get(`judge:submit:verdict:${submissionId}`);
@@ -706,7 +758,7 @@ export const getSubmitStatusHandler = async (
       payload: {
         submissionId,
         assignmentId: submission.assignment_id,
-        studentId: req.user?.role_id || 0,
+        studentId: ownerStudentId,
         score: (passedPublic + passedPrivate) / (publicTests.length + privateTests.length) * 100,
         passedTests: passedPublic + passedPrivate,
         totalTests: (publicTests.length + privateTests.length),

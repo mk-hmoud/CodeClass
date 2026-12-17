@@ -184,6 +184,18 @@ export const getSubmissionById = async (
   };
   
 
+/** The student a submission belongs to, or null if it does not exist (a
+ *  resubmit deletes the previous one). */
+export async function getSubmissionStudentId(
+  submissionId: number
+): Promise<number | null> {
+  const { rows } = await pool.query<{ student_id: number }>(
+    `SELECT student_id FROM submissions WHERE submission_id = $1`,
+    [submissionId]
+  );
+  return rows[0]?.student_id ?? null;
+}
+
 export async function getSubmissionStatus(
   submissionId: number
 ): Promise<string | null> {

@@ -5,6 +5,9 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+include_directories("${CMAKE_SOURCE_DIR}/dependencies/json/include")
+include_directories("${CMAKE_SOURCE_DIR}/dependencies/json/single_include")
+
 include_directories("${CMAKE_SOURCE_DIR}/dependencies/hiredis/include")
 
 include_directories(${CMAKE_SOURCE_DIR}/include)

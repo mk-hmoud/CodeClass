@@ -2,8 +2,6 @@ import logger from "../../config/logger";
 import pool from "../../config/db";
 import { getAssignmentById } from "../../models/AssignmentModel";
 import { TestResult } from "../../types";
-import { systemEventEmitter } from "../statistics//emitter";
-import { GradeUpdatedEvent } from "../statistics/events";
 
 
 export const calculateGrade = async (
@@ -54,10 +52,10 @@ export const calculateGrade = async (
       "Loaded assignment for grading"
     );
 
+    // The score is test results only. Private tests carry privateTestWeight of
+    // it when a problem has both kinds.
     const weights = {
-      testCasePassing: 0.85,
       privateTestWeight: 0.6,
-      performance: 0.15 
     };
     logger.debug({ fn, weights }, "Using grading weights");
     
@@ -70,7 +68,7 @@ export const calculateGrade = async (
     // private tests the rest -- but only across the categories that actually
     // have tests. Normalising matters: the previous version dropped the public
     // share entirely when a problem had no public tests, so an all-private
-    // problem capped a flawless submission at 66% (0.6 * 0.85 + performance).
+    // problem capped a flawless submission well below full marks.
     // A problem with no private tests was already handled, by a separate
     // branch; this covers both and the empty case in one place.
     let publicWeight = publicTotal > 0 ? 1 - weights.privateTestWeight : 0;
@@ -100,61 +98,14 @@ export const calculateGrade = async (
     // A submission with no test results at all scores 0 on correctness rather
     // than NaN, which used to poison the whole percentage via 0/0.
     const weightedTestScore = metrics.totalTests > 0
-      ? (publicTestScore + privateTestScore) * weights.testCasePassing
+      ? publicTestScore + privateTestScore
       : 0;
     logger.debug(
       { fn, publicTestScore, privateTestScore, weightedTestScore },
       "Weighted test score calculated"
     );
 
-    let performanceScore = 0;
-    try {
-      const runtimeData = await getAssignmentRuntimeData(assignmentId);
-      logger.debug({ fn, runtimeEntries: runtimeData.length }, "Fetched historical runtime entries");
-
-      const runtimes = runtimeData
-        .map(r => r.avg_runtime_ms)
-        .filter(r => r > 0)
-        .sort((a, b) => a - b);
-
-      if (runtimes.length > 0) {
-        const p25 = calculatePercentile(runtimes, 25);
-        const median = calculatePercentile(runtimes, 50);
-        const p75 = calculatePercentile(runtimes, 75);
-        const maxRuntime = Math.max(...runtimes);
-
-        logger.debug(
-          { fn, p25, median, p75, maxRuntime },
-          "Runtime percentiles calculated"
-        );
-
-        const rt = metrics.averageRuntime;
-        if (rt <= p25) performanceScore = 100;
-        else if (rt <= median) performanceScore = 80;
-        else if (rt <= p75) performanceScore = 60;
-        else if (rt <= maxRuntime * 0.9) performanceScore = 40;
-        else performanceScore = 20;
-
-        logger.debug(
-          { fn, avgRuntime: rt, performanceScore },
-          "Performance score based on runtime"
-        );
-      } else {
-        performanceScore = 70;
-        logger.info({ fn }, "No historical runtime data, using default performance score 70");
-      }
-    } catch (perfErr) {
-      logger.error({ fn, error: perfErr }, "Error during performance calculation, using default performance score");
-      performanceScore = 70;
-    }
-
-    const weightedPerformanceScore = performanceScore * weights.performance;
-    logger.debug(
-      { fn, performanceScore, weightedPerformanceScore },
-      "Weighted performance score calculated"
-    );
-
-    let percentageScore = weightedTestScore + weightedPerformanceScore;
+    let percentageScore = weightedTestScore;
     percentageScore = Math.max(0, Math.min(100, percentageScore));
     
     let finalScore = (percentageScore / 100) * maxPoints;
@@ -168,17 +119,6 @@ export const calculateGrade = async (
     let gradingStatus: 'system graded' | 'graded' | 'pending' = 'pending';
     if (assignment.grading_method === 'Automatic'){ 
       gradingStatus = 'graded';
-      const gradeEvent: GradeUpdatedEvent = {
-        type: 'GRADE_UPDATED',
-        timestamp: new Date().toISOString(),
-        payload: {
-          assignmentId,
-          submissionId,
-          finalScore
-        }
-      };
-      systemEventEmitter.emit('GRADE_UPDATED', gradeEvent.payload);
-      logger.info({ fn, submissionId, assignmentId, finalScore }, "GRADE_UPDATED event emitted (Automatic)");
     } else if (assignment.grading_method === 'Hybrid') {
       gradingStatus = 'system graded';
     }
@@ -206,45 +146,6 @@ export const calculateGrade = async (
     throw err;
   }
 };
-
-function calculatePercentile(values: number[], percentile: number): number {
-  if (values.length === 0) return 0;
-  if (values.length === 1) return values[0];
-  
-  const index = Math.ceil((percentile / 100) * values.length) - 1;
-  return values[Math.max(0, Math.min(values.length - 1, index))];
-}
-
-
-async function getAssignmentRuntimeData(assignmentId: number) {
-  const fn = 'getAssignmentRuntimeData';
-  try {
-    const query = `
-      SELECT 
-        s.submission_id,
-        AVG(sr.execution_time_ms) as avg_runtime_ms
-      FROM 
-        submissions s
-      JOIN 
-        submission_results sr ON s.submission_id = sr.submission_id
-      WHERE 
-        s.assignment_id = $1
-        AND s.status = 'completed'
-        AND sr.execution_time_ms IS NOT NULL
-      GROUP BY 
-        s.submission_id
-      ORDER BY 
-        s.submitted_at DESC`;  
-    
-    const result = await pool.query(query, [assignmentId]);
-    logger.debug({ fn, assignmentId, rows: result.rowCount }, "Runtime data fetched");
-    return result.rows;
-  } catch (error) {
-    logger.error({ fn, assignmentId, error }, "Error fetching runtime data");
-    return [];
-  }
-}
-
 
 async function updateSubmissionScore(
   submissionId: number, 
@@ -419,20 +320,6 @@ export async function updateManualGrade({
       "Manual grade updated successfully"
     );
 
-    const gradeEvent: GradeUpdatedEvent = {
-      type: 'GRADE_UPDATED',
-      timestamp: new Date().toISOString(),
-      payload: {
-        assignmentId,
-        submissionId,
-        finalScore
-      }
-    };
-    systemEventEmitter.emit('GRADE_UPDATED', gradeEvent.payload);
-    logger.info(
-      { fn, submissionId, assignmentId, finalScore },
-      "GRADE_UPDATED event emitted (Manual/Hybrid)"
-    );
 
     return updRes.rows[0];
   } catch (error) {

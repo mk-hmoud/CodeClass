@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cc
+          POSTGRES_PASSWORD: cc
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cc" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+        env:
+          TEST_DB_HOST: localhost
+          TEST_DB_PORT: 55432
+
+  client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+
+  judge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./judge/scripts/fetch_deps.sh --build-hiredis
+      - run: cmake -S judge -B judge/build -DCMAKE_BUILD_TYPE=Release && cmake --build judge/build -j"$(nproc)"
+
+  # The whole stack in docker compose, sandboxes included, driven through the
+  # API: submit -> judge -> stored grade.
+  e2e:
+    runs-on: ubuntu-latest
+    needs: [server, client, judge]
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./judge/scripts/fetch_deps.sh
+      - name: Write .env
+        run: |
+          cp .env.example .env
+          sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
+      - run: docker compose --profile runners build
+      - run: docker compose up -d --wait --wait-timeout 180
+      - run: docker compose exec -T server node dist/scripts/seedDemo.js
+      - run: python3 e2e/e2e.py --api http://localhost:8080/api --sql "docker compose exec -T db psql -U user -d codeclass"
+      - if: failure()
+        run: docker compose logs --no-color --tail 300

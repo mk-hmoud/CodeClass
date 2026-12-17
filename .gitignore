@@ -5,10 +5,8 @@
 /judge/build
 
 /client/node_modules
-/client/package-lock.json
 
 /server/node_modules
-/server/package-lock.json
 # Judge third-party sources, cloned by build.sh (~250MB)
 /judge/dependencies
 

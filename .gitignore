@@ -22,3 +22,6 @@
 # panel's file dialogs, so they live here but stay untracked.
 *.csv
 *.pdf
+
+# Python bytecode (e2e script)
+__pycache__/

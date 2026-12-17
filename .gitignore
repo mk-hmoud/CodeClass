@@ -25,3 +25,7 @@
 
 # Python bytecode (e2e script)
 __pycache__/
+
+# Database dumps from the backup service
+backups/*
+!backups/.gitkeep

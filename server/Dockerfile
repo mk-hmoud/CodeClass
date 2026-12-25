@@ -27,4 +27,6 @@ ENV NODE_ENV=production
 
 EXPOSE 5000
 
+USER node
+
 CMD ["node", "-r", "dotenv/config", "dist/server.js"]

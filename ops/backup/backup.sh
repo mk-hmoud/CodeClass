@@ -7,6 +7,9 @@
 # Restore (custom format):
 #   docker compose exec -T db pg_restore -U "$DB_USER" -d "$DB_NAME" --clean --if-exists < backups/codeclass-<stamp>.dump
 set -eu
+# The dumps hold password hashes and grades: owner only, including older ones.
+umask 077
+chmod 600 /backups/codeclass-*.dump 2>/dev/null || true
 
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-30}"
 DIR=/backups

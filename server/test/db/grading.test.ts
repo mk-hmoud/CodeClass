@@ -22,9 +22,7 @@ const grade = async (
   });
   const result = await calculateGrade(
     submissionId,
-    [],
-    { passedTests: m.passed, totalTests: m.total, privatePassedTests: m.privatePassed, privateTotalTests: m.privateTotal, averageRuntime: 10 },
-    fx.assignmentId
+    { passedTests: m.passed, totalTests: m.total, privatePassedTests: m.privatePassed, privateTotalTests: m.privateTotal }
   );
   const row = await one(`SELECT auto_score, final_score, grading_status FROM submissions WHERE submission_id = $1`, [submissionId]);
   return { fx, result, row };
@@ -51,17 +49,6 @@ describe('calculateGrade', () => {
     expect(result.autoScore).toBe(10);
   });
 
-  it('ignores runtime: a slow full pass still gets full marks', async () => {
-    const fx = await createAssignment({ points: 10 });
-    const sid = await createSubmission({
-      studentId: fx.student.roleId, assignmentId: fx.assignmentId, problemId: fx.problemId, language: 'python', code: 'x',
-    });
-    const r = await calculateGrade(
-      sid, [], { passedTests: 3, totalTests: 3, privatePassedTests: 1, privateTotalTests: 1, averageRuntime: 99999 }, fx.assignmentId
-    );
-    expect(r.autoScore).toBe(10);
-  });
-
   it('scores no test results as zero, not NaN', async () => {
     const { result } = await grade({ points: 10 }, { passed: 0, total: 0, privatePassed: 0, privateTotal: 0 });
     expect(result.autoScore).toBe(0);
@@ -74,7 +61,7 @@ describe('calculateGrade', () => {
       studentId: fx.student.roleId, assignmentId: fx.assignmentId, problemId: fx.problemId, language: 'python', code: 'x',
     });
     const r = await calculateGrade(
-      submissionId, [], { passedTests: 3, totalTests: 3, privatePassedTests: 1, privateTotalTests: 1, averageRuntime: 10 }, fx.assignmentId
+      submissionId, { passedTests: 3, totalTests: 3, privatePassedTests: 1, privateTotalTests: 1 }
     );
     expect(r.autoScore).toBe(10);
   });

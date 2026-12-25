@@ -1,13 +1,13 @@
 // Submission attempt counts and limits.
 import pool from "../../config/db";
 import logger from "../../config/logger";
-import { Assignment } from "../../types";
 
+/** Attempts left, or null when the assignment has no limit. */
 export async function getRemainingAttempts(
   assignmentId: number,
   studentId: number,
   problemId?: number
-): Promise<number> {
+): Promise<number | null> {
   const functionName = "getRemainingAttempts";
   logger.info(
     { fn: functionName, assignmentId, studentId },
@@ -39,9 +39,9 @@ export async function getRemainingAttempts(
     if (maxAttempts === null) {
       logger.debug(
         { fn: functionName, assignmentId, studentId },
-        `Returning unlimited attempts (Infinity) for assignment ${assignmentId}`
+        `No attempt limit for assignment ${assignmentId}`
       );
-      return Infinity;
+      return null;
     }
 
     

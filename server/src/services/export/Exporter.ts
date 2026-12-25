@@ -16,12 +16,8 @@ const handleExport = async (req: Request, res: Response, format: string): Promis
   }
 
   const fn = `handle${format.toUpperCase()}Export`;
-  const client = await pool.connect();
-  
-  try {
-    logger.info({ fn }, "Starting export transaction");
-    await client.query('BEGIN');
 
+  try {
     const { assignmentId } = req.params;
     const { includeFields } = req.body || {};
 
@@ -34,7 +30,7 @@ const handleExport = async (req: Request, res: Response, format: string): Promis
       "Processing export request"
     );
 
-    const assignmentRes = await client.query(
+    const assignmentRes = await pool.query(
       'SELECT title FROM assignments WHERE assignment_id = $1',
       [assignmentId]
     );
@@ -46,11 +42,12 @@ const handleExport = async (req: Request, res: Response, format: string): Promis
     const assignmentTitle = assignmentRes.rows[0].title || 'assignment';
     const safeTitle = assignmentTitle.replace(/[^a-z0-9]/gi, '_').toLowerCase();
 
-    const submissionsRes = await client.query(`
+    const submissionsRes = await pool.query(`
       SELECT 
         s.submission_id AS "submissionId",
         s.student_id,
         s.code,
+        p.title AS problem,
         l.name as language,
         s.submitted_at,
         s.final_score as score,
@@ -66,12 +63,13 @@ const handleExport = async (req: Request, res: Response, format: string): Promis
             u.email
             ) AS name,
         u.email
-      FROM submissions s
+      FROM current_submissions s
       JOIN students st ON s.student_id = st.student_id
       JOIN users u ON st.user_id = u.user_id
       JOIN languages l ON s.language_id = l.language_id
+      LEFT JOIN problems p ON p.problem_id = s.problem_id
       WHERE s.assignment_id = $1
-      ORDER BY s.submitted_at DESC
+      ORDER BY name, u.email, s.problem_id
     `, [assignmentId]);
 
     logger.info(
@@ -83,7 +81,8 @@ const handleExport = async (req: Request, res: Response, format: string): Promis
       const result: Record<string, any> = {};
       
       if (Array.isArray(includeFields) && includeFields.length > 0) {
-        includeFields.forEach(field => {
+        // Without the problem, the rows of a multi-problem assignment look alike.
+        [...new Set(['problem', ...includeFields])].forEach(field => {
           const fieldMapping: Record<string, string> = {
             'studentId': 'student_id',
             'name': 'name',
@@ -127,7 +126,7 @@ const handleExport = async (req: Request, res: Response, format: string): Promis
         fileData = generateXML(filteredData);
         break;
       case 'zip':
-        fileData = await generateZIP(filteredData, safeTitle);
+        fileData = await generateZIP(submissionsRes.rows);
         break;
       case 'excel':
         fileData = await generateExcel(filteredData, assignmentTitle);
@@ -139,8 +138,6 @@ const handleExport = async (req: Request, res: Response, format: string): Promis
         throw new Error('Unsupported format');
     }
 
-    await client.query('COMMIT');
-    
     const filename = `${safeTitle}_export.${format === 'excel' ? 'xlsx' : format.toLowerCase()}`;
     
     res.set({
@@ -151,7 +148,6 @@ const handleExport = async (req: Request, res: Response, format: string): Promis
     logger.info({ fn, assignmentId, filename }, "Export completed successfully");
 
   } catch (error) {
-    await client.query('ROLLBACK');
     // `error` alone serialises a pg error without its message, leaving only a
     // code and a character offset in the log -- which is not enough to find
     // the bad column. Log the message explicitly.
@@ -163,8 +159,6 @@ const handleExport = async (req: Request, res: Response, format: string): Promis
     // The raw pg error leaks table and column internals to the client; the log
     // above keeps the detail where it belongs.
     res.status(500).json({ success: false, message: 'Failed to export assignment data' });
-  } finally {
-    client.release();
   }
 };
 
@@ -231,25 +225,58 @@ const generateXML = (data: any[]): string => {
   return builder.build({ Submissions: { Submission: data } });
 };
 
-const generateZIP = async (data: any[], assignmentTitle: string): Promise<Buffer> => {
-  const fn = "generateZIP";
-  logger.info({ fn, rows: data.length }, "Starting ZIP file creation");
-  
-  const zip = new JSZip();
-  const submissionsFolder = zip.folder('submissions');
+/** A file name that keeps letters of every alphabet and drops the rest. */
+const safeName = (value: string): string =>
+  value.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}._-]+/gu, '_').replace(/^[._]+|_+$/g, '').slice(0, 80) || 'untitled';
 
-  if (!submissionsFolder) {
-    throw new Error('Failed to create submissions folder in ZIP');
+interface ZipRow {
+  submissionId: number;
+  problem: string | null;
+  name: string;
+  email: string;
+  language: string;
+  code: string | null;
+}
+
+/** One file per submission, in a folder per problem when there are several. The
+ *  student number (the part of the email before the @) tells namesakes apart. A
+ *  systems submission is a folder with the student's own files. */
+const generateZIP = async (rows: ZipRow[]): Promise<Buffer> => {
+  const zip = new JSZip();
+  const filesRes = await pool.query(
+    `SELECT submission_id, path, content FROM submission_files WHERE submission_id = ANY($1::int[])`,
+    [rows.map((r) => r.submissionId)]
+  );
+  const filesOf = new Map<number, { path: string; content: string }[]>();
+  for (const f of filesRes.rows) {
+    filesOf.set(f.submission_id, [...(filesOf.get(f.submission_id) ?? []), f]);
   }
 
-  data.forEach((submission, index) => {
-    const fileName = `${(submission.name || `student_${index}`).replace(/[^a-z0-9]/gi, '_')}.${getFileExtension(submission.language)}`;
-    submissionsFolder.file(fileName, submission.code || '');
-  });
+  const severalProblems = new Set(rows.map((r) => r.problem)).size > 1;
+  const taken = new Set<string>();
+  for (const row of rows) {
+    const student = `${safeName(row.name)}_${safeName(row.email.split('@')[0])}`;
+    const folder = severalProblems ? `submissions/${safeName(row.problem ?? 'untitled')}` : 'submissions';
+    let base = `${folder}/${student}`;
+    // Two problems can share a title; never let one file replace another.
+    if (taken.has(base)) base += `_${row.submissionId}`;
+    taken.add(base);
 
-  logger.info({ fn, fileCount: data.length }, "Added code files to ZIP");
+    const files = filesOf.get(row.submissionId);
+    if (files) {
+      for (const f of files) zip.file(`${base}/${f.path}`, f.content);
+    } else {
+      zip.file(`${base}.${getFileExtension(row.language)}`, row.code ?? '');
+    }
+  }
   return zip.generateAsync({ type: 'nodebuffer' });
 };
+
+/** Excel refuses these characters in a sheet name, and more than 31 letters. */
+export const sheetName = (title: string): string =>
+  title.replace(/[*?:\\/[\]]/g, ' ').replace(/^'+|'+$/g, '').trim().slice(0, 31) || 'Submissions';
+
+const EXCEL_MAX_CELL = 32767;
 
 //excel and pdf generation are completely taken from stackoverflow and integrated with ai.
 //i dont know how it works.
@@ -262,14 +289,16 @@ const generateExcel = async (
   logger.info({ fn, rows: data.length }, "Starting Excel generation");
 
   const workbook = new ExcelJS.Workbook();
-  const worksheet = workbook.addWorksheet(assignmentTitle);
+  const worksheet = workbook.addWorksheet(sheetName(assignmentTitle));
 
   if (data.length > 0) {
     worksheet.columns = Object.keys(data[0]).map((key) => ({
       header: key,
       key,
     }));
-    worksheet.addRows(data);
+    worksheet.addRows(data.map((row) => Object.fromEntries(
+      Object.entries(row).map(([key, value]) => [key, typeof value === 'string' ? value.slice(0, EXCEL_MAX_CELL) : value])
+    )));
 
     worksheet.columns.forEach((column) => {
       let maxLength = column.header?.toString().length ?? 10;
@@ -277,7 +306,7 @@ const generateExcel = async (
         const len = cell.value?.toString().length ?? 10;
         if (len > maxLength) maxLength = len;
       });
-      column.width = maxLength + 2;
+      column.width = Math.min(maxLength + 2, 60);
     });
   }
 
@@ -436,6 +465,7 @@ const getFileExtension = (language: string): string => {
     'typescript': 'ts',
     'c': 'c',
     'cpp': 'cpp',
+    'sql': 'sql',
   };
   return extensions[language.toLowerCase()] || 'txt';
 };

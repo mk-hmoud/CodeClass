@@ -1,9 +1,10 @@
 import logger from '../config/logger';
 import { Request, Response } from 'express';
-import { createAssignment, getAssignments, getAssignmentById, deleteAssignment, getRemainingAttempts, getAssignmentForStudent, getAssignmentPreviewForInstructor, getUpcomingDeadlines, getAssignmentReleaseInfo, getAssignmentOwnerInstructorId, ownsAssignmentParts, releaseGrades, getStudentAssignmentProgress, ASSIGNMENT_NOT_ACCESSIBLE } from '../models/AssignmentModel';
+import { createAssignment, getAssignmentById, deleteAssignment, getRemainingAttempts, getAssignmentForStudent, getAssignmentPreviewForInstructor, getUpcomingDeadlines, getAssignmentReleaseInfo, getAssignmentOwnerInstructorId, ownsAssignmentParts, releaseGrades, getStudentAssignmentProgress, ASSIGNMENT_NOT_ACCESSIBLE } from '../models/AssignmentModel';
 import { getInstructorByUserId } from '../models/InstructorModel';
 import { getSubmissionsByAssignment } from '../models/SubmissionModel';
 import { isGradeVisible } from '../utils/gradeVisibility';
+import { assignmentProblem } from '../utils/validateAssignment';
 import { toStudentVerdict } from '../services/grading/studentVerdict';
 
 
@@ -24,6 +25,11 @@ export const createAssignmentController = async (req: Request, res: Response): P
     const assignmentData = req.body;
     if (!(await ownsAssignmentParts(req.user.role_id, assignmentData))) {
       res.status(404).json({ success: false, message: 'Classroom, group, problem or library not found' });
+      return;
+    }
+    const problem = assignmentProblem(assignmentData);
+    if (problem) {
+      res.status(400).json({ success: false, message: problem });
       return;
     }
     const result = await createAssignment(assignmentData);
@@ -142,36 +148,6 @@ export const deleteAssignmentController = async (req: Request, res: Response): P
   }
 };
 
-
-export const getAssignmentsController = async (req: Request, res: Response): Promise<void> => {
-  const functionName = 'getAssignmentsController';
-  try {
-    logger.info({ fn: functionName }, 'Received request to fetch assignments.');
-
-    if (!req.user) {
-      logger.warn({ fn: functionName }, 'No user information found in request.');
-      res.status(401).json({ success: false, message: 'Unauthorized' });
-      return;
-    }
-
-    const instructor = await getInstructorByUserId(req.user?.id);
-    if (!instructor) {
-      res.status(401).json({ success: false, message: 'Unauthorized: Instructor not identified' });
-      return;
-    }
-    const instructorId = instructor.instructor_id;
-
-    const assignments = await getAssignments(instructorId);
-    logger.info(
-      { fn: functionName, instructorId },
-      `Fetched ${assignments.length} assignments for instructor ID: ${instructorId}`
-    );
-    res.status(200).json({ success: true, data: assignments });
-  } catch (error) {
-    logger.error({ fn: functionName, error }, `Error fetching assignments: ${error}`);
-    res.status(500).json({ success: false, message: 'Failed to fetch assignments' });
-  }
-};
 
 export const getRemainingAttemptsController = async (
   req: Request,
@@ -434,6 +410,11 @@ export const getUpcomingDeadlinesController = async (req: Request, res: Response
     if (!req.user?.id) {
       logger.warn({ fn: functionName }, 'User not authenticated');
       res.status(401).json({ success: false, message: 'Unauthorized' });
+      return;
+    }
+
+    if (req.user.role !== 'student') {
+      res.status(403).json({ success: false, message: 'Forbidden: Student role required' });
       return;
     }
 

@@ -4,12 +4,12 @@ import logger from '../../config/logger';
 import { Request, Response } from 'express';
 
 import redisClient from '../../config/redis';
-import { JudgeVerdict, TestCase } from '../../types';
+import { JudgeVerdict } from '../../types';
 import { getAssignmentTestCases, getProblemOutputTypeForAssignment } from '../../models/ProblemModel';
 import { getLibraryCodeForAssignment } from '../../models/LibraryModel';
-import { createSubmission, AttemptLimitReachedError, storeSubmissionFiles, getSubmissionStudentId, getSubmissionOutcome } from '../../models/SubmissionModel';
+import { createSubmission, discardSubmission, AttemptLimitReachedError, UnsupportedLanguageError, getSubmissionStudentId, getSubmissionOutcome, NOT_GRADED_MESSAGE } from '../../models/SubmissionModel';
 import { areValidStudentFiles, assembleSystemsJob } from '../../services/systems/runnerJob';
-import { canStudentAccessAssignment, getSubmissionAttemptCount, getAssignmentRuntime, resolveAssignmentProblemId } from '../../models/AssignmentModel';
+import { canStudentAccessAssignment, isAssignmentArchived, getSubmissionAttemptCount, getAssignmentRuntime, resolveAssignmentProblemId } from '../../models/AssignmentModel';
 import { finalizeAssignmentSubmission, interpretSubmitVerdict, submitVerdictKey } from '../../services/grading/Finalizer';
 
 export const submitHandler = async (req: Request, res: Response): Promise<void> => {
@@ -69,8 +69,12 @@ export const submitHandler = async (req: Request, res: Response): Promise<void> 
       res.status(404).json({ success: false, message: 'Assignment not found' });
       return;
     }
+    if (await isAssignmentArchived(assignmentId)) {
+      res.status(403).json({ success: false, message: 'This class is archived and no longer accepts submissions.' });
+      return;
+    }
   } catch (err) {
-    logger.error({ fn: functionName, error: err }, `Error checking assignment access: ${err}`);
+    logger.error({ fn: functionName, err }, `Error checking assignment access: ${err}`);
     res.status(500).json({ success: false, message: 'Failed to verify assignment access' });
     return;
   }
@@ -86,102 +90,66 @@ export const submitHandler = async (req: Request, res: Response): Promise<void> 
     return;
   }
 
+  // Everything the judge needs is gathered before the submission is recorded,
+  // so nothing that can go wrong here uses an attempt or leaves a dead row.
+  if (!redisClient.isReady) {
+    logger.error({ fn: functionName }, 'Redis not ready');
+    res.status(503).json({ success: false, message: "Grading is unavailable right now. Please try again in a minute." });
+    return;
+  }
+
+  let jobData: string;
+  try {
+    const testCases = await getAssignmentTestCases(assignmentId, problemId);
+    if (testCases.length === 0) throw new Error("No test cases found for assignment");
+
+    const rt = await getAssignmentRuntime(assignmentId, problemId);
+    if (rt?.runtime === "systems") {
+      const job = await assembleSystemsJob(rt.problemId, files ?? []);
+      // The worker routes runtime==="systems" to judge-systems and forwards
+      // runnerInput verbatim; testCases are carried inside runnerInput.
+      jobData = JSON.stringify({ runtime: "systems", runnerInput: JSON.stringify(job), language, mode: "submit" });
+    } else {
+      // Judging without the library or with the wrong output type would mark
+      // correct code as wrong, so a failure to load either stops the submit.
+      const [libraryCode, outputType] = await Promise.all([
+        getLibraryCodeForAssignment(assignmentId, language, problemId),
+        getProblemOutputTypeForAssignment(assignmentId, problemId),
+      ]);
+      jobData = JSON.stringify({ code, language, testCases, mode: "submit", libraryCode, outputType });
+    }
+  } catch (err) {
+    logger.error({ fn: functionName, assignmentId, problemId, err }, `Error preparing the grading job: ${err}`);
+    res.status(500).json({ success: false, message: "Could not prepare your submission for grading. Please try again." });
+    return;
+  }
+
   let submissionId: number;
   try {
     // The attempt limit is enforced inside createSubmission, atomically with
     // recording the attempt, so concurrent submits cannot both get through.
     const effectiveCode = code
       ? code
-      : (files as { path: string; content: string }[])
-          .map((f) => `/* ===== ${f.path} ===== */\n${f.content}`)
-          .join("\n\n");
+      : files!.map((f) => `/* ===== ${f.path} ===== */\n${f.content}`).join("\n\n");
     submissionId = await createSubmission({
       studentId,
       assignmentId,
       problemId,
       language,
       code: effectiveCode,
+      files: files ?? [],
     });
-
-    logger.info(
-      { fn: functionName, submissionId, assignmentId, studentId },
-      `Created submission ${submissionId}`
-    );
-
   } catch (err) {
     if (err instanceof AttemptLimitReachedError) {
       res.status(403).json({ success: false, message: err.message });
       return;
     }
-    logger.error(
-      { fn: functionName, error: err },
-      `Error creating submission: ${err}`
-    );
-    res.status(400).json({ error: (err as Error).message });
-    return;
-  }
-
-  if (!redisClient.isReady) {
-    logger.error(
-      { fn: functionName },
-      'Redis not ready'
-    );
-    res
-      .status(503)
-      .json({ error: "Service temporarily unavailable" });
-    return;
-  }
-
-  let testCases: TestCase[];
-  try {
-    testCases = await getAssignmentTestCases(assignmentId, problemId);
-    if (testCases.length === 0) {
-      throw new Error("No test cases found for assignment");
+    if (err instanceof UnsupportedLanguageError) {
+      res.status(400).json({ success: false, message: err.message });
+      return;
     }
-  } catch (err) {
-    logger.error(
-      { fn: functionName, assignmentId, error: err },
-      `Error fetching test cases: ${err}`
-    );
-    res.status(500).json({ error: "Failed to load test cases" });
-    return;
-  }
-
-  let libraryCode: string | null = null;
-  try {
-    libraryCode = await getLibraryCodeForAssignment(assignmentId, language, problemId);
-  } catch (err) {
-    logger.error(
-      { fn: functionName, assignmentId, language, error: err },
-      `Error fetching library code, proceeding without it: ${err}`
-    );
-  }
-
-  let outputType: 'text' | 'image' = 'text';
-  try {
-    outputType = await getProblemOutputTypeForAssignment(assignmentId, problemId);
-  } catch (err) {
-    logger.error(
-      { fn: functionName, assignmentId, error: err },
-      `Error fetching problem output type, defaulting to text: ${err}`
-    );
-  }
-
-  let jobData: string;
-  try {
-    const rt = await getAssignmentRuntime(assignmentId, problemId);
-    if (rt?.runtime === "systems") {
-      if (hasFiles) await storeSubmissionFiles(submissionId, files!);
-      const job = await assembleSystemsJob(rt.problemId, files ?? []);
-      // The worker routes runtime==="systems" to judge-systems and forwards
-      // runnerInput verbatim; testCases are carried inside runnerInput.
-      jobData = JSON.stringify({ runtime: "systems", runnerInput: JSON.stringify(job), language, mode: "submit" });
-    } else {
-      jobData = JSON.stringify({ code, language, testCases, mode: "submit", libraryCode, outputType });
-    }
-  } catch (err) {
-    logger.error({ fn: functionName, submissionId, error: err }, `Error assembling job: ${err}`);
-    res.status(500).json({ error: "Failed to assemble grading job" });
+    logger.error({ fn: functionName, err }, `Error creating submission: ${err}`);
+    res.status(500).json({ success: false, message: "Could not save your submission. Please try again." });
     return;
   }
 
@@ -191,17 +159,13 @@ export const submitHandler = async (req: Request, res: Response): Promise<void> 
       createdAt: Date.now().toString(),
     });
     await redisClient.lPush("judge:queue", submissionId.toString());
-    logger.info(
-      { fn: functionName, submissionId },
-      `Enqueued job ${submissionId} for submission ${submissionId}`
-    );
+    logger.info({ fn: functionName, submissionId }, `Enqueued job for submission ${submissionId}`);
   } catch (err) {
-    logger.error(
-      { fn: functionName, submissionId, error: err },
-      `Error enqueuing job: ${err}`
+    logger.error({ fn: functionName, submissionId, err }, `Error enqueuing job: ${err}`);
+    await discardSubmission(submissionId).catch((e) =>
+      logger.error({ fn: functionName, submissionId, err: e }, "Could not discard the submission that was not queued")
     );
-    
-    res.status(500).json({ error: "Failed to queue grading job" });
+    res.status(503).json({ success: false, message: "Grading is unavailable right now. Please try again in a minute." });
     return;
   }
 
@@ -218,9 +182,7 @@ export const submitHandler = async (req: Request, res: Response): Promise<void> 
   res.status(202).json({
     submissionId,
     job_id: submissionId,
-    status_url: `/api/judge/status/${submissionId}`,
     attemptCount,
-    attemptHistory: `/api/submissions/attempts/${assignmentId}` // Endpoint to retrieve attempt history
   });
 }
 
@@ -275,7 +237,14 @@ export const getSubmitStatusHandler = async (
     // what was stored.
     const verdict: JudgeVerdict = outcome.status === "completed"
       ? { status: "completed", testResults: [], metrics: { passedTests: outcome.passedTests ?? 0, totalTests: outcome.totalTests ?? 0 } }
-      : { status: "system_error", error: { errorType: "NOT_GRADED", errorMessage: "This submission could not be graded.", fullError: "This submission could not be graded." } };
+      : {
+          status: outcome.errorKind ?? "system_error",
+          error: {
+            errorType: "NOT_GRADED",
+            errorMessage: outcome.errorMessage ?? NOT_GRADED_MESSAGE,
+            fullError: outcome.errorMessage ?? NOT_GRADED_MESSAGE,
+          },
+        };
     res.status(200).json(verdict);
   } catch (err) {
     logger.error({ fn, submissionId, error: err }, `Error fetching verdict: ${err}`);

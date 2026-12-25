@@ -1,6 +1,7 @@
 import pool from "../config/db";
 import logger from "../config/logger";
-import { FullSubmission, JudgeStatus, JudgeVerdict, SubmissionRecord, SubmissionResult, TestCase, TestResult } from "../types";
+import type { PoolClient } from "pg";
+import { FullSubmission, JudgeStatus, JudgeVerdict, TestCase, TestResult } from "../types";
 
 
 export interface CreateSubmissionArgs {
@@ -10,6 +11,8 @@ export interface CreateSubmissionArgs {
   problemId: number;
   language: string;
   code: string;
+  /** Systems problems: the student's files, stored with the submission. */
+  files?: { path: string; content: string }[];
 }
 
 /** Thrown by createSubmission when the student is out of attempts. The limit is
@@ -22,12 +25,20 @@ export class AttemptLimitReachedError extends Error {
   }
 }
 
+export class UnsupportedLanguageError extends Error {
+  constructor() {
+    super("Unsupported language");
+    this.name = "UnsupportedLanguageError";
+  }
+}
+
 export const createSubmission = async ({
     studentId,
     assignmentId,
     problemId,
     language,
     code,
+    files = [],
   }: CreateSubmissionArgs): Promise<number> => {
     const functionName = "createSubmission";
     logger.info(
@@ -43,7 +54,7 @@ export const createSubmission = async ({
         [language]
       );
       if (langQueryResult.rowCount === 0) {
-        throw new Error("Unsupported language");
+        throw new UnsupportedLanguageError();
       }
       const languageId = langQueryResult.rows[0].language_id;
 
@@ -71,13 +82,13 @@ export const createSubmission = async ({
         }
       }
 
-      // Keep only the latest submission per student+assignment+PROBLEM (grade/
-      // feedback on the prior one is intentionally discarded here). Scoping to
-      // the problem is what lets a student submit problem B without wiping their
-      // problem A submission. Attempt rows for the deleted submission keep
-      // counting -- their submission_id goes NULL.
+      // Earlier failed tries are of no more use. A graded submission stays, with
+      // its score, until this one has been graded: a compile error or a judge
+      // failure must not cost the student work they already had (see
+      // claimSubmissionForFinalize and the current_submissions view).
       await client.query(
-        `DELETE FROM submissions WHERE student_id = $1 AND assignment_id = $2 AND problem_id = $3`,
+        `DELETE FROM submissions
+          WHERE student_id = $1 AND assignment_id = $2 AND problem_id = $3 AND status = 'error'`,
         [studentId, assignmentId, problemId]
       );
 
@@ -96,6 +107,13 @@ export const createSubmission = async ({
          VALUES ($1, $2, $3, $4)`,
         [studentId, assignmentId, problemId, submissionId]
       );
+
+      for (const f of files) {
+        await client.query(
+          `INSERT INTO submission_files (submission_id, path, content) VALUES ($1, $2, $3)`,
+          [submissionId, f.path, f.content]
+        );
+      }
 
       await client.query("COMMIT");
       logger.info(
@@ -118,36 +136,12 @@ export const createSubmission = async ({
   };
 
 
-  /**
+/**
  * Removes the attempt recorded for a submission that turned out to be a compile
  * error, so a typo does not burn one of the student's limited attempts.
  * Idempotent: keyed on submission_id, so repeated status polls delete nothing
  * after the first. Runtime errors and failed tests still count -- the code ran.
  */
-export const storeSubmissionFiles = async (
-  submissionId: number,
-  files: { path: string; content: string }[]
-): Promise<void> => {
-  if (files.length === 0) return;
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    await client.query(`DELETE FROM submission_files WHERE submission_id = $1`, [submissionId]);
-    for (const f of files) {
-      await client.query(
-        `INSERT INTO submission_files (submission_id, path, content) VALUES ($1, $2, $3)`,
-        [submissionId, f.path, f.content]
-      );
-    }
-    await client.query("COMMIT");
-  } catch (e) {
-    await client.query("ROLLBACK");
-    throw e;
-  } finally {
-    client.release();
-  }
-};
-
 export const uncountAttemptForSubmission = async (submissionId: number): Promise<void> => {
   const functionName = "uncountAttemptForSubmission";
   try {
@@ -161,6 +155,13 @@ export const uncountAttemptForSubmission = async (submissionId: number): Promise
   } catch (error) {
     logger.error({ functionName, submissionId, error }, `Error un-counting attempt for submission ${submissionId}`);
   }
+};
+
+/** Undoes createSubmission for a submission that never reached the judge: the
+ *  row and its attempt go, and any earlier graded submission still stands. */
+export const discardSubmission = async (submissionId: number): Promise<void> => {
+  await pool.query(`DELETE FROM submission_attempts WHERE submission_id = $1`, [submissionId]);
+  await pool.query(`DELETE FROM submissions WHERE submission_id = $1`, [submissionId]);
 };
 
 /** The student a submission belongs to, or null if it does not exist (a
@@ -191,6 +192,10 @@ export async function getSubmissionOwnerInstructorId(
   return rows[0]?.instructor_id ?? null;
 }
 
+/** For submissions that failed before the reason was stored. */
+export const NOT_GRADED_MESSAGE =
+  "This submission could not be graded, for example because it did not compile. Please submit again.";
+
 export async function getSubmissionsByAssignment(
   assignmentId: number,
   studentId?: number,
@@ -217,12 +222,19 @@ export async function getSubmissionsByAssignment(
     // submission_results reference each problem's own test_case_ids (globally
     // unique), so the map has to span the whole problem set or non-first
     // problems' results lose their input/expected/public flag. output_type is
-    // carried per test case so image detection is per-problem too.
+    // carried per test case so image detection is per-problem too. Values are the
+    // ones the judge used: a lab group's own variant first.
     const { rows: testCaseRows } = await client.query(
-      `SELECT tc.test_case_id, tc.input, tc.expected_output, tc.is_public, p.output_type
+      `SELECT tc.test_case_id, tc.is_public, p.output_type,
+              COALESCE(gto.input, sl.setup_sql, tc.input) AS input,
+              COALESCE(gto.expected_output, tc.expected_output) AS expected_output
          FROM assignment_problems ap
+         JOIN assignments a         ON a.assignment_id = ap.assignment_id
          JOIN problem_test_cases tc ON tc.problem_id = ap.problem_id
          JOIN problems p            ON p.problem_id  = ap.problem_id
+         LEFT JOIN group_test_case_overrides gto
+           ON gto.test_case_id = tc.test_case_id AND gto.group_id = a.group_id
+         LEFT JOIN schema_libraries sl ON sl.schema_library_id = tc.schema_library_id
         WHERE ap.assignment_id = $1`,
       [assignmentId]
     );
@@ -271,9 +283,23 @@ export async function getSubmissionsByAssignment(
         s.final_score,
         s.status,
         s.feedback,
+        s.error_kind,
+        s.error_message,
+        ap.problem_id,
+        ap.points     AS problem_points,
+        p.title       AS problem_title,
+        l.name        AS language_name,
         u.first_name  AS "firstName",
         u.last_name   AS "lastName"
-      FROM submissions s
+      FROM current_submissions s
+      -- Old rows without a problem_id belong to the assignment's only problem.
+      LEFT JOIN LATERAL (
+        SELECT problem_id, points FROM assignment_problems
+         WHERE assignment_id = s.assignment_id AND (problem_id = s.problem_id OR s.problem_id IS NULL)
+         ORDER BY position LIMIT 1
+      ) ap ON true
+      LEFT JOIN problems  p ON p.problem_id  = ap.problem_id
+      LEFT JOIN languages l ON l.language_id = s.language_id
       JOIN students st ON s.student_id = st.student_id
       JOIN users    u  ON st.user_id    = u.user_id
       ${whereClause}
@@ -293,6 +319,18 @@ export async function getSubmissionsByAssignment(
       [submissionIds]
     );
     
+    const { rows: fileRows } = await client.query(
+      `SELECT submission_id, path, content
+         FROM submission_files WHERE submission_id = ANY($1) ORDER BY path`,
+      [submissionIds]
+    );
+    const filesMap = new Map<number, { path: string; content: string }[]>();
+    for (const f of fileRows) {
+      const files = filesMap.get(f.submission_id) ?? [];
+      files.push({ path: f.path, content: f.content });
+      filesMap.set(f.submission_id, files);
+    }
+
     const verdictMap = new Map<number, JudgeVerdict>();
     
     const submissionResultsMap = new Map<number, any[]>();
@@ -332,9 +370,7 @@ export async function getSubmissionsByAssignment(
       if (sub.status === 'pending' || sub.status === 'queued' || sub.status === 'running') {
         status = 'pending';
       } else if (sub.status === 'error') {
-        status = 'system_error';
-      } else if (submissionResults.some(r => r.error_message && r.error_message.includes('compile'))) {
-        status = 'compile_error';
+        status = sub.error_kind ?? 'system_error';
       } else {
         status = 'completed';
       }
@@ -362,14 +398,12 @@ export async function getSubmissionsByAssignment(
       };
       
       if (status === 'compile_error' || status === 'system_error') {
-        const errorResult = submissionResults.find(r => r.error_message);
-        if (errorResult) {
-          verdict.error = {
-            errorType: status === 'compile_error' ? 'CompilationError' : 'RuntimeError',
-            errorMessage: errorResult.error_message || 'Unknown error',
-            fullError: errorResult.error_message || 'Unknown error'
-          };
-        }
+        const message = sub.error_message ?? NOT_GRADED_MESSAGE;
+        verdict.error = {
+          errorType: status === 'compile_error' ? 'COMPILATION_FAILED' : 'JUDGE_ERROR',
+          errorMessage: message,
+          fullError: message,
+        };
       }
       
       verdictMap.set(sub.submission_id, verdict);
@@ -380,8 +414,13 @@ export async function getSubmissionsByAssignment(
       studentId: row.student_id,
       studentName: `${row.firstName} ${row.lastName}`,
       assignmentId: row.assignment_id,
+      problemId: row.problem_id ?? undefined,
+      problemTitle: row.problem_title ?? undefined,
+      problemPoints: row.problem_points != null ? Number(row.problem_points) : undefined,
       languageId: row.language_id,
+      languageName: row.language_name ?? undefined,
       code: row.code,
+      files: filesMap.get(row.submission_id),
       submittedAt: row.submitted_at.toISOString(),
       passedTests: row.passed_tests,
       totalTests: row.total_tests,
@@ -420,82 +459,117 @@ export async function getUnfinishedSubmissions(
   return rows.map((r) => ({ submissionId: r.submission_id, ageSeconds: r.age }));
 }
 
+export interface FinalizeInput {
+  testResults: TestResult[];
+  counts: { passedTests: number | null; totalTests: number | null };
+  /** Set when the submission could not be graded. */
+  error?: { kind: "compile_error" | "system_error"; message: string };
+  /** Scores the submission, inside the same transaction. */
+  grade?: (client: PoolClient) => Promise<void>;
+}
+
 /**
  * Moves a submission out of queued/running into its final status and stores
- * its per-test results, in one transaction. The status guard is the claim: of
- * any number of concurrent callers (status polls, the background finalizer)
- * exactly one gets the row back, so grading and statistics run once.
- * Returns null when the submission is already final or no longer exists.
+ * its per-test results and score, in one transaction, so a graded submission
+ * always has a score. The status guard is the claim: of any number of
+ * concurrent callers (status polls, the background finalizer) exactly one gets
+ * the row back. Returns false when it is already final or no longer exists.
  *
- * If the results cannot be stored (bad data from the judge), the status still
- * moves on without them: leaving the row queued would only retry the same
- * failure forever.
+ * A graded submission replaces the student's earlier ones for that problem; a
+ * failed one leaves them alone.
+ *
+ * If the results cannot be stored (bad data from the judge), the submission is
+ * still graded without them: leaving the row queued would only repeat the same
+ * failure. If that fails too the row stays queued, and the sweep tries again.
  */
 export async function claimSubmissionForFinalize(
   submissionId: number,
-  status: "completed" | "error",
-  testResults: TestResult[],
-  counts: { passedTests: number | null; totalTests: number | null }
-): Promise<{ studentId: number; assignmentId: number } | null> {
+  { testResults, counts, error, grade }: FinalizeInput
+): Promise<boolean> {
   const fn = "claimSubmissionForFinalize";
-  const claimSql = `UPDATE submissions
-                       SET status = $2, passed_tests = $3, total_tests = $4
-                     WHERE submission_id = $1 AND status IN ('queued', 'running')
-                 RETURNING student_id, assignment_id`;
-  const claimParams = [submissionId, status, counts.passedTests, counts.totalTests];
 
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const claimed = await client.query<{ student_id: number; assignment_id: number }>(claimSql, claimParams);
-    if (claimed.rowCount === 0) {
-      await client.query("ROLLBACK");
-      return null;
-    }
-    if (testResults.length > 0) {
-      await client.query(
-        `INSERT INTO submission_results
-           (submission_id, test_case_id, passed, actual_output, execution_time_ms, memory_usage_kb, error_message)
-         SELECT * FROM UNNEST ($1::integer[], $2::integer[], $3::boolean[], $4::text[], $5::integer[], $6::integer[], $7::text[])
-         ON CONFLICT (submission_id, test_case_id) DO NOTHING`,
-        [
-          testResults.map(() => submissionId),
-          testResults.map((r) => r.testCaseId ?? 0),
-          testResults.map((r) => r.status === "passed"),
-          testResults.map((r) => r.actual ?? null),
-          testResults.map((r) => (typeof r.executionTime === "number" ? Math.round(r.executionTime) : null)),
-          testResults.map(() => null),
-          testResults.map((r) => r.errorMessage ?? null),
-        ]
+  const attempt = async (withResults: boolean): Promise<boolean> => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const claimed = await client.query(
+        `UPDATE submissions
+            SET status = $2, passed_tests = $3, total_tests = $4, error_kind = $5, error_message = $6
+          WHERE submission_id = $1 AND status IN ('queued', 'running')`,
+        [submissionId, error ? "error" : "completed", counts.passedTests, counts.totalTests, error?.kind ?? null, error?.message ?? null]
       );
+      if (claimed.rowCount === 0) {
+        await client.query("ROLLBACK");
+        return false;
+      }
+      if (withResults && testResults.length > 0) {
+        await client.query(
+          `INSERT INTO submission_results
+             (submission_id, test_case_id, passed, actual_output, execution_time_ms, memory_usage_kb, error_message)
+           SELECT * FROM UNNEST ($1::integer[], $2::integer[], $3::boolean[], $4::text[], $5::integer[], $6::integer[], $7::text[])
+           ON CONFLICT (submission_id, test_case_id) DO NOTHING`,
+          [
+            testResults.map(() => submissionId),
+            testResults.map((r) => r.testCaseId ?? 0),
+            testResults.map((r) => r.status === "passed"),
+            testResults.map((r) => r.actual ?? null),
+            testResults.map((r) => (typeof r.executionTime === "number" ? Math.round(r.executionTime) : null)),
+            testResults.map(() => null),
+            testResults.map((r) => r.errorMessage ?? null),
+          ]
+        );
+      }
+      if (!error) {
+        await grade?.(client);
+        await client.query(
+          `DELETE FROM submissions old USING submissions new
+            WHERE new.submission_id = $1
+              AND old.submission_id < new.submission_id
+              AND old.student_id = new.student_id
+              AND old.assignment_id = new.assignment_id
+              AND old.problem_id IS NOT DISTINCT FROM new.problem_id`,
+          [submissionId]
+        );
+      }
+      await client.query("COMMIT");
+      return true;
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw err;
+    } finally {
+      client.release();
     }
-    await client.query("COMMIT");
-    const row = claimed.rows[0];
-    return { studentId: row.student_id, assignmentId: row.assignment_id };
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-    logger.error(
-      { fn, submissionId, error },
-      `Storing results for submission ${submissionId} failed; finalizing without them: ${error}`
-    );
-  } finally {
-    client.release();
-  }
+  };
 
-  const fallback = await pool.query<{ student_id: number; assignment_id: number }>(claimSql, claimParams);
-  if (fallback.rowCount === 0) return null;
-  return { studentId: fallback.rows[0].student_id, assignmentId: fallback.rows[0].assignment_id };
+  try {
+    return await attempt(true);
+  } catch (err) {
+    logger.error({ fn, submissionId, err }, `Storing results for submission ${submissionId} failed; finalizing without them`);
+    return attempt(false);
+  }
 }
 
 /** Final state of a submission, for answering a status poll after the judge's
  *  verdict has expired from Redis. */
 export async function getSubmissionOutcome(
   submissionId: number
-): Promise<{ status: string; passedTests: number | null; totalTests: number | null } | null> {
+): Promise<{
+  status: string;
+  passedTests: number | null;
+  totalTests: number | null;
+  errorKind: "compile_error" | "system_error" | null;
+  errorMessage: string | null;
+} | null> {
   const { rows } = await pool.query(
-    `SELECT status, passed_tests, total_tests FROM submissions WHERE submission_id = $1`,
+    `SELECT status, passed_tests, total_tests, error_kind, error_message FROM submissions WHERE submission_id = $1`,
     [submissionId]
   );
   if (!rows[0]) return null;
-  return { status: rows[0].status, passedTests: rows[0].passed_tests, totalTests: rows[0].total_tests };
+  return {
+    status: rows[0].status,
+    passedTests: rows[0].passed_tests,
+    totalTests: rows[0].total_tests,
+    errorKind: rows[0].error_kind,
+    errorMessage: rows[0].error_message,
+  };
 }

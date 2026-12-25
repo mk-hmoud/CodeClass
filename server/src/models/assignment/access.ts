@@ -19,6 +19,27 @@ const PRIMARY_PROBLEM_ID_SQL = `(
 )`;
 
 /**
+ * How many of an assignment's (aliased `a`) problems the student has submitted.
+ * Submissions that could not be graded do not count: the student has to send
+ * them again. A legacy submission with no problem_id counts for the primary
+ * problem.
+ */
+export const submittedProblemCountSql = (studentParam: string): string => `(
+  SELECT COUNT(DISTINCT COALESCE(s.problem_id, ${PRIMARY_PROBLEM_ID_SQL}))
+    FROM submissions s
+   WHERE s.assignment_id = a.assignment_id
+     AND s.student_id = ${studentParam}
+     AND s.status <> 'error'
+)`;
+
+/** Whether the student has submitted every problem of an assignment aliased `a`. */
+export const assignmentCompletedSql = (studentParam: string): string => `(
+  ${submittedProblemCountSql(studentParam)} >= GREATEST(1, (
+    SELECT COUNT(*) FROM assignment_problems ap WHERE ap.assignment_id = a.assignment_id
+  ))
+)`;
+
+/**
  * What a student is allowed to see of an assignment aliased `a`: it has
  * published, and it is either ungrouped or scoped to that student's own lab
  * group. `studentParam` is the placeholder holding the student id ("$1", "$2").
@@ -67,6 +88,17 @@ export const canStudentAccessAssignment = async (
     logger.error({ fn, assignmentId, studentId, error }, `Error checking assignment access: ${error}`);
     throw error;
   }
+};
+
+/** Whether the assignment's class has been archived. Students can still read
+ *  their work there, but not submit. */
+export const isAssignmentArchived = async (assignmentId: number): Promise<boolean> => {
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM assignments a JOIN classrooms c ON c.classroom_id = a.classroom_id
+      WHERE a.assignment_id = $1 AND c.status = 'archived'`,
+    [assignmentId]
+  );
+  return (rowCount ?? 0) > 0;
 };
 
 export const getAssignmentOwnerInstructorId = async (

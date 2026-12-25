@@ -132,15 +132,14 @@ const LOST_JOB_VERDICT = JSON.stringify({
 export const finalizeAssignmentSubmission = async (submissionId: number, raw: string): Promise<void> => {
   const fn = "finalizeAssignmentSubmission";
   const v = interpretSubmitVerdict(raw);
-  const claimed = await claimSubmissionForFinalize(
-    submissionId,
-    v.kind === "completed" ? "completed" : "error",
-    v.testResults,
-    v.kind === "completed" ? { passedTests: v.passedTests, totalTests: v.totalTests } : { passedTests: null, totalTests: null }
-  );
-  if (!claimed) return;
 
   if (v.kind !== "completed") {
+    const done = await claimSubmissionForFinalize(submissionId, {
+      testResults: [],
+      counts: { passedTests: null, totalTests: null },
+      error: { kind: v.kind, message: v.verdict.error!.errorMessage },
+    });
+    if (!done) return;
     // A compile error is a typo and a system error is the judge's fault:
     // neither should cost the student one of their limited attempts.
     await uncountAttemptForSubmission(submissionId);
@@ -149,23 +148,23 @@ export const finalizeAssignmentSubmission = async (submissionId: number, raw: st
   }
 
   const metrics = v.verdict.metrics!;
-  try {
-    const grade = await calculateGrade(
-      submissionId,
-      v.testResults,
-      {
-        passedTests: v.passedTests,
-        totalTests: v.totalTests,
-        privatePassedTests: metrics.privatePassedTests ?? 0,
-        privateTotalTests: metrics.privateTestsTotal ?? 0,
-        averageRuntime: metrics.averageRuntime ?? 0,
-      },
-      claimed.assignmentId
-    );
-    logger.info({ fn, submissionId, autoScore: grade.autoScore }, `Submission ${submissionId} graded: ${grade.autoScore}`);
-  } catch (err) {
-    logger.error({ fn, submissionId, error: err }, `Error calculating grade: ${err}`);
-  }
+  const done = await claimSubmissionForFinalize(submissionId, {
+    testResults: v.testResults,
+    counts: { passedTests: v.passedTests, totalTests: v.totalTests },
+    grade: async (client) => {
+      await calculateGrade(
+        submissionId,
+        {
+          passedTests: v.passedTests,
+          totalTests: v.totalTests,
+          privatePassedTests: metrics.privatePassedTests ?? 0,
+          privateTotalTests: metrics.privateTestsTotal ?? 0,
+        },
+        client
+      );
+    },
+  });
+  if (done) logger.info({ fn, submissionId }, `Submission ${submissionId} graded`);
 };
 
 /** Quiz counterpart of finalizeAssignmentSubmission; same guarantees. */

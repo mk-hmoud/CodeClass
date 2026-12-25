@@ -155,17 +155,11 @@ export const runCodeHandler = async (req: Request, res: Response): Promise<void>
       `Enqueueing job ${jobId}`
     );
 
-    let libraryCode: string | null = null;
-    if (assignmentId) {
-      try {
-        libraryCode = await getLibraryCodeForAssignment(assignmentId, language, bodyProblemId);
-      } catch (err) {
-        logger.error(
-          { fn: 'runCode', assignmentId, language, error: err },
-          `Error fetching library code, proceeding without it: ${err}`
-        );
-      }
-    }
+    // Not caught here: running without the library would show the student
+    // compile errors that are not theirs.
+    const libraryCode = assignmentId
+      ? await getLibraryCodeForAssignment(assignmentId, language, bodyProblemId)
+      : null;
 
     const mode = "run";
     await redisClient.hSet(`judge:${jobId}`, {
@@ -269,10 +263,8 @@ export const previewGradeHandler = async (req: Request, res: Response): Promise<
         res.status(500).json({ error: "No test cases found for this problem" });
         return;
       }
-      let libraryCode: string | null = null;
-      try { libraryCode = await getLibraryCodeForAssignment(assignmentId, language, problemId); } catch { /* optional */ }
-      let outputType: 'text' | 'image' = 'text';
-      try { outputType = await getProblemOutputTypeForAssignment(assignmentId, problemId); } catch { /* default */ }
+      const libraryCode = await getLibraryCodeForAssignment(assignmentId, language, problemId);
+      const outputType = await getProblemOutputTypeForAssignment(assignmentId, problemId);
       data = JSON.stringify({ code, language, testCases, mode: "run", libraryCode, outputType });
     }
     await redisClient.hSet(`judge:${jobId}`, { data, createdAt: Date.now().toString(), [RUN_OWNER_FIELD]: String(req.user.id) });

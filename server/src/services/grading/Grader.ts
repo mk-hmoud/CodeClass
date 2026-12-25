@@ -1,20 +1,20 @@
 import logger from "../../config/logger";
 import pool from "../../config/db";
-import { getAssignmentById } from "../../models/AssignmentModel";
-import { TestResult } from "../../types";
+import type { PoolClient } from "pg";
 
+
+/** The pool, or a client in the middle of a transaction. */
+type Queryable = Pick<PoolClient, "query">;
 
 export const calculateGrade = async (
   submissionId: number,
-  testResults: TestResult[],
   metrics: {
     passedTests: number;
     totalTests: number;
     privatePassedTests: number;
     privateTotalTests: number;
-    averageRuntime: number;
   },
-  assignmentId: number
+  db: Queryable = pool
 ): Promise<{
   autoScore: number;
   passedTests: number;
@@ -22,35 +22,25 @@ export const calculateGrade = async (
   gradingStatus: 'system graded' | 'graded' | 'pending';
 }> => {
   const fn = 'calculateGrade';
-  logger.info({ fn, submissionId, assignmentId }, "Start grading submission");
-  logger.debug({ fn, metrics, testResultsCount: testResults.length }, "Grading inputs");
+  logger.info({ fn, submissionId }, "Start grading submission");
+  logger.debug({ fn, metrics }, "Grading inputs");
 
   try {
-    const assignment = await getAssignmentById(assignmentId);
-    if (!assignment) {
-      logger.error({ fn, assignmentId }, "Assignment not found");
-      throw new Error(`Assignment ${assignmentId} not found`);
-    }
-    
     // Score against THIS problem's share of the points, not the whole
-    // assignment's total. An assignment is a set of problems, each with its own
-    // assignment_problems.points; a submission is for one problem. For a
-    // single-problem assignment that per-problem value equals assignment.points,
-    // so this is a no-op there. Fall back to the assignment total only for a
-    // legacy submission with no problem_id.
-    const { rows: ppRows } = await pool.query(
-      `SELECT ap.points
+    // assignment's total. Falls back to the total only for a legacy submission
+    // with no problem_id.
+    const { rows } = await db.query(
+      `SELECT a.grading_method, COALESCE(ap.points, a.points, 100) AS max_points
          FROM submissions s
-         JOIN assignment_problems ap
+         JOIN assignments a ON a.assignment_id = s.assignment_id
+         LEFT JOIN assignment_problems ap
            ON ap.assignment_id = s.assignment_id AND ap.problem_id = s.problem_id
         WHERE s.submission_id = $1`,
       [submissionId]
     );
-    const maxPoints = ppRows[0]?.points ?? assignment.points ?? 100;
-    logger.info(
-      { fn, assignmentId, grading_method: assignment.grading_method, maxPoints },
-      "Loaded assignment for grading"
-    );
+    if (!rows[0]) throw new Error(`Submission ${submissionId} not found`);
+    const gradingMethod: string = rows[0].grading_method;
+    const maxPoints = Number(rows[0].max_points);
 
     // The score is test results only. Private tests carry privateTestWeight of
     // it when a problem has both kinds.
@@ -117,18 +107,25 @@ export const calculateGrade = async (
     );
 
     let gradingStatus: 'system graded' | 'graded' | 'pending' = 'pending';
-    if (assignment.grading_method === 'Automatic'){ 
+    if (gradingMethod === 'Automatic'){ 
       gradingStatus = 'graded';
-    } else if (assignment.grading_method === 'Hybrid') {
+    } else if (gradingMethod === 'Hybrid') {
       gradingStatus = 'system graded';
     }
 
     logger.info(
-      { fn, submissionId, assignmentId, gradingStatus },
+      { fn, submissionId, gradingStatus },
       "Grading status determined"
     );
 
-    await updateSubmissionScore(submissionId, finalScore, gradingStatus);
+    // Automatic grading is final; otherwise the instructor sets the final score.
+    await db.query(
+      `UPDATE submissions
+          SET auto_score = $1, grading_status = $2,
+              final_score = CASE WHEN $3 THEN $1 ELSE final_score END
+        WHERE submission_id = $4`,
+      [finalScore, gradingStatus, gradingMethod === 'Automatic', submissionId]
+    );
     logger.info(
       { fn, submissionId, finalScore, gradingStatus },
       "Submission score updated"
@@ -142,73 +139,10 @@ export const calculateGrade = async (
     };
 
   } catch (err) {
-    logger.error({ fn, error: err, submissionId, assignmentId }, "Unhandled error in calculateGrade");
+    logger.error({ fn, err, submissionId }, "Unhandled error in calculateGrade");
     throw err;
   }
 };
-
-async function updateSubmissionScore(
-  submissionId: number, 
-  score: number, 
-  gradingStatus: 'system graded' | 'graded' | 'pending'
-) {
-  const fn = 'updateSubmissionScore';
-  try {
-    const submissionQuery = `
-      SELECT 
-        s.submission_id,
-        a.grading_method
-      FROM 
-        submissions s
-      JOIN 
-        assignments a ON s.assignment_id = a.assignment_id
-      WHERE 
-        s.submission_id = $1`;
-    
-    const submissionResult = await pool.query(submissionQuery, [submissionId]);
-    
-    if (submissionResult.rowCount === 0) {
-      logger.error({ fn, submissionId }, "Submission not found for update");
-      throw new Error(`Submission ${submissionId} not found`);
-    }
-    
-    const gradingMethod = submissionResult.rows[0].grading_method;
-    logger.debug({ fn, submissionId, gradingMethod }, "Assignment grading method resolved");
-    
-    let updateQuery = '';
-    let queryParams: any[] = [];
-    
-    if (gradingMethod === 'Automatic') {
-      updateQuery = `
-        UPDATE submissions 
-        SET auto_score = $1, 
-            grading_status = $2,
-            final_score = $1
-        WHERE submission_id = $3
-        RETURNING *`;
-      queryParams = [score, gradingStatus, submissionId];
-    } else {
-      updateQuery = `
-        UPDATE submissions 
-        SET auto_score = $1, 
-            grading_status = $2
-        WHERE submission_id = $3
-        RETURNING *`;
-      queryParams = [score, gradingStatus, submissionId];
-    }
-    
-    const result = await pool.query(updateQuery, queryParams);
-    logger.info(
-      { fn, submissionId, score, gradingStatus, updateFinalScore: gradingMethod === 'Automatic' },
-      "Submission score row updated"
-    );
-    
-    return result.rows[0];
-  } catch (error) {
-    logger.error({ fn, submissionId, error }, "Error updating submission score");
-    throw error;
-  }
-}
 
 /** The grade itself was refused (out of range, wrong grading method); the
  *  message is meant for the instructor. */

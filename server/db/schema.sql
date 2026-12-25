@@ -320,14 +320,25 @@ CREATE TABLE submissions (
   passed_tests    INT,
   total_tests     INT,
   grading_status grading_status_enum NOT NULL DEFAULT 'pending',
-  auto_score NUMERIC(5,2), -- system score
-  manual_score NUMERIC(5,2), -- instructor score
-  final_score NUMERIC(5,2),
+  auto_score NUMERIC(9,2), -- system score
+  manual_score NUMERIC(9,2), -- instructor score
+  final_score NUMERIC(9,2),
   feedback TEXT,
+  -- Why a row with status 'error' was not graded, and what to tell the student.
+  error_kind      VARCHAR(20) CHECK (error_kind IN ('compile_error','system_error')),
+  error_message   TEXT,
   status          VARCHAR(20) NOT NULL
     CHECK (status IN ('queued','running','completed','error'))
     DEFAULT 'queued'
 );
+
+-- A resubmission sits beside the graded submission until it is graded itself.
+-- This is the one that counts: the newest graded one, else the newest of any
+-- kind. Read submissions through it everywhere except by submission_id.
+CREATE VIEW current_submissions AS
+SELECT DISTINCT ON (student_id, assignment_id, problem_id) *
+  FROM submissions
+ ORDER BY student_id, assignment_id, problem_id, (status = 'completed') DESC, submission_id DESC;
 
 CREATE INDEX idx_submissions_status ON submissions(status);
 CREATE INDEX idx_submissions_student_assignment ON submissions(assignment_id, student_id, submitted_at DESC);

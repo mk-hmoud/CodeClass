@@ -30,10 +30,11 @@ describe('attempt limits', () => {
     expect(await attempts(fx)).toBe(2);
   });
 
-  it('keeps only the latest submission per problem', async () => {
+  it('keeps only the latest graded submission per problem', async () => {
     const fx = await createAssignment();
     await submit(fx);
     const latest = await submit(fx);
+    await finalizeAssignmentSubmission(latest, passAll(fx));
     const rows = await pool.query(`SELECT submission_id FROM submissions WHERE assignment_id = $1`, [fx.assignmentId]);
     expect(rows.rows.map((r) => r.submission_id)).toEqual([latest]);
   });

@@ -3,7 +3,7 @@ import pool from "../../config/db";
 import logger from "../../config/logger";
 import { Assignment } from "../../types";
 import { isGradeVisible } from "../../utils/gradeVisibility";
-import { studentVisibleAssignmentSql, canStudentAccessAssignment, getAssignmentOwnerInstructorId } from "./access";
+import { studentVisibleAssignmentSql, submittedProblemCountSql, assignmentCompletedSql, canStudentAccessAssignment, getAssignmentOwnerInstructorId } from "./access";
 import { getAssignmentById } from "./core";
 
 export const ASSIGNMENT_NOT_ACCESSIBLE = "Assignment not found";
@@ -106,7 +106,7 @@ export async function getAssignmentsForStudentClassroom(
         -- distinct from a genuine zero.
         (
           SELECT SUM(s.final_score)
-            FROM submissions s
+            FROM current_submissions s
            WHERE s.assignment_id = a.assignment_id
              AND s.student_id    = $2
              AND s.final_score IS NOT NULL
@@ -120,16 +120,7 @@ export async function getAssignmentsForStudentClassroom(
           SELECT COUNT(*) FROM assignment_problems ap
            WHERE ap.assignment_id = a.assignment_id
         )                          AS "problemCount",
-        (
-          SELECT COUNT(DISTINCT COALESCE(s.problem_id, (
-                   SELECT ap2.problem_id FROM assignment_problems ap2
-                    WHERE ap2.assignment_id = a.assignment_id
-                    ORDER BY ap2.position, ap2.problem_id LIMIT 1
-                 )))
-            FROM submissions s
-           WHERE s.assignment_id = a.assignment_id
-             AND s.student_id    = $2
-        )                          AS "submittedProblemCount",
+        ${submittedProblemCountSql("$2")} AS "submittedProblemCount",
 
         json_build_object(
           'problemId',     p.problem_id,
@@ -226,8 +217,8 @@ export interface StudentProblemProgressRow {
 /**
  * Per-problem progress for one student across an assignment's whole problem set.
  * One row per problem (ordered by position), joined to the student's single
- * retained submission for that problem (submissions are delete-and-replaced per
- * (student, assignment, problem), so there is at most one). A legacy NULL
+ * current submission for that problem (see the current_submissions view; one
+ * that could not be graded counts as not submitted). A legacy NULL
  * problem_id submission/attempt is mapped to the assignment's primary problem,
  * matching getAssignmentsForStudentClassroom's submittedProblemCount logic.
  */
@@ -264,10 +255,11 @@ export async function getStudentAssignmentProgress(
         a.max_submissions                   AS "maxSubmissions"
       FROM assignment_problems ap
       JOIN assignments a ON a.assignment_id = ap.assignment_id
-      LEFT JOIN submissions s
+      LEFT JOIN current_submissions s
         ON s.assignment_id = ap.assignment_id
        AND s.student_id    = $2
        AND COALESCE(s.problem_id, ${primaryPidSql}) = ap.problem_id
+       AND s.status <> 'error'
       WHERE ap.assignment_id = $1
       ORDER BY ap.position, ap.problem_id
       `,
@@ -313,7 +305,8 @@ export const getUpcomingDeadlines = async (
         a.due_date,
         a.points,
         a.max_submissions,
-        c.classroom_name AS course
+        c.classroom_name AS course,
+        ${submittedProblemCountSql("$1")} AS submitted_problems
       FROM assignments a
       JOIN classrooms c
         ON a.classroom_id = c.classroom_id
@@ -324,13 +317,8 @@ export const getUpcomingDeadlines = async (
         AND ${studentVisibleAssignmentSql("$1")}
         AND a.due_date > $2
         AND a.due_date <= $3
-        AND NOT EXISTS (
-          SELECT 1
-          FROM submission_attempts sa
-          WHERE
-            sa.student_id = $1
-            AND sa.assignment_id = a.assignment_id
-        )
+        AND c.status = 'active'
+        AND NOT ${assignmentCompletedSql("$1")}
       ORDER BY a.due_date ASC
     `;
 
@@ -345,7 +333,7 @@ export const getUpcomingDeadlines = async (
       title:      row.title,
       course:     row.course,
       dueDate:    row.due_date,
-      status:     "Not Started",
+      status:     Number(row.submitted_problems) > 0 ? "In Progress" : "Not Started",
       points:     row.points,
     }));
 

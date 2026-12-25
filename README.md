@@ -75,7 +75,7 @@ Needs Node 20, Docker, Redis, `g++` and `cmake`.
 
 `GET /api/health` needs no login. It answers 200 when Postgres and Redis are reachable, the judge's heartbeat is fresh and no submission has waited more than 10 minutes, and 503 with a list of problems otherwise. Point an uptime monitor at it.
 
-The `backup` service writes a `pg_dump` of the database to `backups/` once a day and deletes dumps older than `BACKUP_KEEP_DAYS` (30). The dumps stay on the same machine, so copy them somewhere else now and then. To restore one:
+The `backup` service writes a `pg_dump` of the database to `backups/` once a day and deletes dumps older than `BACKUP_KEEP_DAYS` (30). The dumps stay on the same machine; run `ops/backup/pull.sh <ssh-host>` daily from another computer to keep a copy there. To restore one:
 
 ```bash
 docker compose exec -T db pg_restore -U "$DB_USER" -d "$DB_NAME" --clean --if-exists < backups/codeclass-<stamp>.dump

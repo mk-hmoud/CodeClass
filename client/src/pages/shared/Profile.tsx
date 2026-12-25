@@ -47,10 +47,11 @@ const Profile = () => {
   const displayName =
     user.name ||
     [user.first_name, user.last_name].filter(Boolean).join(" ") ||
-    user.email?.split('@')[0];
+    user.email?.split('@')[0] ||
+    'You';
 
   const initial = displayName.charAt(0).toUpperCase();
-  const joinedDate = user.iat
+  const signedInDate = user.iat
     ? new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" }).format(new Date(user.iat * 1000))
     : null;
 
@@ -61,7 +62,7 @@ const Profile = () => {
 
     { icon: Mail, label: "Email", value: user.email },
     { icon: BadgeCheck, label: "Role", value: user.role, capitalize: true },
-    ...(joinedDate ? [{ icon: Calendar, label: "Member since", value: joinedDate }] : []),
+    ...(signedInDate ? [{ icon: Calendar, label: "Signed in", value: signedInDate }] : []),
   ];
 
   return (

@@ -46,6 +46,11 @@ interface Verdict {
   };
 }
 
+// What one test may take. Output beyond the limit would exhaust the sandbox's
+// memory and lose the whole verdict.
+const TEST_TIMEOUT_MS = 5000;
+const MAX_TEST_OUTPUT = 8 * 1024 * 1024;
+
 async function main() {
   try {
     let inputData = '';
@@ -185,36 +190,55 @@ async function main() {
         const start = Date.now();
         
         const nodeProcess = spawn('node', [compiledPath, ...args], {
-          timeout: 5000,
+          detached: true, // its own process group, so its children die with it
         });
+
+        // SIGKILL: a program can ignore SIGTERM and outlive the limit.
+        let stopped: string | null = null;
+        const stop = (reason: string) => {
+          stopped = stopped || reason;
+          try {
+            process.kill(-nodeProcess.pid!, 'SIGKILL');
+          } catch (e) {
+            // already gone
+          }
+        };
+        const timer = setTimeout(
+          () => stop(`Time limit exceeded (${TEST_TIMEOUT_MS / 1000}s)`), TEST_TIMEOUT_MS);
         
         let stdout = '';
         let stderr = '';
         
         nodeProcess.stdout.on('data', (data) => {
           stdout += data.toString();
+          if (stdout.length > MAX_TEST_OUTPUT) stop('Too much output');
         });
         
         nodeProcess.stderr.on('data', (data) => {
           stderr += data.toString();
+          if (stderr.length > MAX_TEST_OUTPUT) stop('Too much output');
         });
         
-        const exitCode = await new Promise<number>((resolve) => {
+        const exitCode = await new Promise<number | null>((resolve) => {
           nodeProcess.on('close', resolve);
         });
+        clearTimeout(timer);
         
         const elapsed = Date.now() - start;
         
-        const actual = stdout.trim();
-        const errout = stderr.trim();
+        const actual = stopped ? stdout.slice(0, 10000).trim() : stdout.trim();
+        const errout = stopped ? stopped : stderr.trim();
         
         result.actual = actual;
         result.executionTime = elapsed;
         
-        if (exitCode !== 0) {
+        if (stopped || exitCode !== 0) {
           result.status = "runtime_error";
           
-          if (errout.includes('RangeError')) {
+          if (stopped) {
+            result.errorType = stopped.startsWith('Time') ? "TIMEOUT" : "OUTPUT_LIMIT";
+            result.error = stopped;
+          } else if (errout.includes('RangeError')) {
             result.errorType = "RANGE_ERROR";
             result.error = "Range error - e.g., invalid array length or numeric overflow";
           } else if (errout.includes('TypeError')) {

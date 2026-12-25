@@ -2,6 +2,8 @@
 
 #include "RedisHandler.h"
 #include "JudgeWorker.h"
+#include <condition_variable>
+#include <mutex>
 #include <string>
 #include "ThreadPool.h"
 
@@ -18,4 +20,10 @@ public:
 private:
     JudgeWorker judgeWorker_;
     ThreadPool threadPool_;
+
+    // Workers with nothing to do. A job leaves Redis only when one is free, so
+    // the waiting jobs stay in the queue the server measures.
+    std::mutex freeMutex_;
+    std::condition_variable freeCv_;
+    size_t freeWorkers_;
 };

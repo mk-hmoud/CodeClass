@@ -9,7 +9,8 @@
 
 JudgeEngine::JudgeEngine(const std::string &redisHost, int redisPort, size_t numThreads)
     : judgeWorker_(),
-      threadPool_(numThreads)
+      threadPool_(numThreads),
+      freeWorkers_(numThreads)
 {
     RedisHandler::initialize(redisHost.c_str(), redisPort);
     LOG_INFO("JudgeEngine initialized with " << numThreads << " threads.");
@@ -52,6 +53,12 @@ void JudgeEngine::start()
 
     while (true)
     {
+        {
+            std::unique_lock<std::mutex> lock(freeMutex_);
+            freeCv_.wait(lock, [this]
+                         { return freeWorkers_ > 0; });
+        }
+
         std::string jobId;
 
         if (!REDIS()->brpoplpush(QUEUE_PENDING, QUEUE_PROCESSING, 0, jobId))
@@ -70,6 +77,11 @@ void JudgeEngine::start()
 
         LOG_INFO("Job " << jobId << " moved to processing queue.");
 
+        {
+            // Only this thread takes workers, so the one seen free above still is.
+            std::lock_guard<std::mutex> lock(freeMutex_);
+            --freeWorkers_;
+        }
         threadPool_.enqueue([this, jobId, submissionData, QUEUE_PROCESSING]
                             {
             try
@@ -89,6 +101,12 @@ void JudgeEngine::start()
             // ownership against it), then let Redis drop it.
             REDIS()->expire("judge:" + jobId, 3600);
 
-            LOG_INFO("Job " << jobId << " completed and removed from processing queue."); });
+            LOG_INFO("Job " << jobId << " completed and removed from processing queue.");
+
+            {
+                std::lock_guard<std::mutex> lock(freeMutex_);
+                ++freeWorkers_;
+            }
+            freeCv_.notify_one(); });
     }
 }

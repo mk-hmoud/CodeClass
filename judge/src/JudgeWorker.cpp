@@ -4,6 +4,8 @@
 #include <sstream>
 #include <sys/wait.h>
 #include <fcntl.h>
+#include <poll.h>
+#include <algorithm>
 #include <atomic>
 #include <cctype>
 #include <csignal>
@@ -34,6 +36,17 @@ namespace
         int n = v ? std::atoi(v) : 0;
         return n > 0 ? n : 300;
     }
+
+    // Practice runs get less: they are unlimited, so they must not be able to
+    // hold workers for minutes while graded submissions wait.
+    int runModeTimeoutSeconds()
+    {
+        return std::min(containerTimeoutSeconds(), 90);
+    }
+
+    // Most a sandbox may write. Real results are kilobytes, or a few MB with
+    // image output; without a cap a program could fill the disk and memory.
+    constexpr size_t MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
 
     const char *const CONTAINER_LABEL = "codeclass.judge=1";
 
@@ -126,16 +139,16 @@ namespace
     {
         bool started = false;
         bool timedOut = false;
+        bool outputTooLarge = false;
         int exitCode = -1;
         std::string output;
     };
 
     // Runs one sandbox container with the job on stdin and returns its stdout.
-    ContainerRun runContainer(const std::string &image, const std::string &name, const std::string &input)
+    ContainerRun runContainer(const std::string &image, const std::string &name, const std::string &input, int timeoutSeconds)
     {
         ContainerRun run;
         ScopedTempFile inputFile("/tmp/judge_input_XXXXXX");
-        ScopedTempFile outputFile("/tmp/judge_output_XXXXXX");
         inputFile.write(input);
 
         std::vector<std::string> args = {
@@ -163,56 +176,88 @@ namespace
             argv.push_back(const_cast<char *>(a.c_str()));
         argv.push_back(nullptr);
         const std::string inPath = inputFile.getPath();
-        const std::string outPath = outputFile.getPath();
+
+        // Close-on-exec: other workers fork at the same time, and a copy of the
+        // write end in one of their children would keep this pipe open.
+        int outPipe[2];
+        if (pipe2(outPipe, O_CLOEXEC) != 0)
+        {
+            LOG_ERROR("pipe2() failed: " << strerror(errno));
+            return run;
+        }
 
         pid_t pid = fork();
         if (pid < 0)
         {
             LOG_ERROR("fork() failed: " << strerror(errno));
+            close(outPipe[0]);
+            close(outPipe[1]);
             return run;
         }
         if (pid == 0)
         {
             int inFd = open(inPath.c_str(), O_RDONLY);
-            int outFd = open(outPath.c_str(), O_WRONLY | O_TRUNC);
-            if (inFd < 0 || outFd < 0 || dup2(inFd, STDIN_FILENO) < 0 || dup2(outFd, STDOUT_FILENO) < 0)
+            if (inFd < 0 || dup2(inFd, STDIN_FILENO) < 0 || dup2(outPipe[1], STDOUT_FILENO) < 0)
                 _exit(126);
             close(inFd);
-            close(outFd);
             execvp("docker", argv.data());
             _exit(127);
         }
         run.started = true;
 
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(containerTimeoutSeconds());
-        int status = 0;
+        close(outPipe[1]);
+
+        // Read until the CLI closes its output, the time is up, or it has
+        // written more than any real result.
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(timeoutSeconds);
+        std::vector<char> buf(64 * 1024);
         while (true)
         {
-            pid_t done = waitpid(pid, &status, WNOHANG);
-            if (done == pid)
-                break;
-            if (done < 0)
+            const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                  deadline - std::chrono::steady_clock::now())
+                                  .count();
+            if (left <= 0)
             {
-                LOG_ERROR("waitpid() failed: " << strerror(errno));
-                break;
-            }
-            if (std::chrono::steady_clock::now() >= deadline)
-            {
-                // Killing only the docker CLI would leave the container running,
-                // so kill it by name, then reap the CLI.
                 run.timedOut = true;
-                LOG_WARNING("Container " << name << " exceeded " << containerTimeoutSeconds() << "s, killing it");
-                runDockerCommand({"docker", "kill", name});
-                kill(pid, SIGKILL);
-                waitpid(pid, &status, 0);
                 break;
             }
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            pollfd pfd{outPipe[0], POLLIN, 0};
+            const int ready = poll(&pfd, 1, static_cast<int>(std::min<long long>(left, 1000)));
+            if (ready < 0 && errno != EINTR)
+            {
+                LOG_ERROR("poll() failed: " << strerror(errno));
+                break;
+            }
+            if (ready <= 0)
+                continue;
+            const ssize_t n = read(outPipe[0], buf.data(), buf.size());
+            if (n < 0 && errno == EINTR)
+                continue;
+            if (n <= 0)
+                break;
+            if (run.output.size() + static_cast<size_t>(n) > MAX_OUTPUT_BYTES)
+            {
+                run.outputTooLarge = true;
+                break;
+            }
+            run.output.append(buf.data(), static_cast<size_t>(n));
+        }
+        close(outPipe[0]);
+
+        int status = 0;
+        if (run.timedOut || run.outputTooLarge)
+        {
+            // Killing only the docker CLI would leave the container running,
+            // so kill it by name, then reap the CLI.
+            LOG_WARNING("Container " << name << (run.timedOut ? " ran too long" : " wrote too much output") << ", killing it");
+            run.output.clear();
+            runDockerCommand({"docker", "kill", name});
+            kill(pid, SIGKILL);
+        }
+        while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+        {
         }
         run.exitCode = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
-
-        std::ifstream outputStream(outPath);
-        run.output.assign((std::istreambuf_iterator<char>(outputStream)), std::istreambuf_iterator<char>());
         return run;
     }
 }
@@ -298,7 +343,8 @@ void JudgeWorker::processSubmission(const std::string &jobId,
             image = "judge-sql:latest";
 
         LOG_DEBUG("Job " << jobId << " -> " << image << " (" << inputStr.size() << " bytes of input)");
-        ContainerRun run = runContainer(image, containerNameFor(jobId), inputStr);
+        const int timeoutSeconds = mode == "run" ? runModeTimeoutSeconds() : containerTimeoutSeconds();
+        ContainerRun run = runContainer(image, containerNameFor(jobId), inputStr, timeoutSeconds);
 
         if (!run.started)
         {
@@ -308,8 +354,14 @@ void JudgeWorker::processSubmission(const std::string &jobId,
         if (run.timedOut)
         {
             writeVerdict(jobId, mode, systemError("JUDGE_TIMEOUT",
-                                                  "Judging took longer than " + std::to_string(containerTimeoutSeconds()) +
+                                                  "Judging took longer than " + std::to_string(timeoutSeconds) +
                                                       "s and was stopped. Check for code that never finishes."));
+            return;
+        }
+
+        if (run.outputTooLarge)
+        {
+            writeVerdict(jobId, mode, systemError("OUTPUT_LIMIT", "The program printed far too much output and was stopped. Check for a loop that keeps printing."));
             return;
         }
 

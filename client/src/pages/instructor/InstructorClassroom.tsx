@@ -82,7 +82,9 @@ const InstructorClassroom = () => {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  if (loading) {
+  // Only the first time: replacing the page on a reload would close the dialog
+  // that shows the new students' one-time passwords.
+  if (loading && !classroom) {
     return (
       <div className="flex-1 flex flex-col">
         <div className="max-w-6xl mx-auto w-full px-6 py-8 space-y-6">

@@ -68,6 +68,10 @@ export const getAssetController = async (req: Request, res: Response): Promise<v
       return;
     }
     res.setHeader("Content-Type", asset.contentType);
+    // An SVG opened directly is a document and can carry scripts. These keep it
+    // from running any, or from being treated as anything but an image.
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox");
     // Ids are immutable content addresses, so cache hard.
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     res.status(200).end(asset.bytes);

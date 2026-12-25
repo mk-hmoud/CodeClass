@@ -186,6 +186,11 @@ export const exportExcelHandler = (req: Request, res: Response): Promise<void> =
 export const exportPDFHandler = (req: Request, res: Response): Promise<void> => 
   handleExport(req, res, 'pdf');
 
+/** Spreadsheets run text starting with these characters as a formula; a leading
+ *  quote makes them show it as text. Numbers are left alone. */
+export const csvSafe = (value: unknown): unknown =>
+  typeof value === 'string' && /^[=+\-@\t\r]/.test(value) && Number.isNaN(Number(value)) ? `'${value}` : value;
+
 const generateCSV = async (data: any[]): Promise<string> => {
   const fn = "generateCSV";
   logger.info({ fn, rows: data.length }, "Starting CSV generation");
@@ -203,7 +208,9 @@ const generateCSV = async (data: any[]): Promise<string> => {
       resolve(csvData);
     });
     
-    data.forEach(row => csvStream.write(row));
+    data.forEach(row => csvStream.write(
+      Object.fromEntries(Object.entries(row).map(([key, value]) => [key, csvSafe(value)]))
+    ));
     csvStream.end();
   });
 };

@@ -82,23 +82,28 @@ export const runBackpressure = async (req: Request, res: Response, next: NextFun
 
 /**
  * Failed-login throttle. Only failures count, so a lab full of students
- * logging in at once is never slowed down. Two counters per 15-minute window:
- * one per account, against guessing one person's password, and a much higher
- * one per IP, against spraying many accounts (set high because a whole
- * classroom can share one address).
+ * logging in at once is never slowed down. Three counters per 15-minute window:
+ * - per account and address, against guessing one person's password. Including
+ *   the address means a stranger failing on purpose cannot lock the owner out;
+ * - per address, against spraying many accounts (high, because a whole classroom
+ *   can share one);
+ * - per account from anywhere, against guessing from many addresses.
  */
 export const LOGIN_LIMITS = {
   perAccount: envInt('LOGIN_FAILURES_PER_ACCOUNT', 10),
+  perAccountAnywhere: envInt('LOGIN_FAILURES_PER_ACCOUNT_ANYWHERE', 300),
   perIp: envInt('LOGIN_FAILURES_PER_IP', 100),
   windowSec: 15 * 60,
 };
 
 const loginKeys = (req: Request, email: unknown) => {
   const bucket = Math.floor(Date.now() / 1000 / LOGIN_LIMITS.windowSec);
+  const address = req.ip ?? 'unknown';
   const account = typeof email === 'string' ? email.trim().toLowerCase() : '';
   return {
-    account: account ? `login:fail:acct:${account}:${bucket}` : null,
-    ip: `login:fail:ip:${req.ip ?? 'unknown'}:${bucket}`,
+    account: account ? `login:fail:acct:${account}:${address}:${bucket}` : null,
+    anywhere: account ? `login:fail:any:${account}:${bucket}` : null,
+    ip: `login:fail:ip:${address}:${bucket}`,
   };
 };
 
@@ -109,11 +114,16 @@ export const loginThrottle = async (req: Request, res: Response, next: NextFunct
   }
   try {
     const keys = loginKeys(req, req.body?.email);
-    const [ip, account] = await Promise.all([
+    const [ip, account, anywhere] = await Promise.all([
       redisClient.get(keys.ip),
       keys.account ? redisClient.get(keys.account) : Promise.resolve(null),
+      keys.anywhere ? redisClient.get(keys.anywhere) : Promise.resolve(null),
     ]);
-    if (Number(ip ?? 0) >= LOGIN_LIMITS.perIp || Number(account ?? 0) >= LOGIN_LIMITS.perAccount) {
+    if (
+      Number(ip ?? 0) >= LOGIN_LIMITS.perIp ||
+      Number(account ?? 0) >= LOGIN_LIMITS.perAccount ||
+      Number(anywhere ?? 0) >= LOGIN_LIMITS.perAccountAnywhere
+    ) {
       const retryAfter = LOGIN_LIMITS.windowSec - (Math.floor(Date.now() / 1000) % LOGIN_LIMITS.windowSec);
       logger.warn({ fn: 'loginThrottle', ip: req.ip, email: req.body?.email }, 'Login throttled after repeated failures');
       res.setHeader('Retry-After', String(retryAfter));
@@ -135,7 +145,9 @@ export const recordLoginFailure = async (req: Request, email: unknown): Promise<
   try {
     const keys = loginKeys(req, email);
     const m = redisClient.multi().incr(keys.ip).expire(keys.ip, LOGIN_LIMITS.windowSec * 2);
-    if (keys.account) m.incr(keys.account).expire(keys.account, LOGIN_LIMITS.windowSec * 2);
+    for (const key of [keys.account, keys.anywhere]) {
+      if (key) m.incr(key).expire(key, LOGIN_LIMITS.windowSec * 2);
+    }
     await m.exec();
   } catch (err) {
     logger.error({ fn: 'recordLoginFailure', error: err }, `Could not record login failure: ${err}`);

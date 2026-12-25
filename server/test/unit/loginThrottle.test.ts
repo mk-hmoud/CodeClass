@@ -24,10 +24,19 @@ describe('loginThrottle', () => {
       expect((await allowed(req('Victim@x.edu'))).ok).toBe(true);
       await recordLoginFailure(req('Victim@x.edu'), 'Victim@x.edu');
     }
-    const { ok, out } = await allowed(req(' victim@X.edu ', '10.9.9.9'));
+    const { ok, out } = await allowed(req(' victim@X.edu '));
     expect(ok).toBe(false);
     expect(out.status).toHaveBeenCalledWith(429);
     expect(Number(out.headers['Retry-After'])).toBeGreaterThan(0);
+  });
+
+  it('does not let a stranger lock the owner out, until failures come from many addresses', async () => {
+    for (let i = 0; i < LOGIN_LIMITS.perAccountAnywhere; i++) {
+      if (i === LOGIN_LIMITS.perAccount) expect((await allowed(req('v@x.edu', '10.9.9.9'))).ok).toBe(true);
+      const ip = i < LOGIN_LIMITS.perAccount ? '10.0.0.6' : `10.1.${i >> 8}.${i & 255}`;
+      await recordLoginFailure(req('v@x.edu', ip), 'v@x.edu');
+    }
+    expect((await allowed(req('v@x.edu', '10.9.9.9'))).ok).toBe(false);
   });
 
   it('leaves other accounts alone', async () => {
@@ -44,7 +53,7 @@ describe('loginThrottle', () => {
   it('expires its counters', async () => {
     await recordLoginFailure(req('t@x.edu', '10.0.0.5'), 't@x.edu');
     const bucket = Math.floor(Date.now() / 1000 / LOGIN_LIMITS.windowSec);
-    expect(fakeRedis.ttl(`login:fail:acct:t@x.edu:${bucket}`)).toBe(LOGIN_LIMITS.windowSec * 2);
+    expect(fakeRedis.ttl(`login:fail:acct:t@x.edu:10.0.0.5:${bucket}`)).toBe(LOGIN_LIMITS.windowSec * 2);
   });
 
   it('fails open when Redis is down', async () => {

@@ -1,7 +1,8 @@
 // Who may see or use an assignment, and which problem / runtime a request targets.
 import pool from "../../config/db";
 import logger from "../../config/logger";
-import { Assignment, Problem } from "../../types";
+import { AssignmentCreationData } from "../../types";
+import { instructorOwnsProblems } from "../ProblemModel";
 
 /**
  * The "primary" problem of an assignment aliased `a`: the first problem by
@@ -129,4 +130,45 @@ export async function resolveAssignmentProblemId(
   );
   if (!rowCount) throw new Error("Problem is not part of this assignment");
   return problemId;
+}
+
+/**
+ * Whether everything a new assignment refers to belongs to this instructor: the
+ * classroom, its lab group, the problems, the helper-code libraries, and the
+ * test cases being overridden for the group.
+ */
+export async function ownsAssignmentParts(instructorId: number, data: AssignmentCreationData): Promise<boolean> {
+  const classroomId = Number(data.classroomId);
+  if (!Number.isInteger(classroomId)) return false;
+  const count = async (sql: string, params: unknown[]): Promise<number> =>
+    (await pool.query(sql, params)).rows[0].n;
+
+  if (!(await count(`SELECT count(*)::int AS n FROM classrooms WHERE classroom_id = $1 AND instructor_id = $2`, [classroomId, instructorId]))) {
+    return false;
+  }
+  if (data.groupId != null &&
+      !(await count(`SELECT count(*)::int AS n FROM lab_groups WHERE group_id = $1 AND classroom_id = $2`, [data.groupId, classroomId]))) {
+    return false;
+  }
+
+  const problems = data.problems?.length ? data.problems : [{ problemId: data.problemId }];
+  if (!(await instructorOwnsProblems(instructorId, problems.map((p) => p.problemId)))) return false;
+
+  const libraryIds = [...new Set(
+    [data.libraryId, ...(data.problems ?? []).flatMap((p) => [p.libraryId, ...(p.libraryIds ?? [])])]
+      .filter((id) => id != null)
+      .map(Number)
+  )];
+  if (libraryIds.length > 0 &&
+      (await count(`SELECT count(*)::int AS n FROM libraries WHERE instructor_id = $1 AND library_id = ANY($2::int[])`, [instructorId, libraryIds])) !== libraryIds.length) {
+    return false;
+  }
+
+  const overridden = [...new Set((data.testCaseOverrides ?? []).map((o) => Number(o.testCaseId)))];
+  return overridden.length === 0 ||
+    (await count(
+      `SELECT count(*)::int AS n FROM problem_test_cases tc JOIN problems p USING (problem_id)
+        WHERE p.instructor_id = $1 AND tc.test_case_id = ANY($2::int[])`,
+      [instructorId, overridden]
+    )) === overridden.length;
 }

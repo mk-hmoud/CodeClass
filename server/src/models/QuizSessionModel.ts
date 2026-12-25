@@ -26,11 +26,14 @@ export const startSession = async (quizId: number, studentId: number) => {
   const fn = "startSession";
   logger.info({ fn, quizId, studentId }, "Starting or resuming quiz session");
 
-  // Check quiz is published and within window
+  // Check the student is in the class, and the quiz is published and open
   const quizResult = await pool.query(
     `SELECT quiz_id, is_published, start_date, end_date, time_limit_minutes, shuffle_problems
-     FROM quizzes WHERE quiz_id = $1`,
-    [quizId]
+     FROM quizzes q
+     WHERE quiz_id = $1
+       AND EXISTS (SELECT 1 FROM classroom_enrollments ce
+                    WHERE ce.classroom_id = q.classroom_id AND ce.student_id = $2)`,
+    [quizId, studentId]
   );
   if (quizResult.rowCount === 0) throw new Error("Quiz not found.");
   const quiz = quizResult.rows[0];

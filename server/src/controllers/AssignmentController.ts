@@ -1,6 +1,6 @@
 import logger from '../config/logger';
 import { Request, Response } from 'express';
-import { createAssignment, getAssignments, getAssignmentById, deleteAssignment, getRemainingAttempts, getAssignmentForStudent, getAssignmentPreviewForInstructor, getUpcomingDeadlines, getAssignmentReleaseInfo, getAssignmentOwnerInstructorId, releaseGrades, getStudentAssignmentProgress, ASSIGNMENT_NOT_ACCESSIBLE } from '../models/AssignmentModel';
+import { createAssignment, getAssignments, getAssignmentById, deleteAssignment, getRemainingAttempts, getAssignmentForStudent, getAssignmentPreviewForInstructor, getUpcomingDeadlines, getAssignmentReleaseInfo, getAssignmentOwnerInstructorId, ownsAssignmentParts, releaseGrades, getStudentAssignmentProgress, ASSIGNMENT_NOT_ACCESSIBLE } from '../models/AssignmentModel';
 import { getInstructorByUserId } from '../models/InstructorModel';
 import { getSubmissionsByAssignment } from '../models/SubmissionModel';
 import { isGradeVisible } from '../utils/gradeVisibility';
@@ -22,6 +22,10 @@ export const createAssignmentController = async (req: Request, res: Response): P
     }
 
     const assignmentData = req.body;
+    if (!(await ownsAssignmentParts(req.user.role_id, assignmentData))) {
+      res.status(404).json({ success: false, message: 'Classroom, group, problem or library not found' });
+      return;
+    }
     const result = await createAssignment(assignmentData);
     logger.info({ fn: functionName, assignmentId: result.assignmentId }, `Assignment created with ID: ${result.assignmentId}`);
     res.status(201).json({ success: true, data: result });
@@ -56,6 +60,14 @@ export const getAssignmentByIdController = async (req: Request, res: Response): 
     if (req.user?.role === "student") {
       assignment = await getAssignmentForStudent(assignmentId, req.user.role_id as number);
     } else {
+      // Anyone else's assignment looks like one that does not exist.
+      const ownerId = Number.isInteger(assignmentId) ? await getAssignmentOwnerInstructorId(assignmentId) : null;
+      const allowed = ownerId !== null &&
+        (req.user?.role === "admin" || (req.user?.role === "instructor" && ownerId === req.user.role_id));
+      if (!allowed) {
+        res.status(404).json({ success: false, message: 'Assignment not found' });
+        return;
+      }
       assignment = await getAssignmentById(assignmentId);
       
       if (req.user?.role === "instructor") {

@@ -176,3 +176,9 @@ export const getAttendanceReport = async (
     throw error;
   }
 };
+
+
+export const getAssignmentClassroomId = async (assignmentId: number): Promise<number | null> => {
+  const { rows } = await pool.query(`SELECT classroom_id FROM assignments WHERE assignment_id = $1`, [assignmentId]);
+  return rows[0]?.classroom_id ?? null;
+};

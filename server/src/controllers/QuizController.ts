@@ -7,6 +7,10 @@ import {
   togglePublish,
   updateQuiz,
 } from "../models/QuizModel";
+import { getQuizInstructorId } from "../models/QuizSessionModel";
+import { getClassroomInstructorId } from "../models/GroupModel";
+import { isStudentInClassroom } from "../models/ClassroomModel";
+import { instructorOwnsProblems } from "../models/ProblemModel";
 import { QuizCreationData, QuizUpdateData } from "../types";
 import logger from "../config/logger";
 
@@ -19,6 +23,14 @@ export const createQuizController = async (req: Request, res: Response): Promise
 
     if (!quizData.title || !quizData.classroomId || !quizData.problems?.length) {
       res.status(400).json({ success: false, message: "title, classroomId, and at least one problem are required." });
+      return;
+    }
+
+    if (
+      (await getClassroomInstructorId(Number(quizData.classroomId))) !== instructorId ||
+      !(await instructorOwnsProblems(instructorId, quizData.problems.map((p) => p.problemId)))
+    ) {
+      res.status(404).json({ success: false, message: "Classroom or problem not found." });
       return;
     }
 
@@ -41,7 +53,15 @@ export const getQuizzesByClassroomController = async (req: Request, res: Respons
       return;
     }
     logger.debug({ fn, classroomId }, "Fetching quizzes");
-    const quizzes = await getQuizzesByClassroom(classroomId);
+    const user = req.user!;
+    const manages = user.role === "admin" ||
+      (user.role === "instructor" && (await getClassroomInstructorId(classroomId)) === user.role_id);
+    if (!manages && !(user.role === "student" && (await isStudentInClassroom(classroomId, user.role_id)))) {
+      res.status(404).json({ success: false, message: "Classroom not found." });
+      return;
+    }
+    // Students only learn about a quiz once it is published.
+    const quizzes = (await getQuizzesByClassroom(classroomId)).filter((q) => manages || q.isPublished);
     res.status(200).json({ success: true, data: quizzes });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
@@ -59,6 +79,14 @@ export const getQuizByIdController = async (req: Request, res: Response): Promis
       return;
     }
     logger.debug({ fn, quizId }, "Fetching quiz");
+    // The full quiz, questions included, is for the people running it. Students
+    // get the questions by starting a session.
+    const user = req.user!;
+    const ownerId = await getQuizInstructorId(quizId);
+    if (ownerId === null || !(user.role === "admin" || (user.role === "instructor" && ownerId === user.role_id))) {
+      res.status(404).json({ success: false, message: "Quiz not found." });
+      return;
+    }
     const quiz = await getQuizById(quizId);
     res.status(200).json({ success: true, data: quiz });
   } catch (error) {
@@ -83,6 +111,10 @@ export const updateQuizController = async (req: Request, res: Response): Promise
     const instructorId = req.user!.role_id;
     const data: QuizUpdateData = req.body;
     logger.info({ fn, quizId, instructorId }, "Updating quiz");
+    if (data.problems && !(await instructorOwnsProblems(instructorId, data.problems.map((p) => p.problemId)))) {
+      res.status(404).json({ success: false, message: "Problem not found." });
+      return;
+    }
     await updateQuiz(quizId, instructorId, data);
     res.status(200).json({ success: true, message: "Quiz updated." });
   } catch (error) {

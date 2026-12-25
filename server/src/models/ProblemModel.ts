@@ -277,3 +277,19 @@ export const getProblemOutputTypeForAssignment = async (
   const { rows } = await pool.query(sql, [assignmentId, problemId ?? null]);
   return (rows[0]?.outputType as 'text' | 'image') ?? 'text';
 };
+
+export const getProblemOwnerInstructorId = async (problemId: number): Promise<number | null> => {
+  const { rows } = await pool.query(`SELECT instructor_id FROM problems WHERE problem_id = $1`, [problemId]);
+  return rows[0]?.instructor_id ?? null;
+};
+
+/** Whether every one of these problems exists and belongs to this instructor. */
+export const instructorOwnsProblems = async (instructorId: number, problemIds: unknown[]): Promise<boolean> => {
+  const ids = [...new Set(problemIds.map(Number))];
+  if (ids.some((id) => !Number.isInteger(id))) return false;
+  const { rows } = await pool.query(
+    `SELECT count(*)::int AS n FROM problems WHERE instructor_id = $1 AND problem_id = ANY($2::int[])`,
+    [instructorId, ids]
+  );
+  return rows[0].n === ids.length;
+};

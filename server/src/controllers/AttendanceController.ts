@@ -7,6 +7,7 @@ import {
   saveAttendance,
   listSessions,
   getAttendanceReport,
+  getAssignmentClassroomId,
 } from "../models/AttendanceModel";
 import { getClassroomInstructorId } from "../models/GroupModel";
 import { LabAttendanceRecord } from "../types";
@@ -155,6 +156,11 @@ export const getAttendanceReportController = async (
         success: false,
         message: "Forbidden: not the owner of this classroom",
       });
+      return;
+    }
+
+    if ((await getAssignmentClassroomId(assignmentId)) !== session.classroomId) {
+      res.status(404).json({ success: false, message: "Assignment not found in this classroom" });
       return;
     }
 

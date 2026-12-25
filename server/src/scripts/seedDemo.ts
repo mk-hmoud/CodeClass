@@ -261,16 +261,16 @@ async function main() {
 
     const pythonStarter = `import sys\n\ndef solution(target, nums):\n    # TODO: implement\n    pass\n\n# The judge passes each test input as command-line arguments:\n# the target, then the numbers.\ntarget = int(sys.argv[1])\nnums = [int(x) for x in sys.argv[2:]]\nprint(*solution(target, nums))\n`;
     await client.query(
-      `INSERT INTO assignment_languages_pairs (assignment_id, language_id, initial_code) VALUES ($1,$2,$3)`,
-      [assignmentId, pythonId, pythonStarter]
+      `INSERT INTO assignment_languages_pairs (assignment_id, problem_id, language_id, initial_code) VALUES ($1,$2,$3,$4)`,
+      [assignmentId, problemId, pythonId, pythonStarter]
     );
 
     const solvedPythonCode = `import sys\n\ndef solution(target, nums):\n    seen = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return sorted([seen[target - n], i])\n        seen[n] = i\n\n# The judge passes each test input as command-line arguments:\n# the target, then the numbers.\ntarget = int(sys.argv[1])\nnums = [int(x) for x in sys.argv[2:]]\nprint(*solution(target, nums))\n`;
     const subRes = await client.query(
-      `INSERT INTO submissions (student_id, assignment_id, language_id, code, passed_tests, total_tests, grading_status, auto_score, final_score, status)
-       VALUES ($1,$2,$3,$4,$5,$6,'graded',100,100,'completed')
+      `INSERT INTO submissions (student_id, assignment_id, problem_id, language_id, code, passed_tests, total_tests, grading_status, auto_score, final_score, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'graded',100,100,'completed')
        RETURNING submission_id`,
-      [supervisorStudentId, assignmentId, pythonId, solvedPythonCode, testCases.length, testCases.length]
+      [supervisorStudentId, assignmentId, problemId, pythonId, solvedPythonCode, testCases.length, testCases.length]
     );
     const submissionId = subRes.rows[0].submission_id;
     for (const [i, tc] of testCases.entries()) {
@@ -326,16 +326,16 @@ async function main() {
 
     const cppStarter = `#include "lib.h"\n\nint main() {\n    ColorImage img(128, 128);\n    // TODO: draw a solid square somewhere in the image\n    img.Save("output.png");\n    return 0;\n}\n`;
     await client.query(
-      `INSERT INTO assignment_languages_pairs (assignment_id, language_id, initial_code) VALUES ($1,$2,$3)`,
-      [imageAssignmentId, cppId, cppStarter]
+      `INSERT INTO assignment_languages_pairs (assignment_id, problem_id, language_id, initial_code) VALUES ($1,$2,$3,$4)`,
+      [imageAssignmentId, imageProblemId, cppId, cppStarter]
     );
 
     const imageSolutionCode = `#include "lib.h"\n\nint main() {\n    ColorImage img(128, 128);\n    for (int y = 0; y < 49; y++)\n        for (int x = 0; x < 47; x++)\n            img(x, y) = RGBA(255, 0, 0, 255);\n    img.Save("output.png");\n    return 0;\n}\n`;
     const imageSubRes = await client.query(
-      `INSERT INTO submissions (student_id, assignment_id, language_id, code, passed_tests, total_tests, grading_status, status)
-       VALUES ($1,$2,$3,$4,0,1,'pending','completed')
+      `INSERT INTO submissions (student_id, assignment_id, problem_id, language_id, code, passed_tests, total_tests, grading_status, status)
+       VALUES ($1,$2,$3,$4,$5,0,1,'pending','completed')
        RETURNING submission_id`,
-      [supervisorStudentId, imageAssignmentId, cppId, imageSolutionCode]
+      [supervisorStudentId, imageAssignmentId, imageProblemId, cppId, imageSolutionCode]
     );
     await client.query(
       `INSERT INTO submission_results (submission_id, test_case_id, passed, actual_output, execution_time_ms)

@@ -301,10 +301,10 @@ export const getUpcomingDeadlines = async (
     const query = `
       SELECT
         a.assignment_id,
+        a.classroom_id,
         a.title,
         a.due_date,
         a.points,
-        a.max_submissions,
         c.classroom_name AS course,
         ${submittedProblemCountSql("$1")} AS submitted_problems
       FROM assignments a
@@ -330,6 +330,7 @@ export const getUpcomingDeadlines = async (
 
     const upcoming = result.rows.map((row) => ({
       id:         row.assignment_id,
+      classroomId: row.classroom_id,
       title:      row.title,
       course:     row.course,
       dueDate:    row.due_date,

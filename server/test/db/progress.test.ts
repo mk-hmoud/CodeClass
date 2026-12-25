@@ -53,6 +53,12 @@ describe('student progress', () => {
     expect((await progress(fx)).list).toEqual([0, 1, 0]);
   });
 
+  it('says which class a deadline belongs to, for the link on the dashboard', async () => {
+    const fx = await createAssignment();
+    const { data } = (await api('GET', '/api/assignments/upcoming-deadlines?hours=48', tokenFor('student', fx.student))).body;
+    expect(data).toMatchObject([{ id: fx.assignmentId, classroomId: fx.classroomId, title: 'A', course: 'Test' }]);
+  });
+
   it('gives deadlines to students only', async () => {
     const fx = await createAssignment();
     const res = await api('GET', '/api/assignments/upcoming-deadlines', tokenFor('instructor', { ...fx.instructor, roleId: fx.student.roleId }));

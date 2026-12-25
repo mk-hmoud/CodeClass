@@ -210,6 +210,22 @@ async function updateSubmissionScore(
   }
 }
 
+/** The grade itself was refused (out of range, wrong grading method); the
+ *  message is meant for the instructor. */
+export class InvalidGradeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidGradeError";
+  }
+}
+
+export interface ManualGradeResult {
+  submissionId: number;
+  finalScore: number;
+  gradingStatus: 'graded';
+  feedback: string | null;
+}
+
 interface UpdateManualGradeParams {
   submissionId: number;
   manualScore: number;
@@ -220,7 +236,7 @@ export async function updateManualGrade({
   submissionId,
   manualScore,
   feedback,
-}: UpdateManualGradeParams) {
+}: UpdateManualGradeParams): Promise<ManualGradeResult> {
   const fn = "updateManualGrade";
   logger.info(
     { fn, submissionId, manualScore, feedbackPreview: feedback?.substring(0, 50) },
@@ -244,7 +260,7 @@ export async function updateManualGrade({
       LEFT JOIN assignment_problems ap
         ON ap.assignment_id = s.assignment_id AND ap.problem_id = s.problem_id
       WHERE s.submission_id = $1
-      FOR UPDATE
+      FOR UPDATE OF s
     `, [submissionId]);
 
     if (subRes.rowCount === 0) {
@@ -266,18 +282,18 @@ export async function updateManualGrade({
     );
 
     if (manualScore < 0 || manualScore > maxPoints) {
-      throw new Error(`Manual score must be between 0 and ${maxPoints}`);
+      throw new InvalidGradeError(`Manual score must be between 0 and ${maxPoints}`);
     }
 
     if (!['Hybrid', 'Manual'].includes(grading_method)) {
-      throw new Error(`Manual grading not allowed for ${grading_method} assignments`);
+      throw new InvalidGradeError(`Manual grading not allowed for ${grading_method} assignments`);
     }
 
     let finalScore: number;
     switch (grading_method) {
       case 'Hybrid':
         if (auto_score === null) {
-          throw new Error("Cannot grade Hybrid submission without system score");
+          throw new InvalidGradeError("This submission has no system score yet, so it cannot be graded.");
         }
         
         logger.debug(
@@ -311,8 +327,8 @@ export async function updateManualGrade({
           feedback = $3,
           grading_status = 'graded'
       WHERE submission_id = $4
-      RETURNING submission_id, final_score, feedback, grading_status
-    `, [manualScore, finalScore, feedback, submissionId]);
+      RETURNING feedback
+    `, [manualScore, finalScore, feedback ?? null, submissionId]);
 
     await client.query('COMMIT');
     logger.info(
@@ -321,7 +337,7 @@ export async function updateManualGrade({
     );
 
 
-    return updRes.rows[0];
+    return { submissionId, finalScore, gradingStatus: 'graded', feedback: updRes.rows[0].feedback };
   } catch (error) {
     await client.query('ROLLBACK');
     logger.error({ fn, submissionId, error }, "Error updating manual grade");

@@ -175,6 +175,22 @@ export async function getSubmissionStudentId(
   return rows[0]?.student_id ?? null;
 }
 
+/** The instructor whose classroom a submission belongs to, or null if the
+ *  submission does not exist. */
+export async function getSubmissionOwnerInstructorId(
+  submissionId: number
+): Promise<number | null> {
+  const { rows } = await pool.query<{ instructor_id: number }>(
+    `SELECT c.instructor_id
+       FROM submissions s
+       JOIN assignments a ON a.assignment_id = s.assignment_id
+       JOIN classrooms c ON c.classroom_id = a.classroom_id
+      WHERE s.submission_id = $1`,
+    [submissionId]
+  );
+  return rows[0]?.instructor_id ?? null;
+}
+
 export async function getSubmissionsByAssignment(
   assignmentId: number,
   studentId?: number,
@@ -373,6 +389,7 @@ export async function getSubmissionsByAssignment(
       autoScore: row.auto_score !== null ? Number(row.auto_score) : null,
       manualScore: row.manual_score !== null ? Number(row.manual_score) : null,
       finalScore: row.final_score !== null ? Number(row.final_score) : null,
+      feedback: row.feedback ?? undefined,
       verdict: verdictMap.get(row.submission_id) || { status: 'pending' },
     }));
   } catch (err) {

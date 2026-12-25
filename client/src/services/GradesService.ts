@@ -16,11 +16,11 @@ export interface GradeUpdatePayload {
     payload: GradeUpdatePayload
   ): Promise<GradeUpdateResponse> => {
     try {
-      const { data } = await apiClient.post<GradeUpdateResponse>(
+      const { data } = await apiClient.post<{ data: GradeUpdateResponse }>(
         `/submissions/${payload.submissionId}/grade`,
         payload
       );
-      return data;
+      return data.data;
     } catch (error) {
       console.error("Grade update failed:", error);
       throw error;

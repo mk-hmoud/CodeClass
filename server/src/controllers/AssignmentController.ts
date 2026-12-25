@@ -290,6 +290,7 @@ export const getMySubmissionController = async (
         autoScore: gradesReleased ? submission.autoScore : null,
         manualScore: gradesReleased ? submission.manualScore : null,
         finalScore: gradesReleased ? submission.finalScore : null,
+        feedback: gradesReleased ? submission.feedback : undefined,
       };
     }
 

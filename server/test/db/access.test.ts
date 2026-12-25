@@ -154,6 +154,83 @@ describe('exporting submissions', () => {
   });
 });
 
+describe('grading by hand', () => {
+  const setup = async (gradingMethod: 'Manual' | 'Hybrid' | 'Automatic' = 'Manual') => {
+    const f = await createAssignment({ gradingMethod, points: 10 });
+    const submissionId = await createSubmission({
+      studentId: f.student.roleId, assignmentId: f.assignmentId, problemId: f.problemId,
+      language: 'python', code: 'print(1)',
+    });
+    return { f, submissionId, path: `/api/submissions/${submissionId}/grade`, c: await callers(f) };
+  };
+  const stored = (id: number) =>
+    one(`SELECT manual_score, final_score, feedback, grading_status FROM submissions WHERE submission_id = $1`, [id]);
+
+  it('is refused to anonymous callers, students and other instructors', async () => {
+    const { submissionId, path, c } = await setup();
+    const body = { manualScore: 10 };
+    expect((await call('POST', path, undefined, body)).status).toBe(401);
+    expect((await call('POST', path, c.student, body)).status).toBe(403);
+    expect((await call('POST', path, c.otherInstructor, body)).status).toBe(404);
+    expect((await stored(submissionId)).manual_score).toBeNull();
+  });
+
+  it("cannot reach someone else's submission through an id in the body", async () => {
+    const mine = await setup();
+    const theirs = await setup();
+    const res = await call('POST', mine.path, mine.c.owner, { submissionId: theirs.submissionId, manualScore: 3 });
+    expect(res.json().data.submissionId).toBe(mine.submissionId);
+    expect((await stored(theirs.submissionId)).manual_score).toBeNull();
+  });
+
+  it('stores a manual grade, and both sides read it back with the feedback', async () => {
+    const { f, submissionId, path, c } = await setup();
+    const res = await call('POST', path, c.owner, { manualScore: 7.5, feedback: 'Nice work' });
+    expect(res.status).toBe(200);
+    expect(res.json().data).toEqual({ submissionId, finalScore: 7.5, gradingStatus: 'graded', feedback: 'Nice work' });
+    expect(await stored(submissionId)).toEqual({
+      manual_score: '7.50', final_score: '7.50', feedback: 'Nice work', grading_status: 'graded',
+    });
+
+    const expected = { finalScore: 7.5, feedback: 'Nice work', gradingStatus: 'graded' };
+    const list = await call('GET', `/api/assignments/${f.assignmentId}`, c.owner);
+    expect(list.json().data.submissions[0]).toMatchObject(expected);
+    const mine = await call('GET', `/api/assignments/${f.assignmentId}/my-submission`, c.student);
+    expect(mine.json().submission).toMatchObject(expected);
+  });
+
+  it('averages with the system score for Hybrid, and hides it all until release', async () => {
+    const { f, submissionId, path, c } = await setup('Hybrid');
+    const early = await call('POST', path, c.owner, { manualScore: 5 });
+    expect(early.status).toBe(400);
+    expect(early.json().message).toMatch(/no system score/);
+
+    await pool.query(`UPDATE submissions SET auto_score = 8 WHERE submission_id = $1`, [submissionId]);
+    await pool.query(`UPDATE assignments SET grade_release_mode = 'manual' WHERE assignment_id = $1`, [f.assignmentId]);
+    const res = await call('POST', path, c.owner, { manualScore: 5, feedback: 'SECRET_NOTE' });
+    expect(res.json().data.finalScore).toBe(6.5);
+
+    const mine = await call('GET', `/api/assignments/${f.assignmentId}/my-submission`, c.student);
+    expect(mine.text).not.toContain('SECRET_NOTE');
+    expect(mine.json().submission.finalScore).toBeNull();
+  });
+
+  it('explains a refused grade', async () => {
+    const { submissionId, path, c } = await setup();
+    for (const manualScore of [-1, 11]) {
+      const res = await call('POST', path, c.owner, { manualScore });
+      expect(res.status).toBe(400);
+      expect(res.json().message).toBe('Manual score must be between 0 and 10');
+    }
+    expect((await call('POST', path, c.owner, { manualScore: '7' })).status).toBe(400);
+    expect((await call('POST', path, c.owner, { manualScore: 7, feedback: { a: 1 } })).status).toBe(400);
+    expect((await stored(submissionId)).grading_status).toBe('pending');
+
+    const auto = await setup('Automatic');
+    expect((await call('POST', auto.path, auto.c.owner, { manualScore: 5 })).status).toBe(400);
+  });
+});
+
 describe('private tests never reach a student', () => {
   // The default fixture has public tests in0/out0 and in1/out1. The private one
   // gets values that cannot appear anywhere by accident.

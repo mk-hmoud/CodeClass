@@ -2,6 +2,7 @@ import { Request, Response, NextFunction, RequestHandler } from 'express';
 import logger from '../config/logger';
 import { getAssignmentOwnerInstructorId } from '../models/AssignmentModel';
 import { getClassroomInstructorId } from '../models/GroupModel';
+import { getSubmissionOwnerInstructorId } from '../models/SubmissionModel';
 
 const MAX_ID = 2147483647; // Postgres INT
 
@@ -50,4 +51,5 @@ const requireOwner = (
   };
 
 export const requireAssignmentOwner = requireOwner('assignment', 'assignmentId', getAssignmentOwnerInstructorId);
+export const requireSubmissionOwner = requireOwner('submission', 'submissionId', getSubmissionOwnerInstructorId);
 export const requireClassroomOwner = requireOwner('classroom', 'classroomId', getClassroomInstructorId);

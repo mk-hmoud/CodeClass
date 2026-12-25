@@ -9,7 +9,7 @@ import { createSubmission } from '../../src/models/SubmissionModel';
 import { createQuizSubmission } from '../../src/models/QuizSubmissionModel';
 import { quizJobId, submitVerdictKey } from '../../src/services/grading/Finalizer';
 import { fakeRedis } from '../helpers/fakeRedis';
-import { AssignmentFixture, createAssignment, createUser, languageId, one } from '../helpers/fixtures';
+import { AssignmentFixture, createAdmin, createAssignment, createUser, languageId, one } from '../helpers/fixtures';
 
 /** Drives the real app over HTTP: who may call what, and what students get back. */
 
@@ -44,7 +44,7 @@ const callers = async (f: AssignmentFixture) => ({
   owner: tokenFor('instructor', f.instructor),
   otherInstructor: tokenFor('instructor', await createUser('instructor')),
   student: tokenFor('student', f.student),
-  admin: tokenFor('admin', { userId: 1, roleId: 1 }),
+  admin: tokenFor('admin', await createAdmin()),
 });
 
 describe('every route needs a login unless listed here', () => {

@@ -16,6 +16,18 @@ export const createUser = async (role: 'instructor' | 'student') => {
   return { userId: user.user_id as number, roleId: row.id as number };
 };
 
+export const createAdmin = async () => {
+  const user = await one(
+    `INSERT INTO users (password_hash, first_name, email) VALUES ('x', 'Admin', $1) RETURNING user_id`,
+    [`admin-${uid()}@test.local`]
+  );
+  const role = await one(
+    `INSERT INTO roles (role_name) VALUES ('admin') ON CONFLICT (role_name) DO UPDATE SET role_name = 'admin' RETURNING role_id`
+  );
+  await pool.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [user.user_id, role.role_id]);
+  return { userId: user.user_id as number, roleId: role.role_id as number };
+};
+
 export const languageId = async (name: string): Promise<number> =>
   (await one(`SELECT language_id FROM languages WHERE name = $1`, [name])).language_id;
 

@@ -1,15 +1,19 @@
 import 'dotenv/config';
 import pool from '../config/db';
+import { randomBytes } from 'crypto';
 import bcrypt from 'bcrypt';
 import logger from '../config/logger';
 
 async function seedAdmin() {
+  // Never a fixed password: this file is public.
+  const password = process.env.ADMIN_PASSWORD || randomBytes(15).toString('base64url');
+  let failed = false;
   logger.info("Starting admin seed script...");
   const client = await pool.connect();
 
   try {
-    const password_hash = await bcrypt.hash('admin123', 10);
-    const email = 'admin@codeclass.com';
+    const password_hash = await bcrypt.hash(password, 10);
+    const email = process.env.ADMIN_EMAIL || 'admin@codeclass.com';
 
     await client.query('BEGIN');
 
@@ -45,13 +49,15 @@ async function seedAdmin() {
     await client.query('COMMIT');
     logger.info("Admin user created successfully!");
     logger.info(`Email: ${email}`);
-    logger.info("Password: admin123");
+    // The only time it is shown; just the hash is stored.
+    logger.info(`Password: ${process.env.ADMIN_PASSWORD ? '(from ADMIN_PASSWORD)' : password}`);
   } catch (error) {
+    failed = true;
     await client.query('ROLLBACK');
     logger.error({ error }, "Error creating admin user:");
   } finally {
     client.release();
-    process.exit(0);
+    process.exit(failed ? 1 : 0);
   }
 }
 

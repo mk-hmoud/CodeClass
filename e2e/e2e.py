@@ -6,8 +6,8 @@ lost-job cleanup, and the quiz path.
 Expects the demo data from server/src/scripts/seedDemo.ts. Against the docker
 compose stack (see .github/workflows/ci.yml for the full sequence):
 
-    docker compose exec -T server node dist/scripts/seedDemo.js
-    python3 e2e/e2e.py --api http://localhost:8080/api \
+    docker compose exec -T -e DEMO_PASSWORD=... server node dist/scripts/seedDemo.js
+    python3 e2e/e2e.py --api http://localhost:8080/api --password ... \
         --sql "docker compose exec -T db psql -U \$DB_USER -d \$DB_NAME"
 
 Exits non-zero if any check fails.
@@ -24,6 +24,7 @@ import urllib.request
 parser = argparse.ArgumentParser()
 parser.add_argument("--api", default="http://localhost:8080/api")
 parser.add_argument("--sql", required=True, help="command that runs psql against the app database")
+parser.add_argument("--password", required=True, help="the DEMO_PASSWORD the demo data was seeded with")
 args = parser.parse_args()
 
 SQL_CMD = shlex.split(args.sql) + ["-At", "-F", "|", "-v", "ON_ERROR_STOP=1", "-c"]
@@ -69,7 +70,7 @@ def wait_for(fn, timeout=90):
 
 
 def login(email):
-    s, b = req("POST", "/auth/login", {"email": email, "password": "eul12345!"})
+    s, b = req("POST", "/auth/login", {"email": email, "password": args.password})
     if s != 200:
         sys.exit(f"login failed for {email}: {s} {b}")
     return b["token"]
@@ -82,9 +83,9 @@ def poll(path, token):
     return wait_for(done) or (None, None)
 
 
-student = login("20001000@eul.edu.tr")
-other = login("20001001@eul.edu.tr")
-instructor = login("ckalyoncu@eul.edu.tr")
+student = login("student1@demo.invalid")
+other = login("student2@demo.invalid")
+instructor = login("instructor@demo.invalid")
 aid, pid = map(int, sql("SELECT a.assignment_id, ap.problem_id FROM assignments a JOIN assignment_problems ap USING (assignment_id) WHERE a.title = 'Two Sum' ORDER BY a.assignment_id LIMIT 1").split("|"))
 python_id = sql("SELECT language_id FROM languages WHERE name = 'python'")
 # The runners pass a test case's input as argv.

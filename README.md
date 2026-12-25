@@ -40,6 +40,8 @@ The app is on http://localhost:8080. On first start the server creates the datab
 docker compose exec server node dist/scripts/seedDemo.js
 ```
 
+It prints a random password for the demo accounts (set `DEMO_PASSWORD` to choose one). It replaces all existing data, so it refuses to run on a database with real accounts. `dist/scripts/seedAdmin.js` creates the admin account the same way.
+
 ### For development
 
 Needs Node 20, Docker, Redis, `g++` and `cmake`.
@@ -63,7 +65,7 @@ Needs Node 20, Docker, Redis, `g++` and `cmake`.
 | `RATE_LIMIT_RUN_PER_MIN` (30), `RATE_LIMIT_SUBMIT_PER_MIN` (10), `RATE_LIMIT_PREVIEW_PER_MIN` (30), `RATE_LIMIT_QUIZ_SUBMIT_PER_MIN` (10) | server | Per-user limits |
 | `JUDGE_RUN_QUEUE_LIMIT` (100) | server | Above this many waiting jobs, Run is refused; Submit still works |
 | `JUDGE_THREADS` (4 × cores) | judge | Concurrent sandboxes |
-| `JUDGE_CONTAINER_TIMEOUT_SECONDS` (300) | judge | Hard cap on one sandbox run |
+| `JUDGE_CONTAINER_TIMEOUT_SECONDS` (300) | judge | Hard cap on one sandbox run; practice runs stop after 90 s at most |
 | `JUDGE_SANDBOX_RUNTIME` | judge | `runsc` runs the sandboxes under gVisor (install it once with `sudo ops/gvisor/install.sh`); empty uses Docker's default |
 | `BACKUP_KEEP_DAYS` (30), `BACKUP_UID`/`BACKUP_GID` (1000) | backup | Retention, and the owner of the dump files |
 | `VITE_API_URL` | client (build time) | `/api` behind the bundled nginx |

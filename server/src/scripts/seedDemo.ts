@@ -1,18 +1,20 @@
 import 'dotenv/config';
 import pool from '../config/db';
+import { randomBytes } from 'crypto';
 import bcrypt from 'bcrypt';
 import logger from '../config/logger';
 
-// Credentials for the two accounts your supervisor will use.
-const SUPERVISOR_INSTRUCTOR = { email: 'ckalyoncu@eul.edu.tr', password: 'eul12345!', first_name: 'Cem', last_name: 'Kalyoncu' };
-const SUPERVISOR_STUDENT = { email: '20001000@eul.edu.tr', password: 'eul12345!', first_name: 'Student', last_name: 'Test' };
+// Never a fixed password: this file is public.
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD || randomBytes(12).toString('base64url');
+
+const DEMO_INSTRUCTOR = { email: 'instructor@demo.invalid', password: DEMO_PASSWORD, first_name: 'Demo', last_name: 'Instructor' };
+const DEMO_STUDENT = { email: 'student1@demo.invalid', password: DEMO_PASSWORD, first_name: 'Student', last_name: 'Test' };
 
 // A couple of extra students so the classroom screens don't look empty.
 const EXTRA_STUDENTS = [
-  { email: '20001001@eul.edu.tr', first_name: 'Alex', last_name: 'Johnson' },
-  { email: '20001002@eul.edu.tr', first_name: 'Sam', last_name: 'Lee' },
+  { email: 'student2@demo.invalid', password: DEMO_PASSWORD, first_name: 'Alex', last_name: 'Johnson' },
+  { email: 'student3@demo.invalid', password: DEMO_PASSWORD, first_name: 'Sam', last_name: 'Lee' },
 ];
-const EXTRA_STUDENT_PASSWORD = 'eul12345!';
 
 // Known-working C++ image library (verified end-to-end earlier: compiles,
 // links against libpng, produces a valid PNG) -- reused here so the demo
@@ -163,9 +165,23 @@ async function languageId(client: any, name: string): Promise<number> {
 }
 
 async function main() {
+  let failed = false;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    // This script starts by deleting every non-admin account and everything they
+    // own, so refuse when any of them is not one of its own demo accounts.
+    const { rows: [{ n: realUsers }] } = await client.query(
+      `SELECT count(*)::int AS n FROM users u
+        WHERE COALESCE(u.email, '') <> ALL($1::text[])
+          AND NOT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r USING (role_id)
+                           WHERE ur.user_id = u.user_id AND r.role_name = 'admin')`,
+      [[DEMO_INSTRUCTOR, DEMO_STUDENT, ...EXTRA_STUDENTS].map((u) => u.email)]
+    );
+    if (realUsers > 0) {
+      throw new Error(`Refusing to seed: this would delete ${realUsers} real account(s) and all their data.`);
+    }
 
     logger.info('Wiping all non-admin data (every FK in this schema cascades from users)...');
     await client.query(`
@@ -177,12 +193,12 @@ async function main() {
       )
     `);
 
-    logger.info('Creating supervisor accounts...');
-    const instructorId = await createUserWithRole(client, 'instructors', SUPERVISOR_INSTRUCTOR);
-    const supervisorStudentId = await createUserWithRole(client, 'students', SUPERVISOR_STUDENT);
+    logger.info('Creating demo accounts...');
+    const instructorId = await createUserWithRole(client, 'instructors', DEMO_INSTRUCTOR);
+    const supervisorStudentId = await createUserWithRole(client, 'students', DEMO_STUDENT);
     const extraStudentIds: number[] = [];
     for (const s of EXTRA_STUDENTS) {
-      extraStudentIds.push(await createUserWithRole(client, 'students', { ...s, password: EXTRA_STUDENT_PASSWORD }));
+      extraStudentIds.push(await createUserWithRole(client, 'students', s));
     }
 
     logger.info('Creating classroom and enrollments...');
@@ -331,16 +347,16 @@ async function main() {
 
     logger.info('Demo data seeded successfully.');
     logger.info('──────────────────────────────────────────────');
-    logger.info(`Instructor login: ${SUPERVISOR_INSTRUCTOR.email} / ${SUPERVISOR_INSTRUCTOR.password}`);
-    logger.info(`Student login:    ${SUPERVISOR_STUDENT.email} / ${SUPERVISOR_STUDENT.password}`);
+    logger.info(`Instructor login: ${DEMO_INSTRUCTOR.email} / ${DEMO_INSTRUCTOR.password}`);
+    logger.info(`Student login:    ${DEMO_STUDENT.email} / ${DEMO_STUDENT.password}`);
     logger.info('──────────────────────────────────────────────');
   } catch (error) {
     await client.query('ROLLBACK');
-    logger.error({ error }, 'Seeding failed, rolled back.');
-    throw error;
+    failed = true;
+    logger.error({ error }, `Seeding failed, rolled back: ${error}`);
   } finally {
     client.release();
-    process.exit(0);
+    process.exit(failed ? 1 : 0);
   }
 }
 

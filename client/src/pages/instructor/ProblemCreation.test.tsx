@@ -131,6 +131,20 @@ describe("SQL problems", () => {
     expect(await saved()).toMatchObject({ outputType: "text", testCases: [{ input: "", expectedOutput: "id\n1", schemaLibraryId: 8 }] });
   });
 
+  it("keep what is typed while the query runs", async () => {
+    judge.runCode.mockResolvedValue({ jobId: "j" });
+    judge.getRunStatus.mockResolvedValue({ status: "completed", testResults: [{ status: "failed", actual: "made" }] });
+    await sql();
+    set(screen.getByLabelText(/reference query/i), "SELECT 1");
+    press("Generate Expected Output");
+    set(screen.getByLabelText(/setup sql/i), "typed meanwhile");
+    press(/Test Case #1/); // Folding it does not stop the query.
+    await screen.findByText("typed meanwhile → made", {}, { timeout: 3000 });
+    press(/Test Case #1/);
+    await waitFor(() => expect(screen.getByLabelText(/expected result/i)).toHaveValue("made"));
+    expect(screen.getByLabelText(/setup sql/i)).toHaveValue("typed meanwhile");
+  });
+
   it("drop the library again for one-off SQL", async () => {
     await sql();
     fireEvent.click(screen.getByLabelText("Use a schema library"));
@@ -141,6 +155,19 @@ describe("SQL problems", () => {
     press("Create Problem");
     expect((await saved()).testCases).toEqual([{ input: "CREATE TABLE t(x INT);", expectedOutput: "x", isPublic: false, schemaLibraryId: null }]);
   });
+});
+
+it("does not save the schema library once the problem is no longer SQL", async () => {
+  await open();
+  describeIt();
+  await choose(screen.getByRole("combobox"), /^SQL/);
+  fireEvent.click(screen.getByLabelText("Use a schema library"));
+  await choose(screen.getAllByRole("combobox")[1], "Shop");
+  await choose(screen.getAllByRole("combobox")[0], /^Text/);
+  set(screen.getByLabelText("Input"), "1");
+  set(screen.getByLabelText(/expected output/i), "1");
+  press("Create Problem");
+  expect((await saved()).testCases[0].schemaLibraryId).toBeUndefined();
 });
 
 it("saves an image problem without expected outputs", async () => {

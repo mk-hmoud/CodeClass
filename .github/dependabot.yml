@@ -24,3 +24,33 @@ updates:
     directory: /
     schedule:
       interval: monthly
+
+  - package-ecosystem: docker
+    directory: /server
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker
+    directory: /client
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker
+    directory: /judge
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker
+    directory: /judge/docker_images/python
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker
+    directory: /judge/docker_images/sql
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker
+    directory: /judge/docker_images/systems
+    schedule:
+      interval: monthly

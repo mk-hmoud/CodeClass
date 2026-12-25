@@ -6,7 +6,7 @@ import jwt from 'jsonwebtoken';
 import app from '../../src/app';
 import pool from '../../src/config/db';
 import { getJwtSecret } from '../../src/config/jwt';
-import { csvSafe } from '../../src/services/export/Exporter';
+import { csvSafe } from '../../src/services/export/formats';
 import { areValidStudentFiles } from '../../src/services/systems/runnerJob';
 import { fakeRedis } from '../helpers/fakeRedis';
 import { createAdmin, createAssignment, createUser, one } from '../helpers/fixtures';

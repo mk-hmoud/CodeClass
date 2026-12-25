@@ -1,22 +1,13 @@
 import { Router } from 'express';
+import { exportController } from '../controllers/ExportController';
 import { authMiddleware } from '../middleware/AuthMiddleware';
 import { requireAssignmentOwner } from '../middleware/OwnershipMiddleware';
-import { 
-  exportCSVHandler, 
-  exportExcelHandler, 
-  exportJSONHandler, 
-  exportPDFHandler, 
-  exportXMLHandler, 
-  exportZIPHandler 
-} from '../services/export/Exporter';
+import { EXPORT_FORMATS } from '../services/export/formats';
 
 const router = Router();
 
-router.post('/:assignmentId/csv', authMiddleware, requireAssignmentOwner, exportCSVHandler);
-router.post('/:assignmentId/json', authMiddleware, requireAssignmentOwner, exportJSONHandler);
-router.post('/:assignmentId/xml', authMiddleware, requireAssignmentOwner, exportXMLHandler);
-router.post('/:assignmentId/zip', authMiddleware, requireAssignmentOwner, exportZIPHandler);
-router.post('/:assignmentId/excel', authMiddleware, requireAssignmentOwner, exportExcelHandler);
-router.post('/:assignmentId/pdf', authMiddleware, requireAssignmentOwner, exportPDFHandler);
+for (const format of Object.keys(EXPORT_FORMATS)) {
+  router.post(`/:assignmentId/${format}`, authMiddleware, requireAssignmentOwner, exportController(format));
+}
 
 export default router;

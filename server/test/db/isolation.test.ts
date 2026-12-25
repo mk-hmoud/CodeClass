@@ -69,6 +69,7 @@ describe('another instructor', () => {
     expect((await call('DELETE', path, otherInstructor)).status).toBe(404);
     expect((await one(`SELECT title FROM problems WHERE problem_id = $1`, [mine.problemId])).title).toBe('P');
     expect((await call('PUT', path, owner, { title: 'Better', description: 'x' })).status).toBe(200);
+    await pool.query(`DELETE FROM assignments WHERE assignment_id = $1`, [mine.assignmentId]);
     expect((await call('DELETE', path, owner)).status).toBe(200);
   });
 

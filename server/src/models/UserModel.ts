@@ -11,6 +11,16 @@ import logger from "../config/logger";
  * belongs to AuthModel.createUser, which hashes the password and assigns a
  * role; lookups belong to AuthModel.findUserById / findUserByEmail.
  */
+/** How many classes this user teaches. Deleting an instructor deletes them,
+ *  with every student submission in them. */
+export const countClassesTaught = async (userId: number): Promise<number> => {
+  const { rows } = await pool.query(
+    `SELECT count(*)::int AS n FROM classrooms JOIN instructors USING (instructor_id) WHERE user_id = $1`,
+    [userId]
+  );
+  return rows[0].n;
+};
+
 export const deleteUser = async (userId: number): Promise<void> => {
   const functionName = "deleteUser";
   try {

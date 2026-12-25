@@ -7,6 +7,8 @@ import {
   getProblemsByInstructor,
   updateProblem,
   deleteProblem,
+  getProblemUses,
+  ProblemChangeError,
 } from "../models/ProblemModel";
 import { ProblemCreationData } from "../types";
 import {
@@ -160,7 +162,10 @@ export const updateProblemController = async (
     );
     res.status(200).json({ success: true, data: updatedProblem });
   } catch (error) {
-    
+    if (error instanceof ProblemChangeError) {
+      res.status(400).json({ success: false, message: error.message });
+      return;
+    }
     logger.error(
       { fn: functionName, error },
       `Error updating problem: ${error}`
@@ -356,6 +361,16 @@ export const deleteProblemController = async (
       { fn: functionName, problemId },
       `Received request to delete problem ID: ${problemId}`
     );
+    // Deleting it would take the students' submissions for it along.
+    const uses = await getProblemUses(problemId);
+    if (uses.length > 0) {
+      const shown = uses.slice(0, 3).map((t) => `"${t}"`).join(", ") + (uses.length > 3 ? ` and ${uses.length - 3} more` : "");
+      res.status(409).json({
+        success: false,
+        message: `This problem is used in ${shown}. Delete those first; that also deletes the submissions made there.`,
+      });
+      return;
+    }
     await deleteProblem(problemId);
     logger.info(
       { fn: functionName, problemId },

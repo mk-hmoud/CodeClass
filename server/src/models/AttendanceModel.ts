@@ -162,7 +162,7 @@ export const getAttendanceReport = async (
              u.email,
              s.submitted_at AS "submittedAt",
              la.status AS "attendanceStatus"
-      FROM submissions s
+      FROM current_submissions s
       JOIN students st ON st.student_id = s.student_id
       JOIN users u ON u.user_id = st.user_id
       LEFT JOIN lab_attendance la ON la.session_id = $2 AND la.student_id = s.student_id

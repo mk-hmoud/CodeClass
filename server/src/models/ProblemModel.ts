@@ -100,6 +100,9 @@ export const getProblemById = async (
       created_at: row.created_at,
       testCases: [],
       outputType: row.output_type,
+      runtime: row.runtime,
+      buildCommand: row.build_command ?? undefined,
+      entrypoint: row.entrypoint ?? undefined,
     };
 
     const testCasesQuery = `
@@ -109,12 +112,21 @@ export const getProblemById = async (
     `;
     const testCasesResult = await pool.query(testCasesQuery, [problemId]);
     problem.testCases = testCasesResult.rows.map((tc: any) => ({
-      testCaseId: tc.testCase_id,
+      testCaseId: tc.test_case_id,
       input: tc.input,
       expectedOutput: tc.expected_output,
       isPublic: tc.is_public,
       schemaLibraryId: tc.schema_library_id,
+      stdin: tc.stdin ?? undefined,
+      env: tc.env ?? undefined,
+      compare: tc.compare,
     }));
+
+    const filesResult = await pool.query(
+      `SELECT path, content, role FROM problem_files WHERE problem_id = $1 ORDER BY role, path`,
+      [problemId]
+    );
+    problem.files = filesResult.rows;
 
     logger.info({ functionName, problemId }, `Fetched problem with ID: ${problemId}`);
     return problem;
@@ -180,38 +192,93 @@ export const getProblemsByInstructor = async (
   }
 };
 
+/** The change was refused; the message is meant for the instructor. */
+export class ProblemChangeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ProblemChangeError";
+  }
+}
+
+/**
+ * Saves the edited text and test cases of a problem. Test cases already on the
+ * problem are matched by id and changed in place, so results of earlier
+ * submissions keep pointing at them; unknown ids are new ones, and those left
+ * out are removed. Without `testCases` they are not touched. The runtime, build
+ * command and files are fixed when the problem is created.
+ */
 export const updateProblem = async (
   problemId: number,
-  data: ProblemCreationData
+  data: Partial<ProblemCreationData>
 ): Promise<Problem> => {
-  const functionName = "updateProblem";
-  try {
-    const query = `
-      UPDATE
-        problems
-      SET
-        title = $1,
-        description = $2,
-        prerequisites = $3,
-        learning_outcomes = $4,
-        tags = $5,
-        output_type = $6
-      WHERE
-        problem_id = $7 RETURNING *`;
-    const result = await pool.query(query, [
-      data.title,
-      data.description,
-      data.prerequisites,
-      data.learning_outcomes,
-      data.tags,
-      data.outputType || 'text',
-      problemId,
-    ]);
-    return result.rows[0];
-  } catch (error) {
-    logger.error({ functionName, problemId, error }, `Error updating problem: ${error}`);
-    throw error;
+  const fn = "updateProblem";
+  if (!data.title?.trim() || !data.description?.trim()) {
+    throw new ProblemChangeError("A problem needs a title and a description.");
   }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rows: [problem] } = await client.query(
+      `UPDATE problems
+          SET title = $1, description = $2, prerequisites = $3, learning_outcomes = $4, tags = $5,
+              output_type = COALESCE($6, output_type)
+        WHERE problem_id = $7
+    RETURNING runtime`,
+      [data.title, data.description, data.prerequisites ?? null, data.learning_outcomes ?? null, data.tags ?? null, data.outputType ?? null, problemId]
+    );
+
+    if (Array.isArray(data.testCases)) {
+      const { rows } = await client.query(`SELECT test_case_id FROM problem_test_cases WHERE problem_id = $1`, [problemId]);
+      const existing = new Set<number>(rows.map((r) => r.test_case_id));
+      if (existing.size > 0 && data.testCases.length === 0) {
+        throw new ProblemChangeError("A problem needs at least one test case.");
+      }
+      const kept = data.testCases.map((tc) => Number(tc.testCaseId)).filter((id) => existing.has(id));
+      await client.query(
+        `DELETE FROM problem_test_cases WHERE problem_id = $1 AND NOT (test_case_id = ANY($2::int[]))`,
+        [problemId, kept]
+      );
+      for (const tc of data.testCases) {
+        const values = [tc.input || null, tc.expectedOutput ?? null, tc.isPublic === true];
+        if (existing.has(Number(tc.testCaseId))) {
+          await client.query(
+            `UPDATE problem_test_cases SET input = $1, expected_output = $2, is_public = $3 WHERE test_case_id = $4`,
+            [...values, tc.testCaseId]
+          );
+        } else {
+          // Systems problems read their input from stdin.
+          await client.query(
+            `INSERT INTO problem_test_cases (input, expected_output, is_public, problem_id, schema_library_id, stdin)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [...values, problemId, tc.schemaLibraryId ?? null, tc.stdin ?? (problem.runtime === "systems" ? tc.input || null : null)]
+          );
+        }
+      }
+    }
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    if (!(err instanceof ProblemChangeError)) logger.error({ fn, problemId, err }, "Error updating problem");
+    throw err;
+  } finally {
+    client.release();
+  }
+  return (await getProblemById(problemId))!;
+};
+
+/** Titles of the assignments and quizzes that use a problem. */
+export const getProblemUses = async (problemId: number): Promise<string[]> => {
+  const { rows } = await pool.query(
+    `SELECT COALESCE(a.title, 'Untitled assignment') AS title
+       FROM assignment_problems ap JOIN assignments a USING (assignment_id)
+      WHERE ap.problem_id = $1
+      UNION
+     SELECT q.title FROM quiz_problems qp JOIN quizzes q USING (quiz_id) WHERE qp.problem_id = $1
+      ORDER BY title`,
+    [problemId]
+  );
+  return rows.map((r) => r.title);
 };
 
 export const deleteProblem = async (problemId: number): Promise<void> => {

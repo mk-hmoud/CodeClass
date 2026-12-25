@@ -1,7 +1,7 @@
 import pool from "../config/db";
 import logger from "../config/logger";
 import { Classroom, ClassroomStudent, Assignment } from "../types";
-import { getAssignmentsForClassroom, getAssignmentsForStudentClassroom, studentVisibleAssignmentSql } from "./AssignmentModel";
+import { getAssignmentsForClassroom, getAssignmentsForStudentClassroom, studentVisibleAssignmentSql, assignmentCompletedSql } from "./AssignmentModel";
 
 
 export interface ClassroomCreationData {
@@ -103,16 +103,13 @@ export const getStudentClassroomById = async (
         c.created_at,
         (u.first_name || ' ' || COALESCE(u.last_name, '')) AS instructor,
         COUNT(a.assignment_id) AS "totalAssignments",
-        COUNT(s.submission_id) AS "completedAssignments"
+        COUNT(a.assignment_id) FILTER (WHERE ${assignmentCompletedSql("$2")}) AS "completedAssignments"
        FROM classrooms c
        JOIN instructors i ON c.instructor_id = i.instructor_id
        JOIN users u ON i.user_id = u.user_id
        LEFT JOIN assignments a
          ON c.classroom_id = a.classroom_id
          AND ${studentVisibleAssignmentSql("$2")}
-       LEFT JOIN submissions s
-         ON a.assignment_id = s.assignment_id
-         AND s.student_id = $2
        WHERE c.classroom_id = $1
        GROUP BY c.classroom_id, c.classroom_name, c.classroom_code, c.created_at, u.first_name, u.last_name`,
       [classroomId, studentId]
@@ -202,11 +199,12 @@ export const getInstructorClassrooms = async (
       { functionName, instructorId, error },
       `Failed to fetch instructor classrooms for instructorId ${instructorId}: ${error}`
     );
-    return [];
+    throw error;
   }
 };
 
-//TODO, REVISIT LOGIC OF ASSIGNMENT COMPLETED/ SUBMITTED BOOLEAN
+/** The student's classes with their progress in each. Only assignments they can
+ *  see count, and one is complete once every problem in it is submitted. */
 export const getStudentClassrooms = async (
   studentId: number
 ): Promise<Classroom[]> => {
@@ -224,18 +222,11 @@ export const getStudentClassrooms = async (
         c.classroom_code                  AS code,
         (u.first_name || ' ' || COALESCE(u.last_name, '')) AS instructor,
 
-        COALESCE(a.assignment_count, 0)            AS "totalAssignments",
-        COALESCE(sa.submitted_assignment_count, 0) AS "completedAssignments",
-        COALESCE(a.assignment_count, 0)
-          - COALESCE(sa.submitted_assignment_count, 0) AS "uncompletedAssignments",
-
-        CASE 
-          WHEN COALESCE(a.assignment_count, 0) = 0 THEN 0
-          ELSE ROUND(
-            COALESCE(sa.submitted_assignment_count, 0)::numeric
-            * 100
-            / a.assignment_count
-          ) 
+        p.total               AS "totalAssignments",
+        p.completed           AS "completedAssignments",
+        p.total - p.completed AS "uncompletedAssignments",
+        CASE WHEN p.total = 0 THEN 0
+             ELSE ROUND(p.completed * 100.0 / p.total)
         END AS "completion"
 
       FROM classrooms c
@@ -246,26 +237,13 @@ export const getStudentClassrooms = async (
       JOIN users u 
         ON i.user_id = u.user_id
 
-      LEFT JOIN (
-        SELECT 
-          classroom_id, 
-          COUNT(*) AS assignment_count
-        FROM assignments
-        GROUP BY classroom_id
-      ) a 
-        ON c.classroom_id = a.classroom_id
-
-      LEFT JOIN (
-        SELECT 
-          a.classroom_id,
-          COUNT(DISTINCT a.assignment_id) AS submitted_assignment_count
-        FROM assignments a
-        JOIN submissions s 
-          ON a.assignment_id = s.assignment_id
-         AND s.student_id = $1
-        GROUP BY a.classroom_id
-      ) sa 
-        ON c.classroom_id = sa.classroom_id
+      LEFT JOIN LATERAL (
+        SELECT COUNT(*) AS total,
+               COUNT(*) FILTER (WHERE ${assignmentCompletedSql("$1")}) AS completed
+          FROM assignments a
+         WHERE a.classroom_id = c.classroom_id
+           AND ${studentVisibleAssignmentSql("$1")}
+      ) p ON TRUE
 
       WHERE ce.student_id = $1
 
@@ -285,7 +263,7 @@ export const getStudentClassrooms = async (
       { fn, studentId, error },
       `Failed to fetch student classrooms for studentId ${studentId}: ${error}`
     );
-    return [];
+    throw error;
   }
 };
 
@@ -301,38 +279,28 @@ export const joinClassroom = async (studentId: number, code: string): Promise<vo
     );
 
     const classQuery = await pool.query(
-      `SELECT classroom_id FROM classrooms WHERE classroom_code = $1`,
+      `SELECT classroom_id, status FROM classrooms WHERE classroom_code = $1`,
       [code]
     );
     if (classQuery.rowCount === 0) {
       throw new Error('INVALID_CODE');
     }
+    if (classQuery.rows[0].status === 'archived') {
+      throw new Error('CLASS_ARCHIVED');
+    }
     const classroomId: number = classQuery.rows[0].classroom_id;
 
-    const enrollQuery = await pool.query(
-      `SELECT enrollment_id 
-         FROM classroom_enrollments 
-         WHERE classroom_id = $1 AND student_id = $2`,
-      [classroomId, studentId]
-    );
-    if (enrollQuery.rowCount && enrollQuery.rowCount > 0) {
-      throw new Error('ALREADY_ENROLLED');
-    }
-
-
-    const enrollRes = await pool.query<{
-      enrollment_id: number;
-    }>(
+    // The unique constraint decides, so two quick clicks cannot both insert.
+    const enrolled = await pool.query(
       `INSERT INTO classroom_enrollments (classroom_id, student_id)
        VALUES ($1, $2)
-       RETURNING enrollment_id`,
+       ON CONFLICT (classroom_id, student_id) DO NOTHING`,
       [classroomId, studentId]
     );
-    const enrollmentId = enrollRes.rows[0].enrollment_id;
-    logger.info(
-      { functionName, studentId, classroomId, enrollmentId },
-      `Student ${studentId} enrolled in classroom ${classroomId}.`
-    );
+    if (enrolled.rowCount === 0) {
+      throw new Error('ALREADY_ENROLLED');
+    }
+    logger.info({ fn: functionName, studentId, classroomId }, `Student ${studentId} enrolled in classroom ${classroomId}.`);
 
   } catch (error) {
     logger.error(

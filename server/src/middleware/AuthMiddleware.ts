@@ -46,7 +46,8 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
       logger.warn({ fn }, "Missing or invalid Authorization header");
       res.status(401).json({
         success: false,
-        message: 'Authorization token required'
+        message: 'Authorization token required',
+        code: 'SESSION_ENDED'
       });
       return;
     }
@@ -74,7 +75,7 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
     const session = await getSessionState(decoded.id);
     if (!session || session.tokenVersion !== (decoded.token_version ?? 0)) {
       logger.warn({ fn, userId: decoded.id }, "Token refused: account gone or password changed");
-      res.status(401).json({ success: false, message: 'Unauthorized' });
+      res.status(401).json({ success: false, message: 'Unauthorized', code: 'SESSION_ENDED' });
       return;
     }
     const mustChangePassword = session.mustChangePassword;
@@ -114,7 +115,8 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
     logger.warn({ fn, reason: error.message }, "Token refused");
     res.status(401).json({
       success: false,
-      message: 'Unauthorized'
+      message: 'Unauthorized',
+      code: 'SESSION_ENDED'
     });
     return;
   }

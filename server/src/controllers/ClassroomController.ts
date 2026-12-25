@@ -258,6 +258,8 @@ export const joinClassroomController = async (req: Request, res: Response): Prom
     );
     if (error.message === 'INVALID_CODE') {
       res.status(400).json({ success: false, message: 'Invalid classroom code' });
+    } else if (error.message === 'CLASS_ARCHIVED') {
+      res.status(403).json({ success: false, message: 'This class is archived and no longer accepts new students' });
     } else if (error.message === 'ALREADY_ENROLLED') {
       res.status(409).json({ success: false, message: 'Already enrolled in this classroom' });
     } else {

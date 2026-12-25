@@ -2,7 +2,7 @@ import logger from '../config/logger';
 import { RequestHandler } from 'express';
 import { createUser as createAuthUser, findUserByEmail } from '../models/AuthModel';
 import { getAllUsers as fetchAllUsers, getAllClassroomsAdmin, deleteClassroomAdmin, getPlatformAnalytics } from '../models/AdminModel';
-import { deleteUser as deleteUserModel } from '../models/UserModel';
+import { countClassesTaught, deleteUser as deleteUserModel } from '../models/UserModel';
 import { getMaintenanceMode, setMaintenanceMode } from '../models/SystemSettingsModel';
 import bcrypt from 'bcrypt';
 import { generateStudentPassword, passwordProblem } from '../utils/password';
@@ -81,6 +81,14 @@ export const deleteUser: RequestHandler = async (req, res) => {
     const userId = parseInt(req.params.id as string, 10);
     if (isNaN(userId)) {
       res.status(400).json({ success: false, message: 'Invalid user ID' });
+      return;
+    }
+    const classes = await countClassesTaught(userId);
+    if (classes > 0) {
+      res.status(409).json({
+        success: false,
+        message: `This instructor still has ${classes} class${classes === 1 ? "" : "es"}. Delete ${classes === 1 ? "it" : "them"} first; that also deletes the student submissions inside.`,
+      });
       return;
     }
     await deleteUserModel(userId);

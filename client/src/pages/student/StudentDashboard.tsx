@@ -18,6 +18,8 @@ import { Classroom } from "@/types/Classroom";
 import { getClassrooms, joinClassroom } from "@/services/ClassroomService";
 import { getUpcomingDeadlines } from "@/services/AssignmentService";
 import { getAllCodeDrafts } from "@/utils/CodeDraftManager";
+import { apiErrorMessage } from "@/lib/apiError";
+import LoadError from "@/components/LoadError";
 import { getCurrentUser } from "@/services/AuthService";
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
 
@@ -148,15 +150,19 @@ const StudentDashboard = () => {
   const [joinOpen, setJoinOpen] = useState(false);
   const [joining, setJoining] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [classroomsFailed, setClassroomsFailed] = useState(false);
+  const [deadlinesFailed, setDeadlinesFailed] = useState(false);
+
+  const load = () => {
+    setLoading(true);
+    Promise.all([
+      getClassrooms().then((c) => { setClassrooms(c); setClassroomsFailed(false); }).catch(() => setClassroomsFailed(true)),
+      getUpcomingDeadlines(48).then((d) => { setDeadlines(d); setDeadlinesFailed(false); }).catch(() => setDeadlinesFailed(true)),
+    ]).finally(() => setLoading(false));
+  };
 
   useEffect(() => {
-    Promise.all([
-      getClassrooms().then(setClassrooms),
-      getUpcomingDeadlines(48).then(setDeadlines),
-    ])
-      .catch(() => toast.error("Failed to load dashboard data"))
-      .finally(() => setLoading(false));
-
+    load();
     setDrafts(getAllCodeDrafts());
   }, []);
 
@@ -167,11 +173,11 @@ const StudentDashboard = () => {
     setJoining(true);
     try {
       await joinClassroom(classCode.trim());
-      setClassrooms(await getClassrooms());
+      load();
       setClassCode(""); setJoinOpen(false);
       toast.success("Joined classroom!");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to join classroom");
+      toast.error(apiErrorMessage(e, "Failed to join classroom"));
     } finally { setJoining(false); }
   };
 
@@ -195,7 +201,7 @@ const StudentDashboard = () => {
               <p className="text-sm font-medium text-primary mb-1">{getGreeting()} 👋</p>
               <h1 className="text-3xl font-bold tracking-tight mb-2">{displayName}</h1>
               <p className="text-muted-foreground text-sm">
-                {totalPending > 0
+                {loading || classroomsFailed ? null : totalPending > 0
                   ? <>You have <span className="font-semibold text-foreground">{totalPending}</span> pending assignment{totalPending !== 1 ? "s" : ""} across <span className="font-semibold text-foreground">{classrooms.length}</span> classroom{classrooms.length !== 1 ? "s" : ""}.</>
                   : <>All caught up! Enrolled in <span className="font-semibold text-foreground">{classrooms.length}</span> classroom{classrooms.length !== 1 ? "s" : ""}.</>
                 }
@@ -253,6 +259,8 @@ const StudentDashboard = () => {
                   <div key={i} className="h-40 rounded-xl bg-muted/40 animate-pulse border border-border" />
                 ))}
               </div>
+            ) : classroomsFailed ? (
+              <LoadError what="your classrooms" onRetry={load} />
             ) : classrooms.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-16 text-center">
                 <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mb-4">
@@ -286,7 +294,11 @@ const StudentDashboard = () => {
                 <span className="text-xs text-muted-foreground">Next 48h</span>
               </div>
               <div className="space-y-2">
-                {deadlines.length === 0 ? (
+                {loading ? (
+                  <div className="h-24 rounded-xl bg-muted/40 animate-pulse border border-border" />
+                ) : deadlinesFailed ? (
+                  <LoadError what="your deadlines" onRetry={load} />
+                ) : deadlines.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-border p-6 text-center">
                     <CheckCircle size={24} className="mx-auto mb-2 text-success opacity-60" />
                     <p className="text-sm text-muted-foreground">No upcoming deadlines</p>

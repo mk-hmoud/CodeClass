@@ -50,6 +50,7 @@ const SubmissionsList: React.FC<SubmissionsListProps> = ({
     return true;
   });
 
+  const severalProblems = new Set(submissions.map((s) => s.problemId)).size > 1;
   const pendingCount = submissions.filter(s => s.gradingStatus === "pending" || s.gradingStatus === "system graded").length;
   const gradedCount  = submissions.filter(s => s.gradingStatus === "graded").length;
 
@@ -87,7 +88,7 @@ const SubmissionsList: React.FC<SubmissionsListProps> = ({
                     </div>
                     <div>
                       <p className="text-sm font-medium">{sub.studentName}</p>
-                      <p className="text-xs text-muted-foreground">ID: {sub.studentId}</p>
+                      <p className="text-xs text-muted-foreground">ID: {sub.studentId}{severalProblems && sub.problemTitle ? ` · ${sub.problemTitle}` : ""}</p>
                     </div>
                   </div>
                   <div className="text-right">
@@ -101,7 +102,7 @@ const SubmissionsList: React.FC<SubmissionsListProps> = ({
                     <Badge className={meta.className}>{meta.label}</Badge>
                     {score !== null && (
                       <span className="text-sm font-mono font-semibold">
-                        {score}<span className="text-muted-foreground text-xs font-normal">/{assignmentScore}</span>
+                        {score}<span className="text-muted-foreground text-xs font-normal">/{sub.problemPoints ?? assignmentScore}</span>
                       </span>
                     )}
                   </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { SchemaLibrary } from "@/types/SchemaLibrary";
 import {
   getSchemaLibraries,
@@ -6,28 +6,28 @@ import {
   deleteSchemaLibrary,
 } from "@/services/SchemaLibraryService";
 import { toast } from "sonner";
+import { apiErrorMessage } from "@/lib/apiError";
 
 export function useSchemaLibraries() {
   const [schemaLibraries, setSchemaLibraries] = useState<SchemaLibrary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const data = await getSchemaLibraries();
-        setSchemaLibraries(data);
-        setError(null);
-      } catch (err) {
-        setError("Failed to load schema libraries");
-        toast.error("Failed to load schema libraries");
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await getSchemaLibraries();
+      setSchemaLibraries(data);
+      setError(null);
+    } catch (err) {
+      setError("Failed to load schema libraries");
+      toast.error("Failed to load schema libraries");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => { reload(); }, [reload]);
 
   const update = async (edited: SchemaLibrary) => {
     try {
@@ -37,7 +37,7 @@ export function useSchemaLibraries() {
       );
       toast.success(`Schema library "${edited.name}" updated successfully`);
     } catch (err) {
-      toast.error("Error updating schema library");
+      toast.error(apiErrorMessage(err, "Could not update schema library"));
       throw err;
     }
   };
@@ -48,10 +48,10 @@ export function useSchemaLibraries() {
       setSchemaLibraries((prev) => prev.filter((s) => s.schemaLibraryId !== schemaLibraryId));
       toast.success("Schema library deleted successfully");
     } catch (err) {
-      toast.error("Failed to delete schema library");
+      toast.error(apiErrorMessage(err, "Failed to delete schema library"));
       throw err;
     }
   };
 
-  return { schemaLibraries, setSchemaLibraries, loading, error, update, remove };
+  return { schemaLibraries, setSchemaLibraries, loading, error, reload, update, remove };
 }

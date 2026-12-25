@@ -22,18 +22,8 @@ export const getLibraryById = async (libraryId: number): Promise<Library> => {
 };
 
 export const getLibraries = async (): Promise<Library[]> => {
-  try {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      console.error("No token found, user is not authenticated.");
-      throw new Error("Unauthorized: No token provided");
-    }
-    const response = await apiClient.get('/libraries');
-    return response.data.data as Library[];
-  } catch (error) {
-    console.error("Failed to fetch libraries:", error);
-    return [];
-  }
+  const response = await apiClient.get('/libraries');
+  return response.data.data as Library[];
 };
 
 export const updateLibrary = async (library: Library): Promise<Library> => {

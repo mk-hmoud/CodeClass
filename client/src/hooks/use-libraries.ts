@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Library } from "@/types/Library";
 import {
   getLibraries,
@@ -6,28 +6,28 @@ import {
   deleteLibrary,
 } from "@/services/LibraryService";
 import { toast } from "sonner";
+import { apiErrorMessage } from "@/lib/apiError";
 
 export function useLibraries() {
   const [libraries, setLibraries] = useState<Library[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const loadLibraries = async () => {
-      setLoading(true);
-      try {
-        const data = await getLibraries();
-        setLibraries(data);
-        setError(null);
-      } catch (err) {
-        setError("Failed to load libraries");
-        toast.error("Failed to load libraries");
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadLibraries();
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await getLibraries();
+      setLibraries(data);
+      setError(null);
+    } catch (err) {
+      setError("Failed to load libraries");
+      toast.error("Failed to load libraries");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => { reload(); }, [reload]);
 
   const update = async (editedLibrary: Library) => {
     try {
@@ -39,7 +39,7 @@ export function useLibraries() {
       );
       toast.success(`Library "${editedLibrary.name}" updated successfully`);
     } catch (err) {
-      toast.error("Error updating library");
+      toast.error(apiErrorMessage(err, "Could not update library"));
       throw err;
     }
   };
@@ -50,10 +50,10 @@ export function useLibraries() {
       setLibraries((prev) => prev.filter((l) => l.libraryId !== libraryId));
       toast.success("Library deleted successfully");
     } catch (err) {
-      toast.error("Failed to delete library");
+      toast.error(apiErrorMessage(err, "Failed to delete library"));
       throw err;
     }
   };
 
-  return { libraries, setLibraries, loading, error, update, remove };
+  return { libraries, setLibraries, loading, error, reload, update, remove };
 }

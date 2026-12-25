@@ -22,8 +22,15 @@ export interface SubmissionResult {
     submissionId: number;
     studentId: number;
     assignmentId: number;
+    /** The problem this answers, and what it is worth in this assignment. */
+    problemId?: number;
+    problemTitle?: string;
+    problemPoints?: number;
     languageId: number;
+    languageName?: string;
     code: string;
+    /** Systems problems: the student's own files. */
+    files?: { path: string; content: string }[];
     submittedAt: string;
     passedTests: number | null;
     totalTests: number | null;

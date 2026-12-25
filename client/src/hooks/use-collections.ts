@@ -15,6 +15,8 @@ export function useCollections() {
   const refresh = useCallback(async () => {
     try {
       setCollections(await getCollections());
+    } catch {
+      toast.error("Failed to load collections");
     } finally {
       setLoading(false);
     }

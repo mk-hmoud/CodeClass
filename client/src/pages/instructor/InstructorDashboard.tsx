@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getClassrooms } from "@/services/ClassroomService";
 import { getCurrentUser } from "@/services/AuthService";
 import { Classroom } from "@/types/Classroom";
+import LoadError from "@/components/LoadError";
 import { toast } from "sonner";
 
 const fadeUp = {
@@ -41,6 +42,7 @@ const StatPill = ({ icon: Icon, label, value, color }: { icon: any; label: strin
 const InstructorDashboard = () => {
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const { user } = getCurrentUser();
   const firstName = user?.first_name || user?.name?.split(' ')[0] || "Instructor";
 
@@ -49,7 +51,9 @@ const InstructorDashboard = () => {
     try {
       const data = await getClassrooms();
       setClassrooms(data);
+      setLoadFailed(false);
     } catch {
+      setLoadFailed(true);
       toast.error("Failed to load classrooms");
     } finally {
       setIsLoading(false);
@@ -84,7 +88,7 @@ const InstructorDashboard = () => {
               </motion.div>
             </div>
             <motion.p variants={fadeUp} custom={2} className="text-muted-foreground mb-8">
-              {active.length > 0
+              {isLoading || loadFailed ? "" : active.length > 0
                 ? `You have ${active.length} active classroom${active.length !== 1 ? "s" : ""} with ${totalStudents} student${totalStudents !== 1 ? "s" : ""} enrolled.`
                 : "Create your first classroom to get started."}
             </motion.p>
@@ -122,11 +126,15 @@ const InstructorDashboard = () => {
           </TabsList>
 
           <TabsContent value="classrooms" className="m-0">
-            <ClassroomsSection
-              classrooms={classrooms}
-              isLoading={isLoading}
-              onRefetch={fetchClassrooms}
-            />
+            {loadFailed && !isLoading ? (
+              <LoadError what="your classrooms" onRetry={fetchClassrooms} />
+            ) : (
+              <ClassroomsSection
+                classrooms={classrooms}
+                isLoading={isLoading}
+                onRefetch={fetchClassrooms}
+              />
+            )}
           </TabsContent>
 
           <TabsContent value="problems" className="m-0">

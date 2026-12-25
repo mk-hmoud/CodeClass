@@ -24,6 +24,7 @@ import { getAssignmentById, releaseGrades } from "@/services/AssignmentService";
 import { Assignment } from "@/types/Assignment";
 import { FullSubmission, GradedSubmission } from "@/types/Submission";
 import { toast } from "sonner";
+import { apiErrorMessage } from "@/lib/apiError";
 
 const fmtDate = (d?: Date | string | number | null) => {
   if (!d) return "—";
@@ -90,7 +91,7 @@ const InstructorAssignment: React.FC = () => {
         });
         setSubmissions(raw.submissions || []);
       })
-      .catch(err => { setError(err.message || "Failed to load assignment"); })
+      .catch(err => { setError(apiErrorMessage(err, "Failed to load assignment")); })
       .finally(() => setLoading(false));
   }, [assignmentId]);
 

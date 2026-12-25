@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Problem } from "@/types/Problem";
 import {
   getProblems,
@@ -6,40 +6,41 @@ import {
   deleteProblem,
 } from "@/services/ProblemService";
 import { toast } from "sonner";
+import { apiErrorMessage } from "@/lib/apiError";
 
 export function useProblems() {
   const [problems, setProblems] = useState<Problem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const loadProblems = async () => {
-      setLoading(true);
-      try {
-        const data = await getProblems();
-        setProblems(data);
-        setError(null);
-      } catch (err) {
-        setError("Failed to load problems");
-        toast.error("Failed to load problems");
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadProblems();
+  const reload = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await getProblems();
+      setProblems(data);
+      setError(null);
+    } catch (err) {
+      setError("Failed to load problems");
+      toast.error("Failed to load problems");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => { reload(); }, [reload]);
 
   const update = async (editedProblem: Problem) => {
     try {
-      await updateProblem(editedProblem);
+      // The saved copy, because new test cases only get their ids on the server.
+      const saved = await updateProblem(editedProblem);
       setProblems((prev) =>
         prev.map((p) =>
-          p.problemId === editedProblem.problemId ? editedProblem : p
+          p.problemId === editedProblem.problemId ? { ...p, ...saved } : p
         )
       );
       toast.success(`Problem "${editedProblem.title}" updated successfully`);
     } catch (err) {
-      toast.error("Error updating problem");
+      toast.error(apiErrorMessage(err, "Could not update problem"));
       throw err;
     }
   };
@@ -50,10 +51,10 @@ export function useProblems() {
       setProblems((prev) => prev.filter((p) => p.problemId !== problemId));
       toast.success("Problem deleted successfully");
     } catch (err) {
-      toast.error("Failed to delete problem");
+      toast.error(apiErrorMessage(err, "Failed to delete problem"));
       throw err;
     }
   };
 
-  return { problems, setProblems, loading, error, update, remove };
+  return { problems, setProblems, loading, error, reload, update, remove };
 }

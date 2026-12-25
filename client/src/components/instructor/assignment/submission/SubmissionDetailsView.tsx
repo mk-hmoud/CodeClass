@@ -1,3 +1,4 @@
+import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Check, X, Clock, Code, FileText, FileX, Image as ImageIcon, ZoomIn, Download } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,13 +37,16 @@ const STATUS_META: Record<string, { label: string; className: string }> = {
   "pending":      { label: "Pending",      className: "bg-warning/15 text-warning border-warning/30 border text-[11px]" },
 };
 
+/** The hybrid score, to two decimals like the server stores it. */
+const average = (a?: number | null, b?: number | null) => Number((((a ?? 0) + (b ?? 0)) / 2).toFixed(2));
+
 const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
   assignmentScore, submission, gradingType, onBack, onSubmitGrade,
 }) => {
   const [activeTab, setActiveTab] = useState("code");
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [calculatedFinalScore, setCalculatedFinalScore] = useState(
-    submission.finalScore ?? Math.round(((submission.autoScore ?? 0) + (submission.manualScore ?? 0)) / 2)
+    submission.finalScore ?? average(submission.autoScore, submission.manualScore)
   );
 
   const form = useForm({
@@ -52,7 +56,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
   const watchedManualScore = form.watch("manualScore");
   useEffect(() => {
     if (gradingType === "Hybrid") {
-      setCalculatedFinalScore(Math.round(((submission.autoScore ?? 0) + (watchedManualScore ?? 0)) / 2));
+      setCalculatedFinalScore(average(submission.autoScore, watchedManualScore));
     }
   }, [watchedManualScore, submission.autoScore, gradingType]);
 
@@ -323,6 +327,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
               <div>
                 <p className="font-semibold text-sm">{submission.studentName}</p>
                 <p className="text-xs text-muted-foreground">ID: {submission.studentId}</p>
+                {submission.problemTitle && <p className="text-xs text-muted-foreground">{submission.problemTitle}</p>}
               </div>
             </div>
             <div className="text-right space-y-1">
@@ -355,7 +360,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
                   <div className="w-3 h-3 rounded-full bg-red-500/70" />
                   <div className="w-3 h-3 rounded-full bg-yellow-500/70" />
                   <div className="w-3 h-3 rounded-full bg-green-500/70" />
-                  <span className="ml-2 text-xs text-white/40 font-mono">submission.py</span>
+                  <span className="ml-2 text-xs text-white/40 font-mono">{LANGUAGE_LABELS[submission.languageName ?? ""] ?? submission.languageName}</span>
                 </div>
                 <pre className="overflow-auto text-sm p-4 max-h-[500px] font-mono text-white/85 leading-relaxed">
                   <code>{submission.code}</code>

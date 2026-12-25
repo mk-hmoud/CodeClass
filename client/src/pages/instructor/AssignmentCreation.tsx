@@ -42,7 +42,7 @@ const CreateAssignmentPage: React.FC = () => {
           .map((problem) => ({ problem, points: 100, languages: [], codeByLanguage: {}, libraryIds: [], overrides: {} }));
         if (items.length) setProblemSet(items);
       })
-      .catch(() => {});
+      .catch(() => toast.error("Failed to load the drafted problems. Add them from the problem list."));
     // Run once for the ids handed in at navigation time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

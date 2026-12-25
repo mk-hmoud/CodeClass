@@ -58,7 +58,7 @@ const SubmissionsTab: React.FC<SubmissionsTabProps> = ({
   if (viewMode === "details" && selectedSubmission) {
     return (
       <SubmissionDetailsView
-        assignmentScore={assignmentScore}
+        assignmentScore={selectedSubmission.problemPoints ?? assignmentScore}
         submission={selectedSubmission}
         gradingType={gradingType}
         onBack={handleBackToList}

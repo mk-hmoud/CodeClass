@@ -9,6 +9,7 @@ import { motion } from "framer-motion";
 import AssignmentsTab from "@/components/instructor/classroom/AssignmentsTab";
 import StudentsTab from "@/components/instructor/classroom/StudentsTab";
 import QuizzesTab from "@/components/instructor/classroom/QuizzesTab";
+import { QUIZZES_ENABLED } from "@/lib/features";
 import GroupsTab from "@/components/instructor/classroom/GroupsTab";
 import AttendanceTab from "@/components/instructor/classroom/AttendanceTab";
 
@@ -103,7 +104,7 @@ const InstructorClassroom = () => {
 
   const TABS = [
     { id: "assignments", label: "Assignments", count: classroom.assignments.length },
-    { id: "quizzes", label: "Quizzes", count: null },
+    ...(QUIZZES_ENABLED ? [{ id: "quizzes", label: "Quizzes", count: null }] : []),
     { id: "students", label: "Students", count: classroom.students?.length ?? 0 },
     { id: "groups", label: "Groups", count: null },
     { id: "attendance", label: "Attendance", count: null },

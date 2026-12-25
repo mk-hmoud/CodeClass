@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { Users, Plus, Edit, Trash, Clock, Upload } from "lucide-react";
+import LoadError from "@/components/LoadError";
 import { toast } from "sonner";
 import {
   createGroup,
@@ -73,6 +74,7 @@ const groupNumberOf = (name: string): number | null => {
 const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
   const [groups, setGroups] = useState<LabGroup[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<LabGroup | null>(null);
   const [form, setForm] = useState<GroupFormState>(emptyForm);
@@ -88,7 +90,9 @@ const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
     try {
       const data = await getGroups(classroomId);
       setGroups(data);
+      setLoadFailed(false);
     } catch (error) {
+      setLoadFailed(true);
       toast.error("Failed to load groups");
     } finally {
       setLoading(false);
@@ -328,7 +332,9 @@ const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
 
       {loading && <div className="text-center py-8">Loading...</div>}
 
-      {!loading && groups.length === 0 && (
+      {!loading && loadFailed && <LoadError what="the lab groups" onRetry={loadGroups} />}
+
+      {!loading && !loadFailed && groups.length === 0 && (
         <div className="text-center py-12 border border-dashed border-border rounded-xl bg-muted/10 px-6">
           <p className="text-muted-foreground mb-1">
             No groups yet. Groups are optional — set them up for per-time-slot attendance

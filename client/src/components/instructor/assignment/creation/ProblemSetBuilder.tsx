@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import React, { useEffect, useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
@@ -60,9 +61,9 @@ const ProblemSetBuilder: React.FC<Props> = ({ value, onChange, languages, hasGro
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
 
   useEffect(() => {
-    getProblems().then(setBank).catch((e) => console.error("Error fetching problems:", e));
-    getLibraries().then(setLibraries).catch((e) => console.error("Error fetching libraries:", e));
-    getCollections().then(setCollections).catch((e) => console.error("Error fetching collections:", e));
+    getProblems().then(setBank).catch(() => toast.error("Failed to load your problems. Reload the page before creating the assignment."));
+    getLibraries().then(setLibraries).catch(() => toast.error("Failed to load code libraries"));
+    getCollections().then(setCollections).catch(() => toast.error("Failed to load collections"));
   }, []);
 
   const visibleBank = bank.filter((p) => {

@@ -10,23 +10,12 @@ export interface UserSummary {
 }
 
 export const fetchAllUsers = async (): Promise<UserSummary[]> => {
-  try {
-    const response = await apiClient.get('/admin/users');
-    return response.data.users || [];
-  } catch (error) {
-    console.error("Fetch users error:", error);
-    return [];
-  }
+  const response = await apiClient.get('/admin/users');
+  return response.data.users ?? [];
 };
 
-export const deleteUser = async (userId: number): Promise<boolean> => {
-  try {
-    await apiClient.delete(`/admin/users/${userId}`);
-    return true;
-  } catch (error) {
-    console.error("Delete user error:", error);
-    return false;
-  }
+export const deleteUser = async (userId: number): Promise<void> => {
+  await apiClient.delete(`/admin/users/${userId}`);
 };
 
 export const adminCreateUser = async (data: any): Promise<{ success: boolean; message: string }> => {
@@ -57,33 +46,17 @@ export const adminCreateUser = async (data: any): Promise<{ success: boolean; me
 };
 
 export const fetchAllClassroomsAdmin = async () => {
-  try {
-    const response = await apiClient.get('/admin/classrooms');
-    return response.data.classrooms || [];
-  } catch (error) {
-    console.error("Fetch classrooms error:", error);
-    return [];
-  }
+  const response = await apiClient.get('/admin/classrooms');
+  return response.data.classrooms ?? [];
 };
 
-export const deleteClassroomAdmin = async (id: number): Promise<boolean> => {
-  try {
-    await apiClient.delete(`/admin/classrooms/${id}`);
-    return true;
-  } catch (error) {
-    console.error("Delete classroom error:", error);
-    return false;
-  }
+export const deleteClassroomAdmin = async (id: number): Promise<void> => {
+  await apiClient.delete(`/admin/classrooms/${id}`);
 };
 
 export const fetchPlatformAnalytics = async () => {
-  try {
-    const response = await apiClient.get('/admin/analytics');
-    return response.data.analytics;
-  } catch (error) {
-    console.error("Fetch analytics error:", error);
-    return null;
-  }
+  const response = await apiClient.get('/admin/analytics');
+  return response.data.analytics;
 };
 
 export const adminChangeUserPassword = async (userId: number, newPassword: string): Promise<{ success: boolean; message: string }> => {
@@ -166,13 +139,8 @@ export const adminBulkEnrollStudents = async (classroomId: number, emails: strin
 };
 
 export const getMaintenanceStatus = async (): Promise<boolean> => {
-  try {
-    const response = await apiClient.get('/admin/maintenance');
-    return response.data.maintenance_mode ?? false;
-  } catch (error) {
-    console.error("Get maintenance status error:", error);
-    return false;
-  }
+  const response = await apiClient.get('/admin/maintenance');
+  return response.data.maintenance_mode ?? false;
 };
 
 export const setMaintenanceStatus = async (enabled: boolean): Promise<{ success: boolean; message: string; maintenance_mode?: boolean }> => {

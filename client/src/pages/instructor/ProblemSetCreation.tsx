@@ -1,6 +1,7 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import { apiErrorMessage } from "@/lib/apiError";
 import {
   ArrowLeft, Sparkles, Plus, Trash2, Loader2, Check, RefreshCw,
   Terminal, FileCode2, Wand2, ChevronRight, Upload, Copy, Download, FileJson,
@@ -126,6 +127,7 @@ const ProblemSetCreation: React.FC = () => {
       });
       if (result.length === 0) { toast.error("The AI didn't return a usable set. Try again."); return; }
       const editable = result.map((d) => toEditable(d, kind));
+      setCreated([]);
       setDrafts(editable);
       setSelectedId(editable[0].id);
       setSource("ai");
@@ -153,6 +155,7 @@ const ProblemSetCreation: React.FC = () => {
     const editable = result.problems.map((d) => toEditable(d, result.kind));
     setKind(result.kind);
     setOutputType(result.outputType);
+    setCreated([]);
     setDrafts(editable);
     setSelectedId(editable[0].id);
     setSource("import");
@@ -245,38 +248,48 @@ const ProblemSetCreation: React.FC = () => {
         return;
       }
     }
-    setSaving(true);
-    try {
-      const createdNow: { problemId: number; title: string }[] = [];
-      for (const d of drafts) {
-        let payload: any;
-        if (kind === "systems") {
-          const sys = systemsRefs.current.get(d.id)?.getPayload();
-          if (!sys) {
-            // getPayload already toasts the specific reason.
-            toast.error(`Fix the systems config for "${d.title}" before saving.`);
-            setSaving(false);
-            return;
-          }
-          payload = { title: d.title.trim(), description: d.description.trim(), ...sys };
-        } else {
-          payload = {
-            title: d.title.trim(),
-            description: d.description.trim(),
-            outputType,
-            runtime: "standard",
-            testCases: d.testCases,
-          };
+    const payloads: any[] = [];
+    for (const d of drafts) {
+      let payload: any;
+      if (kind === "systems") {
+        const sys = systemsRefs.current.get(d.id)?.getPayload();
+        if (!sys) {
+          // getPayload already toasts the specific reason.
+          toast.error(`Fix the systems config for "${d.title}" before saving.`);
+          return;
         }
-        const problem = await createProblem(payload);
-        createdNow.push({ problemId: problem.problemId, title: d.title.trim() });
+        payload = { title: d.title.trim(), description: d.description.trim(), ...sys };
+      } else {
+        payload = {
+          title: d.title.trim(),
+          description: d.description.trim(),
+          outputType,
+          runtime: "standard",
+          testCases: d.testCases,
+        };
       }
-      setCreated(createdNow);
+      payloads.push(payload);
+    }
+
+    setSaving(true);
+    // Each saved problem leaves the list, so trying again after a failure only
+    // saves the ones that are missing instead of making copies.
+    const all = [...created];
+    try {
+      for (const [i, payload] of payloads.entries()) {
+        const problem = await createProblem(payload);
+        all.push({ problemId: problem.problemId, title: payload.title });
+        setCreated([...all]);
+        removeDraft(drafts[i].id);
+      }
       setPhase("done");
-      getClassrooms().then((cs) => setClassrooms(cs.filter((c) => c.status !== "archived"))).catch(() => {});
-      toast.success(`Saved ${createdNow.length} problem${createdNow.length === 1 ? "" : "s"} to your library.`);
+      getClassrooms().then((cs) => setClassrooms(cs.filter((c) => c.status !== "archived"))).catch(() => toast.error("Failed to load your classrooms"));
+      toast.success(`Saved ${all.length} problem${all.length === 1 ? "" : "s"} to your library.`);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? "Failed to save the set.");
+      const reason = apiErrorMessage(err, "Something went wrong.");
+      toast.error(all.length > 0
+        ? `${reason} ${all.length} problem${all.length === 1 ? " is" : "s are"} already saved; the rest are still here, so you can save again.`
+        : `Failed to save the set. ${reason}`);
     } finally {
       setSaving(false);
     }

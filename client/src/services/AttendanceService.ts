@@ -35,28 +35,18 @@ export const listSessions = async (
   classroomId: number,
   groupId?: number
 ): Promise<LabSession[]> => {
-  try {
-    const response = await apiClient.get(`/attendance/classrooms/${classroomId}/sessions`, {
-      params: groupId ? { groupId } : undefined,
-    });
-    return response.data.data as LabSession[];
-  } catch (error) {
-    console.error("Failed to fetch sessions:", error);
-    return [];
-  }
+  const response = await apiClient.get(`/attendance/classrooms/${classroomId}/sessions`, {
+    params: groupId ? { groupId } : undefined,
+  });
+  return response.data.data as LabSession[];
 };
 
 export const getAttendanceReport = async (
   assignmentId: number,
   sessionId: number
 ): Promise<AttendanceReportRow[]> => {
-  try {
-    const response = await apiClient.get(`/attendance/report/${assignmentId}`, {
-      params: { sessionId },
-    });
-    return response.data.data as AttendanceReportRow[];
-  } catch (error) {
-    console.error("Failed to fetch attendance report:", error);
-    return [];
-  }
+  const response = await apiClient.get(`/attendance/report/${assignmentId}`, {
+    params: { sessionId },
+  });
+  return response.data.data as AttendanceReportRow[];
 };

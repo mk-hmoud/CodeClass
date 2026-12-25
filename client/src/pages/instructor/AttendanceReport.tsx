@@ -37,10 +37,11 @@ const AttendanceReport = () => {
   const [sessionId, setSessionId] = useState<string>("");
   const [rows, setRows] = useState<AttendanceReportRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [sessionsFailed, setSessionsFailed] = useState(false);
 
   useEffect(() => {
     if (!classroomId) return;
-    listSessions(Number(classroomId)).then(setSessions);
+    listSessions(Number(classroomId)).then(setSessions).catch(() => setSessionsFailed(true));
   }, [classroomId]);
 
   useEffect(() => {
@@ -96,7 +97,7 @@ const AttendanceReport = () => {
           </div>
           {sessions.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              No lab sessions recorded for this classroom yet.
+              {sessionsFailed ? "Could not load the lab sessions. Reload the page to try again." : "No lab sessions recorded for this classroom yet."}
             </p>
           )}
         </CardContent>

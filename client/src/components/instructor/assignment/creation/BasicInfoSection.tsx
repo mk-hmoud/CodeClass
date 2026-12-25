@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import React, { useState, useEffect } from "react";
 import {
   FormField,
@@ -51,7 +52,7 @@ const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({
   const [groups, setGroups] = useState<LabGroup[]>([]);
 
   useEffect(() => {
-    if (classroomId) getGroups(classroomId).then(setGroups).catch((e) => console.error("Error fetching groups:", e));
+    if (classroomId) getGroups(classroomId).then(setGroups).catch(() => toast.error("Failed to load lab groups. Reload the page to pick one."));
   }, [classroomId]);
 
   const watchGradingMethod = form.watch("grading_method");

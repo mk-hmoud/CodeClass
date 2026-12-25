@@ -22,18 +22,8 @@ export const getProblemById = async (problemId: number): Promise<Problem> => {
 };
 
 export const getProblems = async (): Promise<Problem[]> => {
-  try {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      console.error("No token found, user is not authenticated.");
-      throw new Error("Unauthorized: No token provided");
-    }
-    const response = await apiClient.get('/problems');
-    return response.data.data as Problem[];
-  } catch (error) {
-    console.error("Failed to fetch problems:", error);
-    return [];
-  }
+  const response = await apiClient.get('/problems');
+  return response.data.data as Problem[];
 };
 
 export const updateProblem = async (problem: Problem): Promise<Problem> => {

@@ -11,6 +11,7 @@ import { useCollections } from "@/hooks/use-collections";
 import { addProblemsToCollection, removeProblemsFromCollection } from "@/services/CollectionService";
 import { useNavigate } from "react-router-dom";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
+import LoadError from "@/components/LoadError";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -32,7 +33,7 @@ const Chip = ({ active, onClick, children }: { active: boolean; onClick: () => v
 
 const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
   const navigate = useNavigate();
-  const { problems, setProblems, loading, error, update, remove } =
+  const { problems, setProblems, loading, error, reload, update, remove } =
     useProblems();
   const [showProblems, setShowProblems] = useState(true);
   const [currentProblem, setCurrentProblem] = useState<Problem | null>(null);
@@ -191,7 +192,7 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
       </div>
 
       {loading && <div className="text-center py-8">Loading...</div>}
-      {error && <div className="text-center text-red-500 py-4">{error}</div>}
+      {error && !loading && <LoadError what="your problems" onRetry={reload} />}
 
       {showProblems && problems.length > 0 && (
         <>
@@ -304,7 +305,7 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
         </>
       )}
 
-      {showProblems && problems.length === 0 && (
+      {showProblems && !loading && !error && problems.length === 0 && (
         <div className="text-center py-8 border border-dashed border-border rounded-lg bg-background">
           <div className="bg-primary/10 rounded-full p-3 inline-flex mb-4">
             <Book className="text-primary" size={24} />

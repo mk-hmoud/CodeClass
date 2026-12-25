@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/select";
 import { ClipboardCheck, History } from "lucide-react";
 import { toast } from "sonner";
+import { localDateIso } from "@/lib/localDate";
 import { getGroups } from "@/services/GroupService";
 import {
   findOrCreateSession,
@@ -27,8 +28,6 @@ interface Props {
 
 const WHOLE_CLASSROOM_VALUE = "whole";
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
-
 const STATUS_OPTIONS: { value: AttendanceStatus; label: string; color: string }[] = [
   { value: "present", label: "Present", color: "text-success border-success/40 bg-success/10" },
   { value: "absent", label: "Absent", color: "text-destructive border-destructive/40 bg-destructive/10" },
@@ -38,21 +37,24 @@ const STATUS_OPTIONS: { value: AttendanceStatus; label: string; color: string }[
 const AttendanceTab: React.FC<Props> = ({ classroomId }) => {
   const [groups, setGroups] = useState<LabGroup[]>([]);
   const [groupValue, setGroupValue] = useState<string>(WHOLE_CLASSROOM_VALUE);
-  const [date, setDate] = useState(todayIso());
+  const [date, setDate] = useState(() => localDateIso());
   const [session, setSession] = useState<LabSession | null>(null);
   const [statuses, setStatuses] = useState<Record<number, AttendanceStatus | null>>({});
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState<LabSession[]>([]);
 
   useEffect(() => {
-    getGroups(classroomId).then(setGroups);
+    getGroups(classroomId).then(setGroups).catch(() => toast.error("Failed to load lab groups"));
   }, [classroomId]);
 
   const selectedGroupId = groupValue === WHOLE_CLASSROOM_VALUE ? null : Number(groupValue);
 
   const loadHistory = async () => {
-    const sessions = await listSessions(classroomId, selectedGroupId ?? undefined);
-    setHistory(sessions);
+    try {
+      setHistory(await listSessions(classroomId, selectedGroupId ?? undefined));
+    } catch {
+      toast.error("Failed to load past sessions");
+    }
   };
 
   useEffect(() => {

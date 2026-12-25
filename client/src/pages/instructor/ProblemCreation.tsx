@@ -48,13 +48,13 @@ import {
 } from "@/services/ProblemService";
 import SystemsAuthoring, { SystemsAuthoringHandle } from "./SystemsAuthoring";
 import { runCode, getRunStatus } from "@/services/JudgeService";
-import { JudgeVerdict } from "@/types/TestCase";
+import { apiErrorMessage } from "@/lib/apiError";
+import { isAborted, waitForVerdict } from "@/lib/waitForVerdict";
 import { getSchemaLibraries } from "@/services/SchemaLibraryService";
 import { SchemaLibrary } from "@/types/SchemaLibrary";
 import { parseTestCaseFile, testCasesToJson } from "@/lib/testCaseIO";
 import { downloadBlob } from "@/services/ExportService";
 
-const POLL_INTERVAL = 1000;
 
 
 const formSchema = z.object({
@@ -95,6 +95,11 @@ const ProblemCreation = () => {
   const isSqlMode = uiOutputType === "sql";
   const [refQueries, setRefQueries] = useState<string[]>([""]);
   const [generatingIdx, setGeneratingIdx] = useState<number | null>(null);
+  const leaving = useRef(new AbortController());
+  useEffect(() => {
+    const controller = leaving.current;
+    return () => controller.abort();
+  }, []);
 
   // Setup SQL either points at a reusable, instructor-managed schema library
   // (like code Libraries — a live reference, edits to the library apply to
@@ -104,7 +109,7 @@ const ProblemCreation = () => {
 
   useEffect(() => {
     if (isSqlMode) {
-      getSchemaLibraries().then(setSchemaLibraries);
+      getSchemaLibraries().then(setSchemaLibraries).catch(() => toast.error("Failed to load schema libraries"));
     }
   }, [isSqlMode]);
 
@@ -153,13 +158,11 @@ const ProblemCreation = () => {
         { testCaseId: 1, input: setupSql, expectedOutput: "", isPublic: true },
       ]);
 
-      let statusData: JudgeVerdict;
-      do {
-        await new Promise((r) => setTimeout(r, POLL_INTERVAL));
-        statusData = await getRunStatus(job_id);
-      } while (statusData.status === "pending");
+      const statusData = await waitForVerdict(getRunStatus, job_id, { signal: leaving.current.signal });
 
-      if (statusData.status === "completed") {
+      if (statusData.status === "pending") {
+        toast.error("The query is taking longer than usual. Please try again in a moment.");
+      } else if (statusData.status === "completed") {
         const result = statusData.testResults?.[0];
         if (result && (result.status === "passed" || result.status === "failed")) {
           updateTestCase(index, "expectedOutput", result.actual ?? "");
@@ -170,8 +173,9 @@ const ProblemCreation = () => {
       } else {
         toast.error(statusData.error?.errorMessage || "Reference query failed to run");
       }
-    } catch {
-      toast.error("Failed to generate expected output");
+    } catch (error) {
+      if (isAborted(error)) return;
+      toast.error(apiErrorMessage(error, "Failed to generate expected output"));
     } finally {
       setGeneratingIdx(null);
     }

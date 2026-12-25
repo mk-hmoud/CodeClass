@@ -12,13 +12,8 @@ export const createGroup = async (groupData: any): Promise<{ groupId: number }> 
 };
 
 export const getGroups = async (classroomId: number): Promise<LabGroup[]> => {
-  try {
-    const response = await apiClient.get('/groups', { params: { classroomId } });
-    return response.data.data as LabGroup[];
-  } catch (error) {
-    console.error("Failed to fetch groups:", error);
-    return [];
-  }
+  const response = await apiClient.get('/groups', { params: { classroomId } });
+  return response.data.data as LabGroup[];
 };
 
 export const updateGroup = async (groupId: number, groupData: any): Promise<void> => {

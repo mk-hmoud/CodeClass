@@ -8,11 +8,12 @@ import { useSchemaLibraries } from "@/hooks/use-schema-libraries";
 import { getSchemaLibraryById } from "@/services/SchemaLibraryService";
 import { useNavigate } from "react-router-dom";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
+import LoadError from "@/components/LoadError";
 import { toast } from "sonner";
 
 const SchemaLibrariesSection = () => {
   const navigate = useNavigate();
-  const { schemaLibraries, loading, error, update, remove } = useSchemaLibraries();
+  const { schemaLibraries, loading, error, reload, update, remove } = useSchemaLibraries();
   const [showSchemaLibraries, setShowSchemaLibraries] = useState(true);
   const [currentSchemaLibrary, setCurrentSchemaLibrary] = useState<SchemaLibrary | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -90,7 +91,7 @@ const SchemaLibrariesSection = () => {
       </div>
 
       {loading && <div className="text-center py-8">Loading...</div>}
-      {error && <div className="text-center text-red-500 py-4">{error}</div>}
+      {error && !loading && <LoadError what="your schema libraries" onRetry={reload} />}
 
       {showSchemaLibraries && schemaLibraries.length > 0 && (
         <SchemaLibraryList
@@ -104,7 +105,7 @@ const SchemaLibrariesSection = () => {
         />
       )}
 
-      {showSchemaLibraries && schemaLibraries.length === 0 && (
+      {showSchemaLibraries && !loading && !error && schemaLibraries.length === 0 && (
         <div className="text-center py-8 border border-dashed border-border rounded-lg bg-background">
           <div className="bg-primary/10 rounded-full p-3 inline-flex mb-4">
             <Database className="text-primary" size={24} />

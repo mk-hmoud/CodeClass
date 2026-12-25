@@ -8,13 +8,8 @@ export interface ProblemCollection {
 }
 
 export const getCollections = async (): Promise<ProblemCollection[]> => {
-  try {
-    const { data } = await apiClient.get("/collections");
-    return (data?.data ?? []) as ProblemCollection[];
-  } catch (error) {
-    console.error("Error fetching collections:", error);
-    return [];
-  }
+  const { data } = await apiClient.get("/collections");
+  return (data?.data ?? []) as ProblemCollection[];
 };
 
 export const createCollection = async (name: string): Promise<ProblemCollection> => {

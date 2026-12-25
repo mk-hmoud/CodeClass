@@ -8,11 +8,12 @@ import { useLibraries } from "@/hooks/use-libraries";
 import { getLibraryById } from "@/services/LibraryService";
 import { useNavigate } from "react-router-dom";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
+import LoadError from "@/components/LoadError";
 import { toast } from "sonner";
 
 const LibrariesSection = () => {
   const navigate = useNavigate();
-  const { libraries, loading, error, update, remove } = useLibraries();
+  const { libraries, loading, error, reload, update, remove } = useLibraries();
   const [showLibraries, setShowLibraries] = useState(true);
   const [currentLibrary, setCurrentLibrary] = useState<Library | null>(null);
   const [deleteLibraryDialogOpen, setDeleteLibraryDialogOpen] = useState(false);
@@ -97,7 +98,7 @@ const LibrariesSection = () => {
       </div>
 
       {loading && <div className="text-center py-8">Loading...</div>}
-      {error && <div className="text-center text-red-500 py-4">{error}</div>}
+      {error && !loading && <LoadError what="your code libraries" onRetry={reload} />}
 
       {showLibraries && libraries.length > 0 && (
         <LibraryList
@@ -111,7 +112,7 @@ const LibrariesSection = () => {
         />
       )}
 
-      {showLibraries && libraries.length === 0 && (
+      {showLibraries && !loading && !error && libraries.length === 0 && (
         <div className="text-center py-8 border border-dashed border-border rounded-lg bg-background">
           <div className="bg-primary/10 rounded-full p-3 inline-flex mb-4">
             <LibraryIcon className="text-primary" size={24} />

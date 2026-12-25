@@ -26,18 +26,8 @@ export const getSchemaLibraryById = async (schemaLibraryId: number): Promise<Sch
 };
 
 export const getSchemaLibraries = async (): Promise<SchemaLibrary[]> => {
-  try {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      console.error("No token found, user is not authenticated.");
-      throw new Error("Unauthorized: No token provided");
-    }
-    const response = await apiClient.get('/schema-libraries');
-    return response.data.data as SchemaLibrary[];
-  } catch (error) {
-    console.error("Failed to fetch schema libraries:", error);
-    return [];
-  }
+  const response = await apiClient.get('/schema-libraries');
+  return response.data.data as SchemaLibrary[];
 };
 
 export const updateSchemaLibrary = async (schemaLibrary: SchemaLibrary): Promise<SchemaLibrary> => {

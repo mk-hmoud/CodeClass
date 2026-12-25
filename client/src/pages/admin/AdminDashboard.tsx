@@ -10,6 +10,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import PageHeader from "@/components/PageHeader";
+import LoadError from "@/components/LoadError";
+import { apiErrorMessage } from "@/lib/apiError";
+import { localDateIso } from "@/lib/localDate";
 import { parseRosterCsv, STUDENT_EMAIL_FOR, credentialsCsv, downloadCsv } from "@/lib/roster";
 
 const AdminDashboard: React.FC = () => {
@@ -19,6 +22,7 @@ const AdminDashboard: React.FC = () => {
   const [maintenance, setMaintenance] = useState(false);
   const [maintenanceUpdating, setMaintenanceUpdating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const rosterInputRef = useRef<HTMLInputElement>(null);
   const resetInputRef = useRef<HTMLInputElement>(null);
@@ -61,17 +65,23 @@ const AdminDashboard: React.FC = () => {
 
   const loadData = async () => {
     setIsLoading(true);
-    const [userData, classData, analyticsData, maintenanceStatus] = await Promise.all([
-      fetchAllUsers(),
-      fetchAllClassroomsAdmin(),
-      fetchPlatformAnalytics(),
-      getMaintenanceStatus(),
-    ]);
-    setUsers(userData);
-    setClassrooms(classData);
-    setAnalytics(analyticsData);
-    setMaintenance(maintenanceStatus);
-    setIsLoading(false);
+    try {
+      const [userData, classData, analyticsData, maintenanceStatus] = await Promise.all([
+        fetchAllUsers(),
+        fetchAllClassroomsAdmin(),
+        fetchPlatformAnalytics(),
+        getMaintenanceStatus(),
+      ]);
+      setUsers(userData);
+      setClassrooms(classData);
+      setAnalytics(analyticsData);
+      setMaintenance(maintenanceStatus);
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -92,24 +102,24 @@ const AdminDashboard: React.FC = () => {
 
   const handleDelete = async (id: number, email: string) => {
     if (window.confirm(`Are you sure you want to delete user ${email}?`)) {
-      const success = await deleteUser(id);
-      if (success) {
+      try {
+        await deleteUser(id);
         toast.success(`User ${email} deleted successfully`);
         loadData();
-      } else {
-        toast.error("Failed to delete user");
+      } catch (error) {
+        toast.error(apiErrorMessage(error, "Failed to delete user"));
       }
     }
   };
 
   const handleDeleteClassroom = async (id: number, name: string) => {
     if (window.confirm(`Are you sure you want to delete classroom ${name}?`)) {
-      const success = await deleteClassroomAdmin(id);
-      if (success) {
+      try {
+        await deleteClassroomAdmin(id);
         toast.success(`Classroom ${name} deleted successfully`);
         loadData();
-      } else {
-        toast.error("Failed to delete classroom");
+      } catch (error) {
+        toast.error(apiErrorMessage(error, "Failed to delete classroom"));
       }
     }
   };
@@ -177,7 +187,7 @@ const AdminDashboard: React.FC = () => {
    */
   const deliverCredentials = (credentials: StudentCredential[], verb: string) => {
     if (credentials.length === 0) return;
-    const stamp = new Date().toISOString().slice(0, 10);
+    const stamp = localDateIso();
     const filename = `student-passwords-${stamp}.csv`;
     downloadCsv(filename, credentialsCsv(credentials));
     setLastCredentials(credentials);
@@ -339,7 +349,7 @@ const AdminDashboard: React.FC = () => {
                 className="gap-2"
                 onClick={() =>
                   downloadCsv(
-                    `student-passwords-${new Date().toISOString().slice(0, 10)}.csv`,
+                    `student-passwords-${localDateIso()}.csv`,
                     credentialsCsv(lastCredentials)
                   )
                 }
@@ -359,6 +369,9 @@ const AdminDashboard: React.FC = () => {
         }
       />
 
+      {loadFailed && !isLoading ? (
+        <LoadError what="the platform data" onRetry={loadData} />
+      ) : (
       <Tabs defaultValue="users" className="space-y-6">
         <TabsList>
           <TabsTrigger value="users" className="gap-2"><UsersIcon size={16}/> Users</TabsTrigger>
@@ -586,6 +599,7 @@ const AdminDashboard: React.FC = () => {
           </Card>
         </TabsContent>
       </Tabs>
+      )}
 
       <Dialog open={enrollModalOpen} onOpenChange={setEnrollModalOpen}>
         <DialogContent className="sm:max-w-md max-h-[80vh] flex flex-col">

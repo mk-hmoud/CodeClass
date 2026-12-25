@@ -13,6 +13,7 @@ import { getQuizzesByClassroom, getMySession } from "@/services/QuizService";
 import { Classroom } from "@/types/Classroom";
 import { Assignment } from "@/types/Assignment";
 import { QuizListItem } from "@/types/Quiz";
+import { QUIZZES_ENABLED } from "@/lib/features";
 import { toast } from "sonner";
 
 // ── Accent palette (mirrors StudentDashboard) ─────────────────────────────────
@@ -245,7 +246,7 @@ const StudentClassroom: React.FC = () => {
       try {
         const data = await getClassroomById(parseInt(classroomId, 10));
         setClassroom(data);
-        try {
+        if (QUIZZES_ENABLED) try {
           const now = new Date();
           const qData = await getQuizzesByClassroom(parseInt(classroomId, 10));
           const active = qData.filter((q: QuizListItem) => {

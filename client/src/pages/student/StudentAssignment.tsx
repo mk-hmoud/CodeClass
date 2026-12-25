@@ -11,6 +11,7 @@ import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { getAssignmentById, getAssignmentPreview, getRemainingAttempts, getMyProgress } from "@/services/AssignmentService";
 import { toast } from "sonner";
+import { apiErrorMessage } from "@/lib/apiError";
 import { Assignment, ProblemProgress } from "@/types/Assignment";
 import { LANGUAGE_LABELS, normalizeAssignment } from "@/lib/assignmentUtils";
 import { problemStatus } from "@/components/student/ProblemRail";
@@ -53,11 +54,10 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
         // Attempts don't exist for an instructor previewing; skip (the endpoint
         // 403s for non-students anyway).
         if (!preview) {
-          const att = await getRemainingAttempts(parseInt(assignmentId, 10));
-          setRemainingAttempts(att);
+          getRemainingAttempts(parseInt(assignmentId, 10)).then(setRemainingAttempts).catch(() => {});
         }
-      } catch {
-        toast.error("Failed to load assignment");
+      } catch (error) {
+        toast.error(apiErrorMessage(error, "Failed to load assignment"));
       } finally {
         setLoading(false);
       }

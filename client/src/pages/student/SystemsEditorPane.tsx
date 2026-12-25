@@ -8,6 +8,15 @@ import { ProblemFile } from "@/types/Problem";
 
 export interface SystemsEditorPaneHandle {
   getFiles: () => { path: string; content: string }[];
+  /** Puts the open file back to its starter text (undo brings the edit back). */
+  resetActiveFile: () => void;
+}
+
+interface Props {
+  files: ProblemFile[];
+  /** Earlier work to continue from; used once, on mount. */
+  initialFiles?: { path: string; content: string }[];
+  onChange?: () => void;
 }
 
 const langFor = (path: string): string => {
@@ -20,8 +29,10 @@ const langFor = (path: string): string => {
 /** The editor body for systems problems: a file-tab strip + a multi-file Monaco
  *  (read-only files locked). Exposes the student's edited files. Rendered inside
  *  the standard editor layout, so it carries no toolbar/results of its own. */
-const SystemsEditorPane = forwardRef<SystemsEditorPaneHandle, { files: ProblemFile[] }>(
-  ({ files }, ref) => {
+const SystemsEditorPane = forwardRef<SystemsEditorPaneHandle, Props>(
+  ({ files, initialFiles, onChange }, ref) => {
+    const onChangeRef = useRef(onChange);
+    onChangeRef.current = onChange;
     const { theme } = useTheme();
     const editablePaths = useMemo(
       () => new Set(files.filter((f) => f.role === "template").map((f) => f.path)),
@@ -39,17 +50,29 @@ const SystemsEditorPane = forwardRef<SystemsEditorPaneHandle, { files: ProblemFi
       getFiles: () =>
         files.filter((f) => editablePaths.has(f.path))
              .map((f) => ({ path: f.path, content: contentsRef.current[f.path] ?? f.content })),
-    }), [files, editablePaths]);
+      resetActiveFile: () => {
+        const model = modelsRef.current[activePath];
+        const starter = files.find((f) => f.path === activePath);
+        if (!model || !starter || !editablePaths.has(activePath)) return;
+        model.pushEditOperations([], [{ range: model.getFullModelRange(), text: starter.content }], () => null);
+      },
+    }), [files, editablePaths, activePath]);
 
     useEffect(() => {
       if (!hostRef.current || editorRef.current) return;
       for (const f of files) {
         const uri = monaco.Uri.parse(`inmemory://systems/${f.path}`);
-        const model = monaco.editor.getModel(uri) ?? monaco.editor.createModel(f.content, langFor(f.path), uri);
+        const editable = editablePaths.has(f.path);
+        const earlier = editable ? initialFiles?.find((d) => d.path === f.path)?.content : undefined;
+        const content = earlier ?? f.content;
+        const model = monaco.editor.getModel(uri) ?? monaco.editor.createModel(content, langFor(f.path), uri);
         modelsRef.current[f.path] = model;
-        if (editablePaths.has(f.path)) {
-          contentsRef.current[f.path] = f.content;
-          model.onDidChangeContent(() => { contentsRef.current[f.path] = model.getValue(); });
+        if (editable) {
+          contentsRef.current[f.path] = content;
+          model.onDidChangeContent(() => {
+            contentsRef.current[f.path] = model.getValue();
+            onChangeRef.current?.();
+          });
         }
       }
       editorRef.current = monaco.editor.create(hostRef.current, {

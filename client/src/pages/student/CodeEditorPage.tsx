@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
@@ -35,8 +35,11 @@ import { useIsCompactLayout } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import SystemsEditorPane, { SystemsEditorPaneHandle } from "./SystemsEditorPane";
 import { safeImageUrl } from "@/lib/safeImageUrl";
+import { apiErrorMessage } from "@/lib/apiError";
+import { isAborted, waitForVerdict } from "@/lib/waitForVerdict";
+import { SESSION_ENDING_EVENT } from "@/services/APIclient";
+import LoadError from "@/components/LoadError";
 
-const POLL_INTERVAL = 1000;
 const AUTO_SAVE_INTERVAL = 30000;
 
 const emptyVerdict: JudgeVerdict = {
@@ -87,6 +90,11 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
   );
   const [mySubmission, setMySubmission] = useState<FullSubmission | null>(null);
   const [mySubmissionLoading, setMySubmissionLoading] = useState(true);
+  const [mySubmissionFailed, setMySubmissionFailed] = useState(false);
+  // Stops waiting for a verdict when the student leaves or switches problem.
+  const leaving = useRef(new AbortController());
+  // What was typed per language, so switching back and forth loses nothing.
+  const codeByLanguage = useRef<Record<string, string>>({});
   const [resubmitConfirmOpen, setResubmitConfirmOpen] = useState(false);
 
   const editorRef = useRef<HTMLDivElement>(null);
@@ -102,6 +110,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
 
   const [isRunning, setIsRunning] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isWorking = isRunning || isSubmitting;
   const [resultTab, setResultTab] = useState<ResultTab>("cases");
   const [activeTestCaseId, setActiveTestCaseId] = useState<number>(0);
   const [runVerdict, setRunVerdict] = useState<JudgeVerdict>(emptyVerdict);
@@ -117,18 +126,31 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
   const publicTestCases: TestCase[] = assignment?.problem?.testCases ?? [];
   const isImageAssignment = assignment?.problem?.outputType === "image";
   const isSystems = assignment?.problem?.runtime === "systems";
+  // A score is out of this problem's own points, not the whole assignment's.
+  const maxPoints = assignment?.problems?.find((ap) => ap.problem?.problemId === assignment?.problem?.problemId)?.points
+    ?? assignment?.points;
 
-  // Fetch the student's own existing submission (if any) for this assignment --
-  // independent of the assignment fetch above, so it runs in parallel rather
-  // than waiting on it (both only need assignmentId, which is already known).
-  useEffect(() => {
+  // Fetch the student's own existing submission (if any). The editor waits for
+  // it: opening on starter code because the request failed would look as if the
+  // submitted work were gone.
+  const loadMySubmission = useCallback(() => {
     // No "my submission" when an instructor is previewing (the endpoint 403s for
     // non-students, and preview records nothing).
     if (!assignmentId || preview) { setMySubmissionLoading(false); return; }
+    setMySubmissionFailed(false);
     getMySubmission(Number(assignmentId), activeProblemId)
-      .then(setMySubmission)
-      .finally(() => setMySubmissionLoading(false));
+      .then((submission) => { setMySubmission(submission); setMySubmissionLoading(false); })
+      .catch(() => setMySubmissionFailed(true));
   }, [assignmentId, activeProblemId, preview]);
+  useEffect(() => { loadMySubmission(); }, [loadMySubmission]);
+
+  // Systems problems: the files to continue from, read once.
+  const initialFiles = useMemo(() => {
+    if (!isSystems || mySubmissionLoading) return undefined;
+    const draft = assignmentId ? getCodeDraft(assignmentId, assignment?.problem?.problemId) : null;
+    return draft?.files ?? mySubmission?.files;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mySubmissionLoading]);
 
   // Once the previous submission (if any) is loaded, surface it immediately in
   // the Submit tab so the student doesn't have to press Submit again just to
@@ -231,6 +253,22 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
     return () => clearInterval(interval);
   }, [saveStatus]);
 
+  // Save whatever the timer has not yet: on switching problem, leaving the page,
+  // closing the tab, or being signed out. A layout effect, because its cleanup
+  // runs while the editor still holds its text.
+  useLayoutEffect(() => {
+    const flush = () => flushRef.current();
+    const controller = leaving.current;
+    window.addEventListener("pagehide", flush);
+    window.addEventListener(SESSION_ENDING_EVENT, flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener(SESSION_ENDING_EVENT, flush);
+      flush();
+      controller.abort();
+    };
+  }, []);
+
   // Lock scroll
   useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -238,24 +276,26 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
     return () => { document.body.style.overflow = ""; document.documentElement.style.overflow = ""; };
   }, []);
 
-  // Fetch remaining attempts (per problem for multi-problem assignments).
-  // Skipped in preview: instructors have no attempts and the endpoint 403s.
-  useEffect(() => {
+  // Remaining attempts, per problem; null means unlimited. Skipped in preview:
+  // instructors have no attempts and the endpoint 403s.
+  const refreshAttempts = useCallback(() => {
     if (!assignmentId || preview) return;
     getRemainingAttempts(Number(assignmentId), activeProblemId)
       .then(setRemainingAttempts)
       .catch(() => {});
   }, [assignmentId, activeProblemId, preview]);
+  useEffect(() => { refreshAttempts(); }, [refreshAttempts]);
 
   // ── Helpers ───────────────────────────────────────────────────────────────
   const getCode = () => monacoInstance.current?.getValue() ?? "";
 
   const doSave = (silent = false) => {
+    if (mySubmissionLoading) return; // Nothing in the editor yet: this would save an empty draft.
     setSaveStatus("saving");
     const success = saveCodeDraft(
-      assignmentId, getCode(), selectedLanguage,
-      assignment?.dueDate ? new Date(assignment.dueDate) : null,
-      assignment?.title, assignment?.classroomId, assignment?.problem?.problemId
+      assignmentId, isSystems ? "" : getCode(), isSystems ? "c" : selectedLanguage,
+      assignment?.title, assignment?.classroomId, assignment?.problem?.problemId,
+      isSystems ? systemsPaneRef.current?.getFiles() : undefined
     );
     setSaveStatus(success ? "saved" : "unsaved");
     if (!silent) {
@@ -266,17 +306,27 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
   // The auto-save timer calls the latest doSave (current language and code).
   const doSaveRef = useRef(doSave);
   doSaveRef.current = doSave;
+  // Not after a logout: that cleared the drafts for the next person here.
+  const flushRef = useRef(() => {});
+  flushRef.current = () => {
+    if (saveStatus === "unsaved" && localStorage.getItem("token")) doSave(true);
+  };
 
   const handleLanguageChange = useCallback((lang: string) => {
     const idx = supportedLanguages.indexOf(lang);
     if (idx !== -1) {
+      codeByLanguage.current[selectedLanguage] = getCode();
       setSelectedLanguage(lang);
-      const newCode = initialCodes[idx];
-      if (monacoInstance.current) monacoInstance.current.setValue(newCode);
+      monacoInstance.current?.setValue(codeByLanguage.current[lang] ?? initialCodes[idx] ?? "");
     }
-  }, [supportedLanguages, initialCodes]);
+  }, [supportedLanguages, initialCodes, selectedLanguage]);
 
   const handleResetCode = () => {
+    if (isSystems) {
+      systemsPaneRef.current?.resetActiveFile();
+      toast.info("File reset to its starter code");
+      return;
+    }
     const idx = supportedLanguages.indexOf(selectedLanguage);
     const defaultCode = initialCodes[idx] ?? "";
     monacoInstance.current?.setValue(defaultCode);
@@ -285,6 +335,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
 
   // ── Run ───────────────────────────────────────────────────────────────────
   const handleRunCode = async () => {
+    if (isWorking) return;
     setIsRunning(true);
     setResultTab("run");
     setRunVerdict({ ...emptyVerdict });
@@ -293,14 +344,11 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
       const { job_id } = isSystems
         ? await runSystems(assignment!.assignmentId, systemsPaneRef.current?.getFiles() ?? [], assignment?.problem?.problemId)
         : await runCode(getCode(), selectedLanguage, publicTestCases, assignment?.problem?.outputType, assignment?.assignmentId, assignment?.problem?.problemId);
-      let statusData: JudgeVerdict;
-      do {
-        await new Promise((r) => setTimeout(r, POLL_INTERVAL));
-        statusData = await getRunStatus(job_id);
-        setRunVerdict(statusData);
-      } while (statusData.status === "pending");
+      const statusData = await waitForVerdict(getRunStatus, job_id, { signal: leaving.current.signal, onUpdate: setRunVerdict });
 
-      if (statusData.status === "compile_error") {
+      if (statusData.status === "pending") {
+        toast.error("Still running. This is taking longer than usual; please try again in a moment.");
+      } else if (statusData.status === "compile_error") {
         toast.error(`Compile error: ${statusData.error?.errorMessage}`);
       } else if (statusData.status === "system_error") {
         toast.error("System error — please try again");
@@ -318,8 +366,8 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
         setActiveTestCaseId(publicTestCases[0]?.testCaseId ?? 0);
       }
     } catch (error) {
-      const serverMsg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(serverMsg || "Failed to run code");
+      if (isAborted(error)) return;
+      toast.error(apiErrorMessage(error, "Failed to run code"));
     } finally {
       setIsRunning(false);
     }
@@ -335,29 +383,24 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
     setResultTab("submit");
     setSubmitVerdict({ ...emptyVerdict });
 
+    const files = systemsPaneRef.current?.getFiles() ?? [];
+    const code = isSystems ? "" : getCode();
+    const language = isSystems ? "c" : selectedLanguage;
+    let recorded = false;
     try {
-      const files = systemsPaneRef.current?.getFiles() ?? [];
       // Preview grades against ALL tests without recording anything, and reads
       // the verdict via the run-status path; a real submit records the attempt.
-      const { job_id } = preview
-        ? (isSystems
-            ? await previewGrade(assignment!.assignmentId, "", "c", files, assignment?.problem?.problemId)
-            : await previewGrade(assignment!.assignmentId, getCode(), selectedLanguage, undefined, assignment?.problem?.problemId))
-        : (isSystems
-            ? await submit(assignment!.assignmentId, "", "c", files, assignment?.problem?.problemId)
-            : await submit(assignment!.assignmentId, getCode(), selectedLanguage, undefined, assignment?.problem?.problemId));
-      const pollStatus = preview ? getRunStatus : getSubmitStatus;
-      let statusData: JudgeVerdict;
-      // Bound the wait: the judge can die or the queue can stall, and an
-      // unbounded poll would leave the student on a spinner forever.
-      const maxPolls = Math.ceil(120000 / POLL_INTERVAL);
-      let polls = 0;
-      do {
-        await new Promise((r) => setTimeout(r, POLL_INTERVAL));
-        statusData = await pollStatus(job_id);
-        setSubmitVerdict(statusData);
-        polls += 1;
-      } while (statusData.status === "pending" && polls < maxPolls);
+      const problemId = assignment?.problem?.problemId;
+      const { job_id } = await (preview ? previewGrade : submit)(
+        assignment!.assignmentId, code, language, isSystems ? files : undefined, problemId
+      );
+      recorded = !preview;
+      // Bounded: the judge can die or the queue can stall, and an endless wait
+      // would leave the student on a spinner forever.
+      const statusData = await waitForVerdict(preview ? getRunStatus : getSubmitStatus, job_id, {
+        signal: leaving.current.signal,
+        onUpdate: setSubmitVerdict,
+      });
 
       if (statusData.status === "pending") {
         toast.error(preview
@@ -371,16 +414,19 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
       } else if (statusData.status === "system_error") {
         // The judge failed, not the student's code; the attempt is given back.
         toast.error(statusData.error?.errorMessage || "The judge could not grade this. Please try again.");
-        if (!preview && assignmentId) {
-          getRemainingAttempts(Number(assignmentId), assignment?.problem?.problemId).then(setRemainingAttempts).catch(() => {});
-        }
       } else if (preview && statusData.status === "completed" && statusData.metrics) {
         const { passedTests = 0, totalTests = 0 } = statusData.metrics;
         if (passedTests === totalTests) toast.success(`Preview: all ${totalTests} tests passed 🎉`);
         else toast.warning(`Preview: ${passedTests}/${totalTests} tests passed`);
       } else if (statusData.status === "completed" && statusData.metrics) {
-        removeCodeDraft(assignmentId, assignment?.problem?.problemId);
-        setSaveStatus("saved");
+        // Only if nothing was typed while the judge was busy.
+        const unchanged = isSystems
+          ? JSON.stringify(systemsPaneRef.current?.getFiles() ?? []) === JSON.stringify(files)
+          : getCode() === code;
+        if (unchanged) {
+          removeCodeDraft(assignmentId, assignment?.problem?.problemId);
+          setSaveStatus("saved");
+        }
         if (isImageAssignment) {
           toast.success("Submitted — your instructor will review the output and grade manually.");
         } else {
@@ -391,20 +437,17 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
             toast.warning(`${passedTests}/${totalTests} public, ${privatePassedTests}/${privateTestsTotal} private passed`);
           }
         }
-        if (remainingAttempts !== null) setRemainingAttempts((p) => (p ?? 1) - 1);
-
-        // createSubmission deletes-and-replaces server-side, so the previous
-        // submission (and any grade/feedback on it) is now gone -- reflect
-        // that here so a subsequent resubmit's confirmation dialog (and the
-        // "Submitted ..." status line) stay accurate without another fetch.
-        const submittedLanguageId = assignment?.languages?.find((l) => l.language.name === selectedLanguage)?.language.language_id;
+        // The new submission is graded, so it has replaced the earlier one and
+        // its grade. Show that without another request.
+        const submittedLanguageId = assignment?.languages?.find((l) => l.language.name === language)?.language.language_id;
         setMySubmission((prev) => ({
           submissionId: prev?.submissionId ?? 0,
           studentId: prev?.studentId ?? 0,
           studentName: prev?.studentName ?? "",
           assignmentId: Number(assignmentId),
           languageId: submittedLanguageId ?? prev?.languageId ?? 0,
-          code: getCode(),
+          code,
+          files: isSystems ? files : undefined,
           submittedAt: new Date().toISOString(),
           passedTests: statusData.metrics.passedTests ?? null,
           totalTests: statusData.metrics.totalTests ?? null,
@@ -422,23 +465,21 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
         onSubmitted?.();
       }
     } catch (error) {
-      const resp = (error as { response?: { status?: number; data?: { message?: string } } })?.response;
-      const serverMsg = resp?.data?.message;
-      toast.error(serverMsg || "Failed to submit code");
-      // On "no attempts left", resync the counter from the server so the UI
-      // stops offering a submit that will keep failing.
-      if (!preview && resp?.status === 403 && assignmentId) {
-        getRemainingAttempts(Number(assignmentId), assignment?.problem?.problemId).then(setRemainingAttempts).catch(() => {});
-      }
+      if (isAborted(error)) return;
+      toast.error(recorded
+        ? "Your submission was recorded, but its result could not be loaded. Reload the page to see it."
+        : apiErrorMessage(error, "Failed to submit code"));
     } finally {
       setIsSubmitting(false);
+      // The server decides what counts as an attempt, so ask it.
+      if (!leaving.current.signal.aborted) refreshAttempts();
     }
   };
 
-  // Gate resubmission behind an explicit confirmation whenever a previous
-  // submission exists -- createSubmission silently deletes it (and any grade)
-  // on resubmit, so the student should know that's about to happen.
+  // Ask first whenever there is an earlier submission: once the new one is
+  // graded it replaces the earlier one and its grade.
   const requestSubmit = () => {
+    if (isWorking) return;
     if (!preview && mySubmission) {
       setResubmitConfirmOpen(true);
       return;
@@ -465,7 +506,6 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
     : currentVerdict.metrics?.passedTests ?? 0;
   const activeTestCase = publicTestCases.find((tc) => tc.testCaseId === activeTestCaseId);
   const activeTestResult = testResults.find((r) => r.testCaseId === activeTestCaseId);
-  const isWorking = isRunning || isSubmitting;
 
   const allPassed = totalTests > 0 && testsPassed === totalTests;
   const hasResults = testResults.length > 0;
@@ -482,13 +522,6 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
 
   const renderAttemptsLabel = () => {
     if (remainingAttempts === null) return null;
-    if (remainingAttempts === 0 || remainingAttempts === Infinity) {
-      return (
-        <Badge variant="outline" className="gap-1 text-muted-foreground">
-          <FileCode size={12} /> Unlimited
-        </Badge>
-      );
-    }
     return (
       <Badge
         variant="outline"
@@ -558,7 +591,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
           {typeof metrics.averageRuntime === "number" && (
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Clock size={12} />
-              Avg runtime: <strong>{metrics.averageRuntime} ms</strong>
+              Avg runtime: <strong>{Math.round(metrics.averageRuntime)} ms</strong>
             </div>
           )}
 
@@ -826,8 +859,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
 
           <div className="flex items-center gap-2 shrink-0">
             {renderAttemptsLabel()}
-            {!isSystems && renderSaveStatus()}
-            {!isSystems && (
+            {renderSaveStatus()}
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => doSave()}>
@@ -836,7 +868,6 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
                 </TooltipTrigger>
                 <TooltipContent>Save draft</TooltipContent>
               </Tooltip>
-            )}
             {!preview && <StudentIdentityBadge />}
           </div>
         </header>
@@ -857,15 +888,21 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
               </Badge>
             ) : mySubmission.gradingStatus === "graded" ? (
               <Badge variant="success" className="text-[10px] h-4 px-1.5">
-                {mySubmission.finalScore}/{assignment?.points ?? "—"}
+                {mySubmission.finalScore}/{maxPoints ?? "—"}
               </Badge>
             ) : mySubmission.gradingStatus === "system graded" ? (
               <Badge className="text-[10px] h-4 px-1.5 bg-primary/15 text-primary border-primary/30 border">
-                {mySubmission.autoScore}/{assignment?.points ?? "—"}
+                {mySubmission.autoScore}/{maxPoints ?? "—"}
               </Badge>
             ) : (
               <Badge variant="warning" className="text-[10px] h-4 px-1.5">Pending review</Badge>
             )}
+          </div>
+        )}
+        {mySubmission?.feedback && (
+          <div className="shrink-0 max-h-28 overflow-y-auto px-3 py-2 border-b border-border text-sm">
+            <span className="font-medium">Instructor feedback: </span>
+            <span className="whitespace-pre-wrap text-muted-foreground">{mySubmission.feedback}</span>
           </div>
         )}
 
@@ -930,10 +967,10 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
                             <span className="text-muted-foreground">Public tests</span>
                             <span className="font-medium">{publicTestCases.length}</span>
                           </div>
-                          {remainingAttempts !== null && remainingAttempts !== Infinity && (
+                          {remainingAttempts !== null && (
                             <div className="flex items-center justify-between py-2">
                               <span className="text-muted-foreground">Remaining attempts</span>
-                              <span className="font-medium">{remainingAttempts ?? "∞"}</span>
+                              <span className="font-medium">{remainingAttempts}</span>
                             </div>
                           )}
                         </div>
@@ -1008,17 +1045,16 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
                           ))}
                         </SelectContent>
                       </Select>
-
+                    </>
+                  )}
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={handleResetCode}>
                             <RotateCcw size={13} />
                           </Button>
                         </TooltipTrigger>
-                        <TooltipContent>Reset to default code</TooltipContent>
+                        <TooltipContent>{isSystems ? "Reset this file to its starter code" : "Reset to default code"}</TooltipContent>
                       </Tooltip>
-                    </>
-                  )}
 
                   <div className="flex-1" />
 
@@ -1029,7 +1065,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
                         size="sm"
                         className="h-7 px-3 text-xs gap-1.5 border-border"
                         onClick={handleRunCode}
-                        disabled={isWorking}
+                        disabled={isWorking || mySubmissionLoading}
                       >
                         {isRunning
                           ? <Loader2 size={12} className="animate-spin" />
@@ -1046,7 +1082,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
                         size="sm"
                         className="h-7 px-3 text-xs gap-1.5"
                         onClick={requestSubmit}
-                        disabled={isWorking || (remainingAttempts !== null && remainingAttempts !== Infinity && remainingAttempts <= 0)}
+                        disabled={isWorking || mySubmissionLoading || (remainingAttempts !== null && remainingAttempts <= 0)}
                       >
                         {isSubmitting
                           ? <Loader2 size={12} className="animate-spin" />
@@ -1059,8 +1095,19 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
                 </div>
 
                 {/* Monaco editor */}
-                {isSystems ? (
-                  <SystemsEditorPane ref={systemsPaneRef} files={assignment?.problem?.files ?? []} />
+                {mySubmissionFailed ? (
+                  <div className="flex-1 flex items-center justify-center p-6">
+                    <LoadError what="your earlier submission" onRetry={loadMySubmission} />
+                  </div>
+                ) : isSystems ? (
+                  mySubmissionLoading ? <div className="flex-1" /> : (
+                    <SystemsEditorPane
+                      ref={systemsPaneRef}
+                      files={assignment?.problem?.files ?? []}
+                      initialFiles={initialFiles}
+                      onChange={() => setSaveStatus("unsaved")}
+                    />
+                  )
                 ) : (
                   <div ref={editorRef} className="flex-1" />
                 )}
@@ -1108,13 +1155,14 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
               {mySubmission && (() => {
                 const submittedDate = new Date(mySubmission.submittedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
                 const existingScore = mySubmission.finalScore ?? mySubmission.autoScore ?? mySubmission.manualScore;
+                const keeps = "If the new one does not compile, the earlier one stays.";
                 if (mySubmission.gradingStatus === "pending") {
-                  return `You already submitted this assignment on ${submittedDate}. Submitting again will replace it.`;
+                  return `You already submitted this problem on ${submittedDate}. The new submission replaces it. ${keeps}`;
                 }
                 if (mySubmission.gradesReleased === false) {
-                  return `You already submitted this assignment on ${submittedDate} and it's been graded, but the grade isn't released to you yet. Submitting again will permanently delete that grade and feedback, and replace it with a new submission.`;
+                  return `You already submitted this problem on ${submittedDate} and it's been graded, but the grade isn't released to you yet. The new submission replaces it, together with its grade and feedback. ${keeps}`;
                 }
-                return `You already submitted this assignment on ${submittedDate} and it's been graded (${existingScore ?? 0}/${assignment?.points ?? "—"}). Submitting again will permanently delete that grade and feedback, and replace it with a new submission.`;
+                return `You already submitted this problem on ${submittedDate} and it's been graded (${existingScore ?? 0}/${maxPoints ?? "—"}). The new submission replaces it, together with its grade and feedback. ${keeps}`;
               })()}
             </AlertDialogDescription>
           </AlertDialogHeader>

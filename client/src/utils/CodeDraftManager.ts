@@ -1,3 +1,5 @@
+import { decodeToken } from "@/lib/authToken";
+
 export const CODE_DRAFT_PREFIX = "code-draft-";
 
 export interface CodeDraft {
@@ -6,7 +8,8 @@ export interface CodeDraft {
   assignmentId: number | string;
   problemId?: number | string;
   classroomId: number | string;
-  expirationDate: string | null;
+  /** Systems problems: every file the student can edit (`code` is empty). */
+  files?: { path: string; content: string }[];
   lastSaved: string;
   assignmentTitle: string;
 }
@@ -18,15 +21,16 @@ export interface CodeDraft {
  * from the JWT so the signatures below stay unchanged for their callers.
  */
 const currentUserScope = (): string => {
-  try {
-    const token = localStorage.getItem("token");
-    if (!token) return "anon-";
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    return payload?.id != null ? `u${payload.id}-` : "anon-";
-  } catch {
-    return "anon-";
-  }
+  const id = decodeToken(localStorage.getItem("token"))?.id;
+  return id != null ? `u${id}-` : "anon-";
 };
+
+// Drafts go away on submit and on logout. This only clears out the forgotten
+// ones; the due date plays no part, because late work can still be handed in.
+const MAX_DRAFT_AGE_MS = 60 * 24 * 60 * 60 * 1000;
+
+const isForgotten = (draft: CodeDraft): boolean =>
+  Date.now() - new Date(draft.lastSaved).getTime() > MAX_DRAFT_AGE_MS;
 
 // A draft belongs to a specific problem, not just an assignment: a multi-problem
 // assignment has one editor (and one draft) per problem, so the key is scoped by
@@ -58,10 +62,10 @@ export const saveCodeDraft = (
   assignmentId: number | string,
   code: string,
   language: string,
-  expirationDate: Date | null,
   assignmentTitle: string,
   classroomId: number | string,
-  problemId?: number | string
+  problemId?: number | string,
+  files?: CodeDraft["files"]
 ): boolean => {
   try {
     const draftKey = draftKeyFor(assignmentId, problemId);
@@ -71,7 +75,7 @@ export const saveCodeDraft = (
       assignmentId,
       problemId,
       classroomId, // Save classroomId
-      expirationDate: expirationDate?.toISOString() || null,
+      files,
       lastSaved: new Date().toISOString(),
       assignmentTitle,
     };
@@ -92,12 +96,9 @@ export const getCodeDraft = (
     const draftJson = localStorage.getItem(draftKey);
     if (!draftJson) return null;
     const draft = JSON.parse(draftJson) as CodeDraft;
-    if (draft.expirationDate) {
-      const expirationDate = new Date(draft.expirationDate);
-      if (expirationDate < new Date()) {
-        localStorage.removeItem(draftKey);
-        return null;
-      }
+    if (isForgotten(draft)) {
+      localStorage.removeItem(draftKey);
+      return null;
     }
     return draft;
   } catch (error) {
@@ -121,22 +122,17 @@ export const removeCodeDraft = (
 export const getAllCodeDrafts = (): CodeDraft[] => {
   try {
     const drafts: CodeDraft[] = [];
-    const now = new Date();
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith(`${CODE_DRAFT_PREFIX}${currentUserScope()}`)) {
-        try {
-          const draftJson = localStorage.getItem(key);
-          if (!draftJson) continue;
-          const draft = JSON.parse(draftJson) as CodeDraft;
-          if (!draft.expirationDate || new Date(draft.expirationDate) > now) {
-            drafts.push(draft);
-          } else {
-            localStorage.removeItem(key);
-          }
-        } catch (e) {
-          console.error("Invalid draft data:", e);
-        }
+    const prefix = `${CODE_DRAFT_PREFIX}${currentUserScope()}`;
+    // The keys are collected first: removing one while counting skips the next.
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+      .filter((k): k is string => !!k?.startsWith(prefix));
+    for (const key of keys) {
+      try {
+        const draft = JSON.parse(localStorage.getItem(key) ?? "") as CodeDraft;
+        if (isForgotten(draft)) localStorage.removeItem(key);
+        else drafts.push(draft);
+      } catch (e) {
+        console.error("Invalid draft data:", e);
       }
     }
     return drafts.sort((a, b) => {

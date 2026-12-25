@@ -45,3 +45,18 @@ export const generateStudentPassword = (): string => {
   }
   return chars.join("");
 };
+
+/** Minimum bar for a password someone types -- mirrors the admin form. */
+const PASSWORD_RULES: { test: RegExp; message: string }[] = [
+  { test: /.{8,}/, message: 'Password must be at least 8 characters' },
+  { test: /[a-z]/, message: 'Password must contain a lowercase letter' },
+  { test: /[A-Z]/, message: 'Password must contain an uppercase letter' },
+  { test: /\d/, message: 'Password must contain a number' },
+  { test: /[!@#$%^&*(),.?":{}|<>]/, message: 'Password must contain a special character' },
+];
+
+/** Why this password is not acceptable, or null if it is. */
+export const passwordProblem = (password: unknown): string | null => {
+  if (typeof password !== 'string') return 'Password must be text';
+  return PASSWORD_RULES.find((rule) => !rule.test.test(password))?.message ?? null;
+};

@@ -1,13 +1,35 @@
 import logger from '../config/logger';
 import { RequestHandler } from 'express';
+import { randomBytes } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../config/jwt';
-import { createUser, findUserByEmail, findUserById, validateUserPassword, setOwnPassword } from '../models/AuthModel';
+import { findUserByEmail, findUserById, validateUserPassword, setOwnPassword, getSessionState, UserWithPassword } from '../models/AuthModel';
+import { passwordProblem } from '../utils/password';
 import bcrypt from 'bcrypt';
 import { getMaintenanceMode } from '../models/SystemSettingsModel';
 import { recordLoginFailure } from '../middleware/RateLimit';
 
 const TOKEN_EXPIRY = '24h';
+
+const issueToken = (user: UserWithPassword): string =>
+  jwt.sign(
+    {
+      id: user.user_id,
+      email: user.email,
+      first_name: user.first_name,
+      last_name: user.last_name,
+      role: user.role,
+      role_id: user.role_id,
+      must_change_password: user.must_change_password,
+      token_version: user.token_version,
+    },
+    getJwtSecret(),
+    { expiresIn: TOKEN_EXPIRY }
+  );
+
+// Compared against when the email is unknown, so that a wrong email takes as
+// long to refuse as a wrong password and the timing does not reveal accounts.
+const NO_SUCH_USER_HASH = bcrypt.hashSync(randomBytes(16).toString('hex'), 10);
 
 
 export const login: RequestHandler = async (req, res, next) => {
@@ -29,8 +51,13 @@ export const login: RequestHandler = async (req, res, next) => {
       });
       return;
     }
+    if (typeof email !== 'string' || typeof password !== 'string') {
+      res.status(400).json({ success: false, message: 'Email and password must be text' });
+      return;
+    }
     const user = await findUserByEmail(email);
     if (!user) {
+      await bcrypt.compare(password, NO_SUCH_USER_HASH);
       logger.warn({ fn: functionName, email }, `Login failed: No user found with email: ${email}`);
       await recordLoginFailure(req, email);
       res.status(401).json({
@@ -67,19 +94,7 @@ export const login: RequestHandler = async (req, res, next) => {
       { fn: functionName, email, role_id: user.role_id },
       `Generating JWT token for user: ${email} with role_id: ${user.role_id}`
     );
-    const token = jwt.sign(
-      {
-        id: user.user_id,
-        email: user.email,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        role: user.role,
-        role_id: user.role_id,
-        must_change_password: user.must_change_password,
-      },
-      getJwtSecret(),
-      { expiresIn: TOKEN_EXPIRY }
-    );
+    const token = issueToken(user);
     logger.info({ fn: functionName, email }, `Login successful for email: ${email}`);
     res.status(200).json({
       success: true,
@@ -117,12 +132,13 @@ export const validateToken: RequestHandler = async (req, res, next) => {
       return;
     }
     logger.debug({ fn: functionName }, 'Verifying token...');
-    const decoded = jwt.verify(token, getJwtSecret()) as { id: number; role_id: number };
+    const decoded = jwt.verify(token, getJwtSecret()) as { id: number; role_id: number; token_version?: number };
     const user = await findUserById(decoded.id);
-    if (!user) {
+    const session = await getSessionState(decoded.id);
+    if (!user || !session || session.tokenVersion !== (decoded.token_version ?? 0)) {
       logger.warn(
         { fn: functionName, userId: decoded.id },
-        `Token validation failed: User not found for token. userId=${decoded.id}`
+        `Token validation failed: account gone or password changed. userId=${decoded.id}`
       );
       res.status(401).json({
         success: false,
@@ -151,15 +167,6 @@ export const validateToken: RequestHandler = async (req, res, next) => {
     });
   }
 };
-
-/** Minimum bar for a password the holder chooses -- mirrors the admin form. */
-const PASSWORD_RULES: { test: RegExp; message: string }[] = [
-  { test: /.{8,}/, message: 'Password must be at least 8 characters' },
-  { test: /[a-z]/, message: 'Password must contain a lowercase letter' },
-  { test: /[A-Z]/, message: 'Password must contain an uppercase letter' },
-  { test: /\d/, message: 'Password must contain a number' },
-  { test: /[!@#$%^&*(),.?":{}|<>]/, message: 'Password must contain a special character' },
-];
 
 /**
  * Lets the signed-in holder replace their own password. Reachable while
@@ -196,9 +203,9 @@ export const changeOwnPassword: RequestHandler = async (req, res) => {
       return;
     }
 
-    const failed = PASSWORD_RULES.find((rule) => !rule.test.test(newPassword));
-    if (failed) {
-      res.status(400).json({ success: false, message: failed.message });
+    const problem = passwordProblem(newPassword);
+    if (problem) {
+      res.status(400).json({ success: false, message: problem });
       return;
     }
 
@@ -207,21 +214,9 @@ export const changeOwnPassword: RequestHandler = async (req, res) => {
       return;
     }
 
-    await setOwnPassword(userId, await bcrypt.hash(newPassword, 10));
+    const tokenVersion = await setOwnPassword(userId, await bcrypt.hash(newPassword, 10));
 
-    const token = jwt.sign(
-      {
-        id: user.user_id,
-        email: user.email,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        role: user.role,
-        role_id: user.role_id,
-        must_change_password: false,
-      },
-      getJwtSecret(),
-      { expiresIn: TOKEN_EXPIRY }
-    );
+    const token = issueToken({ ...user, must_change_password: false, token_version: tokenVersion });
 
     logger.info({ fn: functionName, userId }, `Password changed by holder ${userId}`);
     res.status(200).json({ success: true, message: 'Password updated', token });

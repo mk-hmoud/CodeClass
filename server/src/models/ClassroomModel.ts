@@ -376,3 +376,21 @@ export const isStudentEnrolledInClassroom = async (
   );
   return (rowCount ?? 0) > 0;
 };
+
+
+export const isStudentInClassroom = async (classroomId: number, studentId: number): Promise<boolean> => {
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM classroom_enrollments WHERE classroom_id = $1 AND student_id = $2`,
+    [classroomId, studentId]
+  );
+  return (rowCount ?? 0) > 0;
+};
+
+/** Whether this account exists because this instructor imported it. */
+export const wasAccountCreatedByInstructor = async (email: string, instructorId: number): Promise<boolean> => {
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM users WHERE email = $1 AND created_by_instructor_id = $2`,
+    [email, instructorId]
+  );
+  return (rowCount ?? 0) > 0;
+};

@@ -54,6 +54,8 @@ CREATE TABLE users (
   -- first time the holder sets their own. Carried in the JWT so the middleware
   -- can gate requests without a lookup per request.
   must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
+  -- Raised whenever the password changes; tokens with an older value are refused.
+  token_version INT NOT NULL DEFAULT 0,
   first_name VARCHAR(255),
   last_name VARCHAR(255),
   email VARCHAR(255) UNIQUE,
@@ -78,6 +80,12 @@ CREATE TABLE instructors (
   user_id INT NOT NULL UNIQUE,
   FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
+
+-- The instructor whose roster import created the account; only they (or an
+-- admin) may re-issue its password. Added here because the tables refer to
+-- each other.
+ALTER TABLE users ADD COLUMN created_by_instructor_id INT
+  REFERENCES instructors(instructor_id) ON DELETE SET NULL;
 
 CREATE TABLE students (
   student_id SERIAL PRIMARY KEY,

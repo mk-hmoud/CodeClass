@@ -14,41 +14,44 @@ export interface User {
 export interface UserWithPassword extends User {
   password_hash: string;
   must_change_password: boolean;
+  token_version: number;
 }
 
 /**
- * Reads the forced-change flag straight from the table. Only needed for tokens
- * minted before the flag existed, which carry no claim either way -- see
- * authMiddleware. Those expire within the token lifetime, after which this is
- * never called again.
+ * What a token has to be checked against on every request: whether the account
+ * still exists, whether its password changed since the token was issued, and
+ * whether a password change is due. Null when the account is gone.
  */
-export async function getMustChangePassword(userId: number): Promise<boolean> {
-  const functionName = 'getMustChangePassword';
-  try {
-    const { rows } = await pool.query(
-      `SELECT must_change_password FROM users WHERE user_id = $1`,
-      [userId]
-    );
-    return rows[0]?.must_change_password === true;
-  } catch (error: any) {
-    logger.error({ fn: functionName, userId, error }, `Error reading must_change_password: ${error.message}`);
-    throw error;
-  }
+export async function getSessionState(
+  userId: number
+): Promise<{ tokenVersion: number; mustChangePassword: boolean } | null> {
+  const { rows } = await pool.query(
+    `SELECT token_version, must_change_password FROM users WHERE user_id = $1`,
+    [userId]
+  );
+  return rows[0]
+    ? { tokenVersion: rows[0].token_version, mustChangePassword: rows[0].must_change_password }
+    : null;
 }
 
 /**
  * Replaces the holder's own password and clears the forced-change flag in one
  * statement, so an interrupted call cannot leave an account with a new password
  * it is still being nagged about (or, worse, the old password and no nag).
+ * Ends every existing session; returns the version the next token must carry.
  */
-export async function setOwnPassword(userId: number, passwordHash: string): Promise<void> {
+export async function setOwnPassword(userId: number, passwordHash: string): Promise<number> {
   const functionName = 'setOwnPassword';
   try {
-    await pool.query(
-      `UPDATE users SET password_hash = $2, must_change_password = FALSE WHERE user_id = $1`,
+    const { rows } = await pool.query(
+      `UPDATE users
+          SET password_hash = $2, must_change_password = FALSE, token_version = token_version + 1
+        WHERE user_id = $1
+        RETURNING token_version`,
       [userId, passwordHash]
     );
     logger.info({ fn: functionName, userId }, `Password set by holder for user ${userId}`);
+    return rows[0].token_version;
   } catch (error: any) {
     logger.error({ fn: functionName, userId, error }, `Error setting own password: ${error.message}`);
     throw error;
@@ -151,6 +154,7 @@ export async function findUserByEmail(email: string): Promise<UserWithPassword |
         u.last_name,
         u.password_hash,
         u.must_change_password,
+        u.token_version,
         COALESCE(
           (SELECT 'admin' FROM roles r JOIN user_roles ur ON r.role_id = ur.role_id WHERE ur.user_id = u.user_id AND r.role_name = 'admin' LIMIT 1),
           (SELECT 'instructor' FROM instructors WHERE user_id = u.user_id), 

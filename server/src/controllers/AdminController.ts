@@ -5,7 +5,7 @@ import { getAllUsers as fetchAllUsers, getAllClassroomsAdmin, deleteClassroomAdm
 import { deleteUser as deleteUserModel } from '../models/UserModel';
 import { getMaintenanceMode, setMaintenanceMode } from '../models/SystemSettingsModel';
 import bcrypt from 'bcrypt';
-import { generateStudentPassword } from '../utils/password';
+import { generateStudentPassword, passwordProblem } from '../utils/password';
 
 /**
  * Institutional email convention for student accounts: the student number is
@@ -16,7 +16,7 @@ const STUDENT_EMAIL_DOMAIN = 'eul.edu.tr';
 
 export const createUser: RequestHandler = async (req, res) => {
   const functionName = "createUser(Admin)";
-  logger.debug({ fn: functionName, body: req.body }, `Admin Create User request received`);
+  logger.debug({ fn: functionName }, `Admin Create User request received`);
   try {
     const { first_name, last_name, email, password, role } = req.body;
     if (!first_name || !email || !password || !role || !['instructor', 'student'].includes(role)) {
@@ -24,6 +24,11 @@ export const createUser: RequestHandler = async (req, res) => {
         success: false,
         message: 'First name, email, password, and valid role (instructor or student) are required'
       });
+      return;
+    }
+    const problem = passwordProblem(password);
+    if (problem) {
+      res.status(400).json({ success: false, message: problem });
       return;
     }
     const existingUser = await findUserByEmail(email);
@@ -157,9 +162,16 @@ export const changeUserPassword: RequestHandler = async (req, res) => {
       return;
     }
     
+    const problem = passwordProblem(newPassword);
+    if (problem) {
+      res.status(400).json({ success: false, message: problem });
+      return;
+    }
+
     const passwordHash = await bcrypt.hash(newPassword, 10);
     const { updateUserPassword } = await import('../models/AdminModel');
-    await updateUserPassword(userId, passwordHash);
+    // Someone else's password is a temporary one: they must replace it.
+    await updateUserPassword(userId, passwordHash, userId !== req.user?.id);
     
     res.status(200).json({ success: true, message: 'Password updated successfully' });
   } catch (error) {

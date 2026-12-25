@@ -3,7 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../config/jwt';
 import { getMaintenanceMode } from '../models/SystemSettingsModel';
-import { getMustChangePassword } from '../models/AuthModel';
+import { getSessionState } from '../models/AuthModel';
 
 
 
@@ -41,7 +41,6 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
   logger.debug({ fn, url: req.originalUrl }, "Auth middleware invoked");
   try {
     const authHeader = req.headers.authorization;
-    logger.debug({ fn, authHeader }, "Authorization header received");
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       logger.warn({ fn }, "Missing or invalid Authorization header");
@@ -64,19 +63,21 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
       role: string;
       role_id: number;
       must_change_password?: boolean;
+      token_version?: number;
     };
     
     logger.info({ fn, userId: decoded.id, role: decoded.role, role_id: decoded.role_id }, "Token verified successfully");    req.user = decoded;
 
-    // Tokens issued before this claim existed carry neither true nor false.
-    // Trusting the absence would let everyone already signed in keep working
-    // with the password they were handed until their token expired, so fall
-    // back to the table for exactly those. Costs one query per request only
-    // for pre-upgrade sessions, and stops entirely once they expire.
-    const mustChangePassword =
-      decoded.must_change_password === undefined
-        ? await getMustChangePassword(decoded.id)
-        : decoded.must_change_password;
+    // One lookup per request, so deleting an account or changing its password
+    // ends its sessions now rather than when the token runs out. Tokens from
+    // before the version claim existed count as version 0.
+    const session = await getSessionState(decoded.id);
+    if (!session || session.tokenVersion !== (decoded.token_version ?? 0)) {
+      logger.warn({ fn, userId: decoded.id }, "Token refused: account gone or password changed");
+      res.status(401).json({ success: false, message: 'Unauthorized' });
+      return;
+    }
+    const mustChangePassword = session.mustChangePassword;
 
     if (mustChangePassword && !PATHS_ALLOWED_PENDING_PASSWORD_CHANGE.includes(req.baseUrl + req.path)) {
       logger.warn(
@@ -103,7 +104,14 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
 
     next();
   } catch (error) {
-    logger.error({ fn, error }, "Error during token verification");
+    if (!(error instanceof jwt.JsonWebTokenError)) {
+      // Not the caller's fault: a 401 here would sign everyone out whenever
+      // the database hiccups.
+      logger.error({ fn, error }, `Could not check the session: ${error}`);
+      res.status(500).json({ success: false, message: 'Could not verify your session. Please try again.' });
+      return;
+    }
+    logger.warn({ fn, reason: error.message }, "Token refused");
     res.status(401).json({
       success: false,
       message: 'Unauthorized'

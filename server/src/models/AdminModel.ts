@@ -77,8 +77,15 @@ export async function getPlatformAnalytics() {
   };
 }
 
-export async function updateUserPassword(userId: number, passwordHash: string) {
-  await pool.query('UPDATE users SET password_hash = $1 WHERE user_id = $2', [passwordHash, userId]);
+/** Sets another account's password and ends its sessions. `mustChange` makes the
+ *  holder replace it at the next login. */
+export async function updateUserPassword(userId: number, passwordHash: string, mustChange: boolean) {
+  await pool.query(
+    `UPDATE users
+        SET password_hash = $1, must_change_password = $3, token_version = token_version + 1
+      WHERE user_id = $2`,
+    [passwordHash, userId, mustChange]
+  );
 }
 
 /**
@@ -88,7 +95,7 @@ export async function updateUserPassword(userId: number, passwordHash: string) {
  * its existing password, so listing its generated one would be a lie the
  * instructor then reads out to a student.
  */
-export async function bulkCreateStudents(students: { email: string, passwordHash: string, firstName: string, lastName: string }[]): Promise<{ imported: string[], skipped: string[] }> {
+export async function bulkCreateStudents(students: { email: string, passwordHash: string, firstName: string, lastName: string }[], createdByInstructorId: number | null = null): Promise<{ imported: string[], skipped: string[] }> {
   const client = await pool.connect();
   const imported: string[] = [];
   const skipped: string[] = [];
@@ -113,9 +120,9 @@ export async function bulkCreateStudents(students: { email: string, passwordHash
       }
       
       const userRes = await client.query(`
-        INSERT INTO users (email, password_hash, first_name, last_name, must_change_password)
-        VALUES ($1, $2, $3, $4, TRUE) RETURNING user_id
-      `, [student.email, student.passwordHash, student.firstName, student.lastName]);
+        INSERT INTO users (email, password_hash, first_name, last_name, must_change_password, created_by_instructor_id)
+        VALUES ($1, $2, $3, $4, TRUE, $5) RETURNING user_id
+      `, [student.email, student.passwordHash, student.firstName, student.lastName, createdByInstructorId]);
       
       const userId = userRes.rows[0].user_id;
       
@@ -153,7 +160,7 @@ export async function resetStudentPasswords(
     for (const { email, passwordHash } of updates) {
       const result = await client.query(
         `UPDATE users u
-            SET password_hash = $2, must_change_password = TRUE
+            SET password_hash = $2, must_change_password = TRUE, token_version = token_version + 1
           WHERE u.email = $1
             AND EXISTS (SELECT 1 FROM students s WHERE s.user_id = u.user_id)
         RETURNING u.user_id`,

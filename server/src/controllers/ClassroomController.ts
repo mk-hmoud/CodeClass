@@ -8,16 +8,18 @@ import {
   getStudentClassrooms, 
   deleteClassroom,
   joinClassroom,
-  toggleClassroomStatus
+  toggleClassroomStatus,
+  isStudentInClassroom
 } from '../models/ClassroomModel';
 import { getInstructorByUserId, getInstructorIdByClassroom, Instructor } from '../models/InstructorModel';
 import { getStudentByUserId, Student } from '../models/StudentModel';
 import { Classroom } from "../types";
+import { randomInt } from 'crypto';
 import bcrypt from 'bcrypt';
 import { generateStudentPassword } from '../utils/password';
 import { bulkCreateStudents, bulkEnrollToClassroom, resetStudentPasswords } from '../models/AdminModel';
 import { getClassroomInstructorId } from '../models/GroupModel';
-import { isStudentEnrolledInClassroom } from '../models/ClassroomModel';
+import { isStudentEnrolledInClassroom, wasAccountCreatedByInstructor } from '../models/ClassroomModel';
 
 // Student logins are always <student_number>@<domain>; instructors never set an
 // arbitrary email, so account creation here can only ever mint student accounts
@@ -75,7 +77,7 @@ function generateClassroomCode(length: number = 6): string {
   const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   let code = '';
   for (let i = 0; i < length; i++) {
-    const randomIndex = Math.floor(Math.random() * charset.length);
+    const randomIndex = randomInt(charset.length);
     code += charset[randomIndex];
   }
   return code;
@@ -100,6 +102,17 @@ export const getClassroomByIdController = async (req: Request, res: Response): P
     );
 
     let classroom;
+    // A classroom the caller has no part in looks like one that does not exist.
+    const allowed = Number.isInteger(classroomId) && (
+      role === "instructor" ? (await getClassroomInstructorId(classroomId)) === req.user.role_id
+      : role === "student" ? await isStudentInClassroom(classroomId, req.user.role_id)
+      : false
+    );
+    if (!allowed) {
+      res.status(404).json({ success: false, message: "Classroom not found" });
+      return;
+    }
+
     if (role === "instructor") {
       classroom = await getInstructorClassroomById(classroomId);
     } else if (role === "student") {
@@ -305,7 +318,8 @@ export const importClassroomStudentsController = async (req: Request, res: Respo
         passwordHash: hashes[i],
         firstName: c.firstName,
         lastName: c.lastName,
-      }))
+      })),
+      req.user.role_id
     );
 
     // Enroll every student in the upload -- the ones just created and the ones
@@ -347,9 +361,10 @@ export const importClassroomStudentsController = async (req: Request, res: Respo
 
 /**
  * Re-issue a one-time password for a student in the instructor's own classroom.
- * Ownership-checked, and the student must actually be enrolled here, so an
- * instructor can only reset passwords for their own students. Returns the new
- * password once (only the hash is stored).
+ * The student must be enrolled here AND the account must be one this instructor
+ * created: enrollment alone proves nothing, because an instructor can enroll any
+ * existing account by importing its student number. Everyone else's password is
+ * the admin's to reset. Returns the new password once (only the hash is stored).
  */
 export const resetClassroomStudentPasswordController = async (req: Request, res: Response): Promise<void> => {
   const fn = 'resetClassroomStudentPasswordController';
@@ -373,6 +388,15 @@ export const resetClassroomStudentPasswordController = async (req: Request, res:
 
     if (!(await isStudentEnrolledInClassroom(classroomId, email))) {
       res.status(404).json({ success: false, message: 'That student is not enrolled in this classroom.' });
+      return;
+    }
+
+    if (!(await wasAccountCreatedByInstructor(email, req.user.role_id))) {
+      logger.warn({ fn, classroomId, instructorId: req.user.role_id }, 'Password re-issue refused: account not created by this instructor');
+      res.status(403).json({
+        success: false,
+        message: 'You can only re-issue passwords for accounts you created. Please ask an admin to reset this one.',
+      });
       return;
     }
 

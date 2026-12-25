@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import Logo from "@/components/Logo";
 import { loginUser } from "@/services/AuthService";
 import { useTheme } from "@/contexts/ThemeContext";
+import { dashboardPathForRole } from "@/lib/authToken";
+import { SESSION_ENDED_KEY } from "@/services/APIclient";
 
 const Login = () => {
   const { theme, toggleTheme } = useTheme();
@@ -22,6 +24,8 @@ const Login = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shake, setShake] = useState(false);
+  const [sessionEnded] = useState(() => sessionStorage.getItem(SESSION_ENDED_KEY) === "1");
+  useEffect(() => sessionStorage.removeItem(SESSION_ENDED_KEY), []);
 
   const triggerShake = () => {
     setShake(true);
@@ -45,7 +49,7 @@ const Login = () => {
       const result = await loginUser({ email, password });
       if (result.success) {
         toast.success("Welcome back!");
-        navigate(result.user.role === "admin" ? "/admin/dashboard" : result.user.role === "instructor" ? "/instructor/dashboard" : "/student/dashboard");
+        navigate(dashboardPathForRole(result.user.role));
       } else {
         setError(result.message);
         triggerShake();
@@ -87,6 +91,11 @@ const Login = () => {
             <p className="text-sm text-muted-foreground">Enter your credentials to access your account</p>
           </div>
 
+          {sessionEnded && !error && (
+            <Alert className="mb-5">
+              <AlertDescription>Your session has ended. Please sign in again. Your saved code is still here.</AlertDescription>
+            </Alert>
+          )}
           {error && (
             <Alert variant="destructive" className={cn("mb-5", shake && "animate-shake")}>
               <AlertDescription>{error}</AlertDescription>
@@ -113,10 +122,7 @@ const Login = () => {
                 <button
                   type="button"
                   className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-                  onClick={() => {
-                    if (!email) { setError("Enter your email first"); triggerShake(); return; }
-                    toast.success(`Password reset link sent to ${email}`);
-                  }}
+                  onClick={() => toast.info("Ask your instructor or an administrator for a new password.")}
                 >
                   Forgot password?
                 </button>

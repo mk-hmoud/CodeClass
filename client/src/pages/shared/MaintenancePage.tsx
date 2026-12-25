@@ -1,12 +1,6 @@
 import { Wrench, RotateCcw } from "lucide-react";
 import { getCurrentUser } from "@/services/AuthService";
-
-const dashboardPathForRole = (role: string | undefined) => {
-  if (role === "admin") return "/admin/dashboard";
-  if (role === "instructor") return "/instructor/dashboard";
-  if (role === "student") return "/student/dashboard";
-  return "/";
-};
+import { dashboardPathForRole } from "@/lib/authToken";
 
 const MaintenancePage = () => {
   const handleTryAgain = () => {

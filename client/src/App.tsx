@@ -35,6 +35,9 @@ import AdminLayout from "./layouts/AdminLayout";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminCreateUser from "./pages/admin/AdminCreateUser";
 import ForcePasswordChangeGate from "./components/ForcePasswordChangeGate";
+import ErrorBoundary from "./components/ErrorBoundary";
+import RequireRole from "./components/RequireRole";
+import { QUIZZES_ENABLED } from "./lib/features";
 
 const queryClient = new QueryClient();
 
@@ -45,22 +48,23 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
+        <ErrorBoundary>
         <ForcePasswordChangeGate />
         <Routes>
           {/* Shared Routes */}
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/profile" element={<Profile />} />
+          <Route path="/profile" element={<RequireRole><Profile /></RequireRole>} />
           <Route path="/maintenance" element={<MaintenancePage />} />
 
           {/* Admin Routes */}
-          <Route path="/admin" element={<AdminLayout />}>
+          <Route path="/admin" element={<RequireRole roles={["admin"]}><AdminLayout /></RequireRole>}>
             <Route path="dashboard" element={<AdminDashboard />} />
             <Route path="users/create" element={<AdminCreateUser />} />
           </Route>
 
           {/* Instructor Routes */}
-          <Route path="/instructor" element={<InstructorLayout />}>
+          <Route path="/instructor" element={<RequireRole roles={["instructor", "admin"]}><InstructorLayout /></RequireRole>}>
             <Route path="dashboard" element={<InstructorDashboard />} />
             <Route path="classrooms/:classroomId">
               <Route path="view" element={<InstructorClassroom />} />
@@ -71,13 +75,15 @@ const App = () => (
                   <Route path="attendance" element={<AttendanceReport />} />
                 </Route>
               </Route>
-              <Route path="quizes">
-                <Route path="create" element={<LiveQuizCreator />} />
-                <Route path=":quizId">
-                  <Route path="view" element={<InstructorQuiz />} />
-                  <Route path="edit" element={<LiveQuizCreator />} />
+              {QUIZZES_ENABLED && (
+                <Route path="quizes">
+                  <Route path="create" element={<LiveQuizCreator />} />
+                  <Route path=":quizId">
+                    <Route path="view" element={<InstructorQuiz />} />
+                    <Route path="edit" element={<LiveQuizCreator />} />
+                  </Route>
                 </Route>
-              </Route>
+              )}
             </Route>
             <Route path="problems">
               <Route path="create" element={<ProblemCreation />} />
@@ -92,38 +98,41 @@ const App = () => (
           </Route>
 
           {/* Student Routes */}
-          <Route path="/student" element={<StudentLayout />}>
+          <Route path="/student" element={<RequireRole roles={["student"]}><StudentLayout /></RequireRole>}>
             <Route path="dashboard" element={<StudentDashboard />} />
             <Route path="classrooms/:classroomId">
               <Route path="view" element={<StudentClassroom />} />
               <Route path="assignments/:assignmentId">
                 <Route path="view" element={<StudentAssignment />} />
               </Route>
-              <Route path="quizes/:quizId">
-                <Route path="take" element={<QuizTakingPage />} />
-                <Route path="results" element={<QuizResultsPage />} />
-              </Route>
+              {QUIZZES_ENABLED && (
+                <Route path="quizes/:quizId">
+                  <Route path="take" element={<QuizTakingPage />} />
+                  <Route path="results" element={<QuizResultsPage />} />
+                </Route>
+              )}
             </Route>
           </Route>
 
           <Route
             path="/student/classrooms/:classroomId/assignments/:assignmentId/solve"
-            element={<CodeEditor />}
+            element={<RequireRole roles={["student"]}><CodeEditor /></RequireRole>}
           />
 
           {/* Instructor "preview as student" — the same student pages rendered
               full-screen in preview mode (no student layout chrome). */}
           <Route
             path="/instructor/classrooms/:classroomId/assignments/:assignmentId/preview"
-            element={<StudentAssignment preview />}
+            element={<RequireRole roles={["instructor", "admin"]}><StudentAssignment preview /></RequireRole>}
           />
           <Route
             path="/instructor/classrooms/:classroomId/assignments/:assignmentId/preview/solve"
-            element={<CodeEditor preview />}
+            element={<RequireRole roles={["instructor", "admin"]}><CodeEditor preview /></RequireRole>}
           />
 
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </ErrorBoundary>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

@@ -1,16 +1,10 @@
 import apiClient from './APIclient';
 import { clearAllCodeDrafts } from '@/utils/CodeDraftManager';
+import { decodeToken } from '@/lib/authToken';
 
 interface LoginCredentials {
   email: string;
   password: string;
-}
-
-interface SignupData {
-  name: string;
-  email: string;
-  password: string;
-  role: "admin" | "instructor" | "student";
 }
 
 export const MUST_CHANGE_PASSWORD_KEY = "mustChangePassword";
@@ -68,39 +62,6 @@ export const loginUser = async ({
   }
 };
 
-export const signupUser = async ({
-  name,
-  email,
-  password,
-  role,
-}: SignupData): Promise<AuthResponse> => {
-  try {
-    const nameParts = name.trim().split(' ');
-    const firstName = nameParts[0];
-    const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : '';
-
-    const response = await apiClient.post('/auth/signup', {
-      first_name: firstName,
-      last_name: lastName,
-      email,
-      password,
-      role,
-    });
-
-    const data = response.data;
-    return {
-      success: true,
-      message: data.message || "Account successfully created",
-    };
-  } catch (error) {
-    console.error("Signup error:", error);
-    return {
-      success: false,
-      message: error instanceof Error ? error.message : "Network error occurred",
-    };
-  }
-};
-
 export const logout = (): void => {
   localStorage.removeItem("token");
   localStorage.removeItem(MUST_CHANGE_PASSWORD_KEY);
@@ -109,26 +70,12 @@ export const logout = (): void => {
 };
 
 export const getCurrentUser = (): { user: any; isAuthenticated: boolean } => {
-  const token = localStorage.getItem("token");
-  if (!token) {
-    return { user: null, isAuthenticated: false };
-  }
-  
-  try {
-    const payload = token.split(".")[1];
-    const decoded = JSON.parse(atob(payload));
-    return {
-      user: decoded,
-      isAuthenticated: true,
-    };
-  } catch (error) {
-    console.error("Error parsing auth token:", error);
-    return { user: null, isAuthenticated: false };
-  }
+  const user = decodeToken(localStorage.getItem("token"));
+  return { user, isAuthenticated: user !== null };
 };
 
 export const isAuthenticated = (): boolean => {
-  return localStorage.getItem("token") !== null;
+  return getCurrentUser().isAuthenticated;
 };
 
 /**

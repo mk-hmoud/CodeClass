@@ -1,5 +1,11 @@
 import axios from 'axios';
 
+/** Fired just before an ended session is cleared, while the user is still known:
+ *  the last chance for an open editor to save its text. */
+export const SESSION_ENDING_EVENT = 'session-ending';
+/** Set when the login page should say why the user is back there. */
+export const SESSION_ENDED_KEY = 'sessionEnded';
+
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
   headers: {
@@ -37,6 +43,21 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 403 && error.response?.data?.code === 'PASSWORD_CHANGE_REQUIRED') {
       localStorage.setItem('mustChangePassword', '1');
       window.dispatchEvent(new Event('password-change-required'));
+    }
+
+    // The login no longer counts: it ran out, or the password was changed. Drafts
+    // stay, because the same student is about to sign in again. Only this code
+    // means that; a wrong current password is a 401 too.
+    if (
+      error.response?.status === 401 &&
+      error.response?.data?.code === 'SESSION_ENDED' &&
+      localStorage.getItem('token')
+    ) {
+      window.dispatchEvent(new Event(SESSION_ENDING_EVENT));
+      localStorage.removeItem('token');
+      localStorage.removeItem('mustChangePassword');
+      sessionStorage.setItem(SESSION_ENDED_KEY, '1');
+      window.location.assign('/login');
     }
 
     return Promise.reject(error);

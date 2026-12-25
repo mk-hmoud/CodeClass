@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import Logo from "@/components/Logo";
 import { loginUser } from "@/services/AuthService";
 import { useTheme } from "@/contexts/ThemeContext";
+import { dashboardPathForRole } from "@/lib/authToken";
 
 const FEATURES = [
   { icon: Zap, label: "Multi-language code execution", desc: "Python, C++, and JavaScript, run in isolated sandboxes." },
@@ -64,7 +65,7 @@ const Home = () => {
       const result = await loginUser({ email, password });
       if (result.success) {
         toast.success("Welcome back!");
-        navigate(result.user.role === "admin" ? "/admin/dashboard" : result.user.role === "instructor" ? "/instructor/dashboard" : "/student/dashboard");
+        navigate(dashboardPathForRole(result.user.role));
       } else {
         setError(result.message);
         triggerShake();

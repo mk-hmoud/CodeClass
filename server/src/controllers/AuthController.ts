@@ -69,7 +69,7 @@ export const login: RequestHandler = async (req, res, next) => {
     logger.debug({ fn: functionName, email }, `User found, validating password for email: ${email}`);
     const isPasswordValid = await validateUserPassword(user, password);
     if (!isPasswordValid) {
-      logger.warn({ fn: functionName, ip: req.ip }, `Login failed: Invalid password for email: ${email}`);
+      logger.warn({ fn: functionName, userId: user.user_id, ip: req.ip }, `Login failed: Invalid password for email: ${email}`);
       await recordLoginFailure(req, email);
       res.status(401).json({
         success: false,

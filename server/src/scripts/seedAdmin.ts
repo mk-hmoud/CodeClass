@@ -48,7 +48,8 @@ async function seedAdmin() {
 
     await client.query('COMMIT');
     logger.info("Admin user created successfully!");
-    logger.info(`Email: ${email}`);
+    // Straight to the terminal: the logger masks addresses.
+    console.log(`Email: ${email}`);
     // The only time it is shown; just the hash is stored.
     logger.info(`Password: ${process.env.ADMIN_PASSWORD ? '(from ADMIN_PASSWORD)' : password}`);
   } catch (error) {

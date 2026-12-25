@@ -1,6 +1,7 @@
 import { config } from 'dotenv';
 config({ path: `${__dirname}/../../../.env` });
 import pino from 'pino';
+import { maskEmails } from '../utils/maskEmails';
 
 const isDevelopment = process.env.NODE_ENV === 'development';
 console.log('Current ENV:', process.env.NODE_ENV || '(not set)');
@@ -11,6 +12,9 @@ const logger = pino(
   {
     level: process.env.LOG_LEVEL || (isDevelopment ? 'debug' : 'info'),
     
+    // Logs are kept and copied around, so no line may carry a full address.
+    hooks: { streamWrite: maskEmails },
+
     formatters: {
       level: (label) => {
         return { level: label.toUpperCase() };

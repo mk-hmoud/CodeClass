@@ -347,8 +347,9 @@ async function main() {
 
     logger.info('Demo data seeded successfully.');
     logger.info('──────────────────────────────────────────────');
-    logger.info(`Instructor login: ${DEMO_INSTRUCTOR.email} / ${DEMO_INSTRUCTOR.password}`);
-    logger.info(`Student login:    ${DEMO_STUDENT.email} / ${DEMO_STUDENT.password}`);
+    // Straight to the terminal: the logger masks addresses.
+    console.log(`Instructor login: ${DEMO_INSTRUCTOR.email} / ${DEMO_INSTRUCTOR.password}`);
+    console.log(`Student login:    ${DEMO_STUDENT.email} / ${DEMO_STUDENT.password}`);
     logger.info('──────────────────────────────────────────────');
   } catch (error) {
     await client.query('ROLLBACK');

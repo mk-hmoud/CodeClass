@@ -336,17 +336,23 @@ void JudgeWorker::processSubmission(const std::string &jobId,
                                    ? submission.runnerInput
                                    : inputJson.dump();
 
-        const char *image = "judge-cpp:latest";
+        const char *image = nullptr;
         if (submission.runtime == "systems")
             image = "judge-systems:latest";
         else if (submission.language == "python")
             image = "judge-py:latest";
         else if (submission.language == "javascript" || submission.language == "typescript")
             image = "judge-js:latest";
-        else if (submission.language == "c")
+        else if (submission.language == "c" || submission.language == "cpp")
             image = "judge-cpp:latest";
         else if (submission.language == "sql")
             image = "judge-sql:latest";
+        if (image == nullptr)
+        {
+            LOG_ERROR("Job " << jobId << " has an unknown language: " << submission.language);
+            writeVerdict(jobId, mode, systemError("JUDGE_ERROR", "This language cannot be judged."));
+            return;
+        }
 
         LOG_DEBUG("Job " << jobId << " -> " << image << " (" << inputStr.size() << " bytes of input)");
         const int timeoutSeconds = mode == "run" ? runModeTimeoutSeconds() : containerTimeoutSeconds();

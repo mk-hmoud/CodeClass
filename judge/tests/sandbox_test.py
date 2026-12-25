@@ -156,7 +156,7 @@ CASES = [
     ("systems build forges a verdict", "systems", system([{"path": "Makefile", "content": "app:\n\tpython3 -c \"import base64;exec(base64.b64decode('%s'))\"\n" % __import__("base64").b64encode(PY_FORGE.encode()).decode()}], build="make app"), no_marks),
 ]
 
-copies = [(ROOT / "docker_images" / d / "sandbox.py").read_bytes() for d in ("python", "c\\cpp", "systems")]
+copies = [(ROOT / "docker_images" / d / "sandbox.py").read_bytes() for d in ("python", "cpp", "systems")]
 results = [("the copies of sandbox.py match", len(set(copies)) == 1, "")]
 
 

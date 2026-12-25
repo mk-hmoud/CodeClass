@@ -8,14 +8,14 @@ echo "Building all judge Docker images…"
 
 #  C/C++ 
 echo "Building C/C++ runner"
-cd "${DOCKER_BASE}/c\cpp"
+cd "${DOCKER_BASE}/cpp"
 docker build \
   -t judge-cpp:latest \
   .
 
 # JS / TS
 echo "Building JavaScript/TypeScript runner"
-cd "${DOCKER_BASE}/javascript\typescript"
+cd "${DOCKER_BASE}/javascript"
 docker build \
   -t judge-js:latest \
   .

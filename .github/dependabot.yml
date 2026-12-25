@@ -41,6 +41,16 @@ updates:
       interval: monthly
 
   - package-ecosystem: docker
+    directory: /judge/docker_images/cpp
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker
+    directory: /judge/docker_images/javascript
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: docker
     directory: /judge/docker_images/python
     schedule:
       interval: monthly

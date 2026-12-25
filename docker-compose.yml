@@ -98,6 +98,7 @@ services:
     environment:
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      JUDGE_LOG_LEVEL: ${JUDGE_LOG_LEVEL:-info} # debug: a line per job
       # Worker thread count for the judge's internal pool -- see main.cpp.
       # Default (unset) is 4x host cores; each concurrent worker spawns a
       # docker container, which has real host-side overhead beyond the
@@ -125,13 +126,13 @@ services:
 
   runner-cpp:
     build:
-      context: "./judge/docker_images/c\\cpp"
+      context: ./judge/docker_images/cpp
     image: judge-cpp
     profiles: ["runners"]
 
   runner-js:
     build:
-      context: "./judge/docker_images/javascript\\typescript"
+      context: ./judge/docker_images/javascript
     image: judge-js
     profiles: ["runners"]
 

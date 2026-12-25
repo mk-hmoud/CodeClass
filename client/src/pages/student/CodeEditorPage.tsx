@@ -822,7 +822,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
     );
   };
 
-  if (mySubmissionLoading) {
+  if (mySubmissionLoading && !mySubmissionFailed) {
     return (
       <div className="h-full flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
         <div className="w-10 h-10 rounded-full border-2 border-primary/20 border-t-primary animate-spin" />

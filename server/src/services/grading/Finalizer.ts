@@ -12,6 +12,7 @@ import {
   saveQuizSubmissionResults,
 } from "../../models/QuizSubmissionModel";
 import { calculateGrade } from "./Grader";
+import { toStudentVerdict } from "./studentVerdict";
 
 /**
  * Turns judge verdicts into stored results and grades.
@@ -35,7 +36,9 @@ export const submitVerdictKey = (jobId: string | number): string => `judge:submi
 
 export interface InterpretedVerdict {
   kind: "completed" | "compile_error" | "system_error";
+  /** What the student may see: private tests appear only as counts. */
   verdict: JudgeVerdict;
+  /** Every result, private tests included. For grading and storage only. */
   testResults: TestResult[];
   passedTests: number;
   totalTests: number;
@@ -98,7 +101,7 @@ export const interpretSubmitVerdict = (raw: string): InterpretedVerdict => {
     testResults,
     passedTests: passedPublic + passedPrivate,
     totalTests: testResults.length,
-    verdict: {
+    verdict: toStudentVerdict({
       status: "completed",
       testResults,
       metrics: {
@@ -108,7 +111,7 @@ export const interpretSubmitVerdict = (raw: string): InterpretedVerdict => {
         totalTests: testResults.length,
         averageRuntime,
       },
-    },
+    }),
   };
 };
 

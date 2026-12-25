@@ -151,6 +151,7 @@ export async function getAssignmentsForStudentClassroom(
             ), '[]'::json)
             FROM problem_test_cases ptc
            WHERE ptc.problem_id = p.problem_id
+             AND ptc.is_public
           )
         )                          AS problem,
 

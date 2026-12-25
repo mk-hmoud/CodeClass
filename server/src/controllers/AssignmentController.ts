@@ -4,6 +4,7 @@ import { createAssignment, getAssignments, getAssignmentById, deleteAssignment, 
 import { getInstructorByUserId } from '../models/InstructorModel';
 import { getSubmissionsByAssignment } from '../models/SubmissionModel';
 import { isGradeVisible } from '../utils/gradeVisibility';
+import { toStudentVerdict } from '../services/grading/studentVerdict';
 
 
 export const createAssignmentController = async (req: Request, res: Response): Promise<void> => {
@@ -284,6 +285,7 @@ export const getMySubmissionController = async (
       const gradesReleased = releaseInfo ? isGradeVisible(releaseInfo) : true;
       submission = {
         ...submission,
+        verdict: toStudentVerdict(submission.verdict),
         gradesReleased,
         autoScore: gradesReleased ? submission.autoScore : null,
         manualScore: gradesReleased ? submission.manualScore : null,

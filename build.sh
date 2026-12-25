@@ -56,7 +56,7 @@ else
     -e POSTGRES_USER=$DB_USER \
     -e POSTGRES_PASSWORD=$DB_PASSWORD \
     -p $DB_PORT:5432 \
-    -d postgres
+    -d postgres:16-alpine
 fi
 
 echo "Waiting for PostgreSQL to be ready..."

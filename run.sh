@@ -3,7 +3,7 @@
 DB_CONTAINER_NAME="codeclass-postgres"
 
 # Start PostgreSQL container if not running
-if docker ps -q -f name=$DB_CONTAINER_NAME > /dev/null; then
+if [ -n "$(docker ps -q -f name=$DB_CONTAINER_NAME)" ]; then
   echo "PostgreSQL container '$DB_CONTAINER_NAME' is already running."
 else
   echo "Starting PostgreSQL container '$DB_CONTAINER_NAME'..."

@@ -27,8 +27,7 @@ interface Student {
   id: string;
   name: string;
   email: string;
-  status: string;
-  lastActive: string;
+  enrolledAt: string;
 }
 
 interface Props {
@@ -220,7 +219,7 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId, onImported, forma
                   </div>
                 </div>
 
-                <span className="text-xs text-muted-foreground">{formatDate(s.lastActive)}</span>
+                <span className="text-xs text-muted-foreground">Joined {formatDate(s.enrolledAt)}</span>
               </motion.div>
             );
           })}

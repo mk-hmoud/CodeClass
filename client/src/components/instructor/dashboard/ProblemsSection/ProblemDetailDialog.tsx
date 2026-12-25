@@ -12,13 +12,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Edit, Plus, Trash, X } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { Problem } from "@/types/Problem";
 import { TestCase } from "@/types/TestCase";
@@ -68,10 +61,6 @@ const ProblemDetailDialog = ({
         : []
     );
   }, [problem]);
-
-  const handleEditToggle = () => {
-    setIsEditing(!isEditing);
-  };
 
   const handleSaveChanges = () => {
     setShowSaveConfirm(true);

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Eye, EyeOff, LogIn, Sun, Moon, ArrowRight, Zap, BarChart3, Users } from "lucide-react";
+import { Eye, EyeOff, LogIn, Sun, Moon, Zap, BarChart3, Users } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";

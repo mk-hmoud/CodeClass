@@ -1,7 +1,6 @@
 import React from 'react';
 import { useFormContext } from 'react-hook-form';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from '@/components/ui/badge';
 import { QuizFormValues } from '@/types/Quiz';
 import { Problem } from '@/types/Problem';
 import { Clock } from 'lucide-react';

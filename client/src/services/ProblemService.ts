@@ -11,16 +11,6 @@ export const createProblem = async (problemData: any): Promise<Problem> => {
   }
 };
 
-export const getProblemById = async (problemId: number): Promise<Problem> => {
-  try {
-    const response = await apiClient.get(`/problems/${problemId}`);
-    return response.data.data as Problem;
-  } catch (error) {
-    console.error(`Error fetching problem with ID ${problemId}:`, error);
-    throw error;
-  }
-};
-
 export const getProblems = async (): Promise<Problem[]> => {
   const response = await apiClient.get('/problems');
   return response.data.data as Problem[];

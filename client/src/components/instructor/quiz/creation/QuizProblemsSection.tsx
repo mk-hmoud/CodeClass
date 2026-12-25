@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { X, GripVertical } from "lucide-react";
 import { getProblems } from '@/services/ProblemService';
 import { Problem } from '@/types/Problem';

@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, User, Mail, BadgeCheck, Calendar, KeyRound, Shield, Check, X,
+  ArrowLeft, Mail, BadgeCheck, Calendar, KeyRound, Shield, Check, X,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import { getCurrentUser, changeOwnPassword } from "@/services/AuthService";

@@ -3,7 +3,6 @@ import { TestCase, TestResult, JudgeVerdict } from "@/types/TestCase";
 
 export interface JudgeResponse {
   job_id: string;
-  status_url: string;
 }
 
 export const runCode = async (

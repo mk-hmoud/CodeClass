@@ -5,7 +5,7 @@ export interface ExportOptions {
   format?: 'csv' | 'json' | 'xml' | 'zip' | 'excel' | 'pdf';
 }
 
-export const exportAssignment = async (
+const exportAssignment = async (
   assignmentId: number | string,
   options: ExportOptions = {}
 ): Promise<Blob> => {
@@ -24,7 +24,7 @@ export const exportAssignment = async (
   }
 };
 
-export const exportSubmissionsAsZip = async (assignmentId: number | string): Promise<Blob> => {
+const exportSubmissionsAsZip = async (assignmentId: number | string): Promise<Blob> => {
   try {
     const endpoint = `/export/${assignmentId}/zip`;
     const response = await apiClient.post(

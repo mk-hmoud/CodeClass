@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Users, BookOpen, Calendar, ArrowLeft, Copy, Check } from "lucide-react";
 import { motion } from "framer-motion";
@@ -33,9 +32,7 @@ interface Student {
   id: string;
   name: string;
   email: string;
-  status: string;
-  lastActive: string;
-  completionRate: number;
+  enrolledAt: string;
 }
 
 const InstructorClassroom = () => {
@@ -56,7 +53,7 @@ const InstructorClassroom = () => {
       if (data.students) {
         setStudents(data.students.map(s => ({
           id: s.email, name: s.name, email: s.email,
-          status: "active", lastActive: s.enrollment_date, completionRate: 75,
+          enrolledAt: s.enrollment_date,
         })));
       }
     } catch {

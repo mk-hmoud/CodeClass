@@ -2,7 +2,7 @@ import React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Assignment } from "../../../../types/Assignment";
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
-import { Code, ShieldCheck, BarChart2 } from "lucide-react";
+import { Code, BarChart2 } from "lucide-react";
 
 interface OverviewTabProps {
   assignment: Assignment;

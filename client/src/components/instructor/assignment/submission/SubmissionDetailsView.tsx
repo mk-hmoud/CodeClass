@@ -1,7 +1,6 @@
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Check, X, Clock, Code, FileText, FileX, Image as ImageIcon, ZoomIn, Download } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { ArrowLeft, Check, X, Clock, Code, FileText, Image as ImageIcon, ZoomIn, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +9,8 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
 import { useForm } from "react-hook-form";
 import { Textarea } from "@/components/ui/textarea";
-import { toast } from "@/components/ui/use-toast";
+import { toast } from "sonner";
+import { apiErrorMessage } from "@/lib/apiError";
 import { TestResult } from "@/types/TestCase";
 import { FullSubmission } from "@/types/Submission";
 import { updateManualGrade } from "@/services/GradesService";
@@ -70,9 +70,9 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
         manualScore: values.manualScore,
         feedback: values.feedback,
       });
-      toast({ title: "Success", description: "Grade updated successfully" });
-    } catch (err: any) {
-      toast({ title: "Error", description: err.response?.data?.message ?? "Could not save grade", variant: "destructive" });
+      toast.success("Grade saved");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Could not save grade"));
     }
   };
 

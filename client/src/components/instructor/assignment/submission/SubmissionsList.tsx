@@ -3,8 +3,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FullSubmission } from "@/types/Submission";
-import { cn } from "@/lib/utils";
-import { AlertTriangle } from "lucide-react";
 
 interface SubmissionsListProps {
   assignmentScore: number;

@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  ArrowLeft, Clock, Check, BookOpen, Calendar, Tag, Code,
+  ArrowLeft, Clock, Check, Calendar, Tag, Code,
   GraduationCap, RotateCcw, AlertCircle, ChevronRight, Zap,
 } from "lucide-react";
 import { motion } from "framer-motion";

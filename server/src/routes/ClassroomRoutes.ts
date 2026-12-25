@@ -3,7 +3,6 @@ import { createClassroomController, getClassroomByIdController, getClassroomsCon
 import { authMiddleware, requireRole } from '../middleware/AuthMiddleware';
 import { rateLimit, REQUEST_LIMITS } from '../middleware/RateLimit';
 import { requireClassroomOwner } from '../middleware/OwnershipMiddleware';
-import { join } from 'path';
 
 const router = Router();
 

@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FullSubmission } from "@/types/Submission";
+import { formatDateTime } from "@/lib/dates";
 
 interface SubmissionsListProps {
   assignmentScore: number;
@@ -23,11 +24,6 @@ const getStatusMeta = (status: string) => {
     default:
       return { label: status, className: "text-[11px]" };
   }
-};
-
-const fmtDate = (dateString: string) => {
-  const date = new Date(dateString);
-  return date.toLocaleDateString() + " at " + date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 };
 
 const SubmissionsList: React.FC<SubmissionsListProps> = ({
@@ -91,7 +87,7 @@ const SubmissionsList: React.FC<SubmissionsListProps> = ({
                   </div>
                   <div className="text-right">
                     <p className="text-xs text-muted-foreground">Submitted</p>
-                    <p className="text-xs">{fmtDate(sub.submittedAt)}</p>
+                    <p className="text-xs">{formatDateTime(sub.submittedAt)}</p>
                   </div>
                 </div>
 

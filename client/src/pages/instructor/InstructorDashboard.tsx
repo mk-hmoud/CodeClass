@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import { GraduationCap, Users, BookOpen, LayoutGrid, FolderOpen, Library as LibraryIcon, Database } from "lucide-react";
@@ -7,22 +6,14 @@ import ProblemsSection from "@/components/instructor/dashboard/ProblemsSection";
 import LibrariesSection from "@/components/instructor/dashboard/LibrariesSection";
 import SchemaLibrariesSection from "@/components/instructor/dashboard/SchemaLibrariesSection";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getClassrooms } from "@/services/ClassroomService";
+import { useClassrooms } from "@/hooks/queries";
+import { greeting } from "@/lib/dates";
 import { getCurrentUser } from "@/services/AuthService";
-import { Classroom } from "@/types/Classroom";
 import LoadError from "@/components/LoadError";
-import { toast } from "sonner";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 16 },
   show: (i: number) => ({ opacity: 1, y: 0, transition: { delay: i * 0.06, duration: 0.38 } }),
-};
-
-const getGreeting = () => {
-  const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
 };
 
 const StatPill = ({ icon: Icon, label, value, color }: { icon: LucideIcon; label: string; value: number | string; color: string }) => (
@@ -39,27 +30,11 @@ const StatPill = ({ icon: Icon, label, value, color }: { icon: LucideIcon; label
 );
 
 const InstructorDashboard = () => {
-  const [classrooms, setClassrooms] = useState<Classroom[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const { data, isPending: isLoading, error, refetch } = useClassrooms();
+  const classrooms = data ?? [];
+  const loadFailed = !data && error !== null;
   const { user } = getCurrentUser();
   const firstName = user?.first_name || user?.name?.split(' ')[0] || "Instructor";
-
-  const fetchClassrooms = async () => {
-    setIsLoading(true);
-    try {
-      const data = await getClassrooms();
-      setClassrooms(data);
-      setLoadFailed(false);
-    } catch {
-      setLoadFailed(true);
-      toast.error("Failed to load classrooms");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => { fetchClassrooms(); }, []);
 
   const active = classrooms.filter(c => c.status !== "archived");
   const totalStudents = classrooms.reduce((s, c) => s + Number(c.students_num || 0), 0);
@@ -81,7 +56,7 @@ const InstructorDashboard = () => {
             </motion.div>
             <div className="flex justify-between items-center mb-1">
               <motion.h1 variants={fadeUp} custom={1} className="text-3xl font-bold tracking-tight">
-                {getGreeting()}, {firstName}
+                {greeting()}, {firstName}
               </motion.h1>
               <motion.div variants={fadeUp} custom={1}>
               </motion.div>
@@ -125,13 +100,12 @@ const InstructorDashboard = () => {
           </TabsList>
 
           <TabsContent value="classrooms" className="m-0">
-            {loadFailed && !isLoading ? (
-              <LoadError what="your classrooms" onRetry={fetchClassrooms} />
+            {loadFailed ? (
+              <LoadError what="your classrooms" error={error} onRetry={refetch} />
             ) : (
               <ClassroomsSection
                 classrooms={classrooms}
                 isLoading={isLoading}
-                onRefetch={fetchClassrooms}
               />
             )}
           </TabsContent>

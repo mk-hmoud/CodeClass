@@ -11,8 +11,9 @@ interface Props {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   collections: ProblemCollection[];
-  onCreate: (name: string) => Promise<unknown>;
-  onRename: (id: number, name: string) => Promise<unknown>;
+  /** Each tells the user how it went and gives false if it failed. */
+  onCreate: (name: string) => Promise<boolean>;
+  onRename: (id: number, name: string) => Promise<boolean>;
   onDelete: (id: number) => Promise<unknown>;
 }
 
@@ -28,14 +29,16 @@ const ManageCollectionsDialog: React.FC<Props> = ({
     const name = newName.trim();
     if (!name) return;
     setBusy(true);
-    try { await onCreate(name); setNewName(""); } catch { /* toasted upstream */ } finally { setBusy(false); }
+    if (await onCreate(name)) setNewName("");
+    setBusy(false);
   };
 
   const saveRename = async (id: number) => {
     const name = editName.trim();
     if (!name) return;
     setBusy(true);
-    try { await onRename(id, name); setEditingId(null); } catch { /* toasted */ } finally { setBusy(false); }
+    if (await onRename(id, name)) setEditingId(null);
+    setBusy(false);
   };
 
   return (

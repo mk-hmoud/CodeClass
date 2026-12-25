@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  MoreVertical, Trash2, Clock, Calendar, BookOpen,
-  ArrowLeft, Zap, ClipboardCheck, Megaphone, Eye,
+  MoreVertical, Trash2, Clock, Calendar, BookOpen, Zap, ClipboardCheck, Megaphone, Eye,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -14,31 +14,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useQueryClient } from "@tanstack/react-query";
+import { GradedSubmission } from "@/types/Submission";
 import { motion } from "framer-motion";
-import { cn } from "@/lib/utils";
 import OverviewTab from "@/components/instructor/assignment/view/OverviewTab";
 import ProblemTab from "@/components/instructor/assignment/view/ProblemTab";
 import SubmissionsTab from "@/components/instructor/assignment/view/SubmissionsTab";
 import ExportTab from "@/components/instructor/assignment/view/ExportTab";
-import { normalizeAssignment } from "@/lib/assignmentUtils";
-import { getAssignmentById, releaseGrades } from "@/services/AssignmentService";
-import { Assignment } from "@/types/Assignment";
-import { FullSubmission, GradedSubmission } from "@/types/Submission";
+import LoadError from "@/components/LoadError";
+import Skeleton from "@/components/Skeleton";
+import { keys, useAssignment, useReload } from "@/hooks/queries";
+import { formatDateTime } from "@/lib/dates";
+import { releaseGrades } from "@/services/AssignmentService";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/apiError";
-
-const fmtDate = (d?: Date | string | number | null) => {
-  if (!d) return "—";
-  try {
-    const date = d instanceof Date ? d : new Date(d);
-    if (isNaN(date.getTime())) return "—";
-    return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
-  } catch { return "—"; }
-};
-
-const Skeleton = ({ className }: { className?: string }) => (
-  <div className={cn("animate-pulse rounded-lg bg-muted", className)} />
-);
 
 const TABS = [
   { id: "overview",    label: "Overview" },
@@ -48,68 +37,48 @@ const TABS = [
 ];
 
 const InstructorAssignment: React.FC = () => {
-  const { assignmentId, classroomId } = useParams<{ assignmentId: string; classroomId: string }>();
+  const { assignmentId: assignmentParam, classroomId } = useParams<{ assignmentId: string; classroomId: string }>();
+  const assignmentId = Number(assignmentParam);
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
-  const [assignment, setAssignment] = useState<Assignment | null>(null);
-  const [submissions, setSubmissions] = useState<FullSubmission[]>([]);
-
-  // Patches the graded row in place from what the server confirmed, so the
-  // list shows the new score and "Graded" badge without a page reload. Patched
-  // rather than refetched: a refetch here would discard the verdict data
-  // already loaded for every other row.
-  const handleGraded = (update: GradedSubmission) => {
-    setSubmissions((prev) =>
-      prev.map((sub) =>
-        sub.submissionId === update.submissionId
-          ? {
-              ...sub,
-              manualScore: update.manualScore,
-              finalScore: update.finalScore,
-              gradingStatus: update.gradingStatus,
-              feedback: update.feedback,
-            }
-          : sub
-      )
-    );
-  };
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [releasingGrades, setReleasingGrades] = useState(false);
+  const { data, error, refetch } = useAssignment(assignmentId);
+  const reload = useReload();
+  const client = useQueryClient();
 
-  useEffect(() => {
-    if (!assignmentId) { setError("Invalid assignment ID"); setLoading(false); return; }
-    setLoading(true);
-    getAssignmentById(+assignmentId)
-      .then(raw => {
-        if (!raw?.assignment) throw new Error("Assignment not found");
-        setAssignment(normalizeAssignment(raw.assignment));
-        setSubmissions(raw.submissions || []);
-      })
-      .catch(err => { setError(apiErrorMessage(err, "Failed to load assignment")); })
-      .finally(() => setLoading(false));
-  }, [assignmentId]);
+  // Puts the new grade in the row that is already here: loading every
+  // submission again for one grade would be slow.
+  const handleGraded = (graded: GradedSubmission) =>
+    client.setQueryData<typeof data>(keys.assignmentDetails(assignmentId), (old) => old && {
+      ...old,
+      submissions: old.submissions && old.submissions.map((s) => (s.submissionId === graded.submissionId ? { ...s, ...graded } : s)),
+    });
 
-  const handleBack = () => {
-    if (assignment) navigate(`/instructor/classrooms/${assignment.classroomId}/view`);
-    else navigate("/instructor/dashboard");
-  };
+  const handleBack = () => navigate(`/instructor/classrooms/${classroomId}/view`);
 
   const handleReleaseGrades = async () => {
-    if (!assignmentId) return;
     setReleasingGrades(true);
     try {
-      const result = await releaseGrades(+assignmentId);
-      setAssignment(prev => prev ? { ...prev, grades_released_at: new Date(result.grades_released_at) } : prev);
+      await releaseGrades(assignmentId);
+      await reload(keys.assignment(assignmentId));
       toast.success("Grades released to students");
     } catch (err) {
-      toast.error("Failed to release grades");
+      toast.error(apiErrorMessage(err, "Failed to release grades"));
     } finally {
       setReleasingGrades(false);
     }
   };
 
-  if (loading) {
+  if (!data && error) {
+    return (
+      <div className="max-w-6xl mx-auto w-full px-6 py-8 space-y-6">
+        <BackButton onClick={handleBack}>Back to Classroom</BackButton>
+        <LoadError what="this assignment" error={error} onRetry={refetch} />
+      </div>
+    );
+  }
+
+  if (!data) {
     return (
       <div className="flex-1 flex flex-col">
         <div className="max-w-6xl mx-auto w-full px-6 py-8 space-y-6">
@@ -122,14 +91,8 @@ const InstructorAssignment: React.FC = () => {
     );
   }
 
-  if (error || !assignment) {
-    return (
-      <div className="max-w-6xl mx-auto px-6 py-8 text-center">
-        <p className="text-muted-foreground mb-4">{error ?? "Assignment not found"}</p>
-        <Button variant="outline" onClick={handleBack}>Back</Button>
-      </div>
-    );
-  }
+  const { assignment } = data;
+  const submissions = data.submissions ?? [];
 
   const isExpired = assignment.dueDate && new Date(assignment.dueDate) < new Date();
 
@@ -138,13 +101,9 @@ const InstructorAssignment: React.FC = () => {
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <div className="border-b border-border bg-gradient-to-br from-background via-background to-muted/30">
         <div className="max-w-6xl mx-auto px-6 py-6">
-          <button
-            onClick={handleBack}
-            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-5"
-          >
-            <ArrowLeft size={15} />
+          <BackButton onClick={handleBack} className="mb-5">
             Back to Classroom
-          </button>
+          </BackButton>
 
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -164,10 +123,10 @@ const InstructorAssignment: React.FC = () => {
                     <Zap size={13} /><span className="text-foreground font-medium">{assignment.points ?? 0}</span> pts
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <Calendar size={13} />Published: {fmtDate(assignment.publishDate)}
+                    <Calendar size={13} />Published: {formatDateTime(assignment.publishDate)}
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <Clock size={13} />Due: {fmtDate(assignment.dueDate)}
+                    <Clock size={13} />Due: {formatDateTime(assignment.dueDate)}
                   </span>
                   <span className="flex items-center gap-1.5">
                     <BookOpen size={13} />{submissions.length} submission{submissions.length !== 1 ? "s" : ""}
@@ -238,11 +197,7 @@ const InstructorAssignment: React.FC = () => {
           </TabsList>
 
           <TabsContent value="overview">
-            <OverviewTab
-              assignment={assignment}
-              studentSubmissions={[]}
-              onEditAssignment={() => {}}
-            />
+            <OverviewTab assignment={assignment} />
           </TabsContent>
 
           <TabsContent value="problem">
@@ -254,9 +209,6 @@ const InstructorAssignment: React.FC = () => {
               assignmentScore={assignment.points ?? 0}
               submissions={submissions}
               onGraded={handleGraded}
-              formatDate={fmtDate}
-              assignmentTitle={assignment.title}
-              assignmentDescription={assignment.description}
               gradingType={assignment.grading_method}
             />
           </TabsContent>

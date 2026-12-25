@@ -1,41 +1,25 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import BackButton from "@/components/BackButton";
 import { Badge } from "@/components/ui/badge";
 import {
-  ArrowLeft, CheckCircle, BookOpen, GraduationCap, Clock,
+  CheckCircle, BookOpen, GraduationCap, Clock,
   AlertCircle, FileText, Eye, ChevronRight, Zap, Timer, ListChecks,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { getClassroomById } from "@/services/ClassroomService";
-import { getQuizzesByClassroom, getMySession } from "@/services/QuizService";
-import { Classroom } from "@/types/Classroom";
+import LoadError from "@/components/LoadError";
+import Skeleton from "@/components/Skeleton";
+import { useClassroom, useOpenQuizzes } from "@/hooks/queries";
+import { colorFor } from "@/lib/colors";
+import { formatDayTime, hoursUntil } from "@/lib/dates";
 import { Assignment } from "@/types/Assignment";
 import { QuizListItem } from "@/types/Quiz";
-import { QUIZZES_ENABLED } from "@/lib/features";
 import { toast } from "sonner";
-
-// ── Accent palette (mirrors StudentDashboard) ─────────────────────────────────
-const ACCENTS = [
-  "#3b82f6", "#8b5cf6", "#10b981", "#f59e0b",
-  "#ef4444", "#06b6d4", "#6366f1", "#f97316",
-];
-const getAccent = (id: number) => ACCENTS[id % ACCENTS.length];
 
 type Filter = "all" | "completed" | "pending";
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-const fmtDate = (d: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
-
-const hoursLeft = (d: string) => (new Date(d).getTime() - Date.now()) / 3_600_000;
-
-const daysLeft = (d: string) => Math.ceil((new Date(d).getTime() - Date.now()) / 86_400_000);
-
-// ── Skeleton ──────────────────────────────────────────────────────────────────
-const Skeleton = ({ className }: { className?: string }) => (
-  <div className={cn("animate-pulse rounded-lg bg-muted", className)} />
-);
+const daysLeft = (d: Date | string) => Math.ceil(hoursUntil(d) / 24);
 
 // Completed = the student has submitted every problem in the assignment. For a
 // single-problem assignment this is just "submitted". problemCount /
@@ -66,9 +50,9 @@ const AssignmentCard = ({
   const engaged = completed || inProgress;
 
   const expired =
-    !completed && !!assignment.dueDate && hoursLeft(assignment.dueDate.toString()) < 0;
+    !completed && !!assignment.dueDate && hoursUntil(assignment.dueDate) < 0;
   const urgent =
-    !completed && !expired && !!assignment.dueDate && hoursLeft(assignment.dueDate.toString()) < 24;
+    !completed && !expired && !!assignment.dueDate && hoursUntil(assignment.dueDate) < 24;
 
   const borderColor = completed ? "hsl(var(--success))" : inProgress ? accent : expired ? "hsl(var(--destructive))" : urgent ? "hsl(var(--warning))" : accent;
 
@@ -120,7 +104,7 @@ const AssignmentCard = ({
             <span className="font-semibold text-foreground">{assignment.points ?? "—"}</span> pts
           </span>
           <span>
-            {assignment.dueDate ? fmtDate(assignment.dueDate.toString()) : "No due date"}
+            {formatDayTime(assignment.dueDate, "No due date")}
           </span>
         </div>
 
@@ -149,7 +133,7 @@ const AssignmentCard = ({
           <div className="rounded-lg bg-destructive/[0.08] border border-destructive/20 px-3 py-2 flex items-center gap-2 mb-3">
             <AlertCircle size={13} className="text-destructive shrink-0" />
             <span className="text-xs text-destructive">
-              Overdue by {Math.abs(daysLeft(assignment.dueDate!.toString()))}d
+              Overdue by {Math.abs(daysLeft(assignment.dueDate!))}d
             </span>
           </div>
         )}
@@ -159,8 +143,8 @@ const AssignmentCard = ({
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-3">
             <Clock size={12} />
             {urgent
-              ? <span className="text-warning font-medium">{Math.round(hoursLeft(assignment.dueDate.toString()))}h left</span>
-              : <span>{daysLeft(assignment.dueDate.toString())}d remaining</span>}
+              ? <span className="text-warning font-medium">{Math.round(hoursUntil(assignment.dueDate))}h left</span>
+              : <span>{daysLeft(assignment.dueDate)}d remaining</span>}
           </div>
         )}
       </div>
@@ -185,7 +169,7 @@ const QuizCard = ({
 }: {
   quiz: QuizListItem;
   status: string | null;
-  classroomId: string;
+  classroomId: number;
   onNavigate: (path: string) => void;
 }) => {
   const path = `/student/classrooms/${classroomId}/quizes/${quiz.quizId}/take`;
@@ -209,7 +193,7 @@ const QuizCard = ({
           {quiz.time_limit_minutes && (
             <span className="flex items-center gap-1"><Timer size={11} />{quiz.time_limit_minutes} min</span>
           )}
-          {quiz.endDate && <span>Closes {fmtDate(quiz.endDate)}</span>}
+          {quiz.endDate && <span>Closes {formatDayTime(quiz.endDate)}</span>}
         </div>
       </div>
       <div className="border-t border-border px-4 py-2.5">
@@ -229,53 +213,12 @@ const QuizCard = ({
 
 // ── Main component ────────────────────────────────────────────────────────────
 const StudentClassroom: React.FC = () => {
-  const { classroomId } = useParams<{ classroomId: string }>();
+  const { classroomId: classroomParam } = useParams<{ classroomId: string }>();
+  const classroomId = Number(classroomParam);
   const navigate = useNavigate();
-
-  const [classroom, setClassroom] = useState<Classroom | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [quizzes, setQuizzes] = useState<QuizListItem[]>([]);
-  const [quizSessions, setQuizSessions] = useState<Record<number, string | null>>({});
   const [filter, setFilter] = useState<Filter>("all");
-
-  useEffect(() => {
-    if (!classroomId) return;
-    (async () => {
-      setLoading(true);
-      try {
-        const data = await getClassroomById(parseInt(classroomId, 10));
-        setClassroom(data);
-        if (QUIZZES_ENABLED) try {
-          const now = new Date();
-          const qData = await getQuizzesByClassroom(parseInt(classroomId, 10));
-          const active = qData.filter((q: QuizListItem) => {
-            if (!q.isPublished) return false;
-            if (q.startDate && now < new Date(q.startDate)) return false;
-            if (q.endDate && now > new Date(q.endDate)) return false;
-            return true;
-          });
-          setQuizzes(active);
-          const entries = await Promise.all(
-            active.map(async (q: QuizListItem) => {
-              try {
-                const s = await getMySession(q.quizId);
-                return [q.quizId, s?.status ?? null] as [number, string | null];
-              } catch { return [q.quizId, null] as [number, string | null]; }
-            })
-          );
-          setQuizSessions(Object.fromEntries(entries));
-        } catch { /* quizzes optional */ }
-      } catch {
-        toast.error("Failed to load classroom");
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [classroomId]);
-
-  useEffect(() => {
-    if (!loading && !classroom) navigate("/student/dashboard");
-  }, [loading, classroom, navigate]);
+  const { data: classroom, error, refetch } = useClassroom(classroomId);
+  const quizzes = useOpenQuizzes(classroomId);
 
   const filtered = useMemo(() => {
     const all = classroom?.assignments ?? [];
@@ -284,7 +227,16 @@ const StudentClassroom: React.FC = () => {
     return all;
   }, [classroom, filter]);
 
-  if (loading) {
+  if (!classroom && error) {
+    return (
+      <div className="max-w-6xl mx-auto w-full px-6 py-8 space-y-6">
+        <BackButton onClick={() => navigate("/student/dashboard")}>Back to Dashboard</BackButton>
+        <LoadError what="this classroom" error={error} onRetry={refetch} />
+      </div>
+    );
+  }
+
+  if (!classroom) {
     return (
       <div className="flex-1 flex flex-col">
         <div className="max-w-6xl mx-auto w-full px-6 py-6 space-y-6">
@@ -301,9 +253,7 @@ const StudentClassroom: React.FC = () => {
     );
   }
 
-  if (!classroom) return null;
-
-  const accent = getAccent(classroom.id);
+  const accent = colorFor(classroom.id);
   const totalAssignments = classroom.assignments?.length ?? 0;
   const completed = classroom.completedAssignments ?? 0;
   const completionPct = totalAssignments > 0 ? Math.round((completed / totalAssignments) * 100) : 0;
@@ -320,13 +270,9 @@ const StudentClassroom: React.FC = () => {
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <div className="border-b border-border bg-gradient-to-br from-background via-background to-muted/30">
         <div className="max-w-6xl mx-auto px-6 py-8">
-          <button
-            onClick={() => navigate("/student/dashboard")}
-            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
-          >
-            <ArrowLeft size={15} />
+          <BackButton onClick={() => navigate("/student/dashboard")} className="mb-6">
             Back to Dashboard
-          </button>
+          </BackButton>
 
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
             <div className="flex items-center gap-4">
@@ -398,12 +344,12 @@ const StudentClassroom: React.FC = () => {
               <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">{quizzes.length}</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {quizzes.map(q => (
+              {quizzes.map(({ quiz, status }) => (
                 <QuizCard
-                  key={q.quizId}
-                  quiz={q}
-                  status={quizSessions[q.quizId] ?? null}
-                  classroomId={classroomId!}
+                  key={quiz.quizId}
+                  quiz={quiz}
+                  status={status}
+                  classroomId={classroomId}
                   onNavigate={navigate}
                 />
               ))}

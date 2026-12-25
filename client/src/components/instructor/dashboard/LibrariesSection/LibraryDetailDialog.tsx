@@ -11,10 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Edit, Trash } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useLanguages } from "@/hooks/queries";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import AssignmentCodeEditor from "@/components/editors/AssignmentCodeEditor";
-import { getLanguages } from "@/services/LanguageService";
 import { Library, LibraryFile } from "@/types/Library";
 
 interface LibraryDetailDialogProps {
@@ -38,11 +37,7 @@ const LibraryDetailDialog = ({
   onDelete,
   onClose,
 }: LibraryDetailDialogProps) => {
-  const { data: languages } = useQuery({
-    queryKey: ["programmingLanguages"],
-    queryFn: getLanguages,
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data: languages } = useLanguages();
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");

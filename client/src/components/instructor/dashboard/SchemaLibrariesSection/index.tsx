@@ -4,7 +4,8 @@ import SchemaLibraryList from "./SchemaLibraryList";
 import { Database, ChevronDown, ChevronUp, Plus } from "lucide-react";
 import SchemaLibraryDetailDialog from "./SchemaLibraryDetailDialog";
 import { SchemaLibrary } from "@/types/SchemaLibrary";
-import { useSchemaLibraries } from "@/hooks/use-schema-libraries";
+import { useOwnSchemaLibraries } from "@/hooks/ownLists";
+import { apiErrorMessage } from "@/lib/apiError";
 import { getSchemaLibraryById } from "@/services/SchemaLibraryService";
 import { useNavigate } from "react-router-dom";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
@@ -13,7 +14,7 @@ import { toast } from "sonner";
 
 const SchemaLibrariesSection = () => {
   const navigate = useNavigate();
-  const { schemaLibraries, loading, error, reload, update, remove } = useSchemaLibraries();
+  const { items: schemaLibraries, loading, error, retry, update, remove } = useOwnSchemaLibraries();
   const [showSchemaLibraries, setShowSchemaLibraries] = useState(true);
   const [currentSchemaLibrary, setCurrentSchemaLibrary] = useState<SchemaLibrary | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -33,8 +34,7 @@ const SchemaLibrariesSection = () => {
       setIsEditing(editing);
       setDialogOpen(true);
     } catch (error) {
-      console.error("Error fetching schema library details:", error);
-      toast.error("Failed to load schema library details");
+      toast.error(apiErrorMessage(error, "Failed to load schema library details"));
     }
   };
 
@@ -48,22 +48,13 @@ const SchemaLibrariesSection = () => {
   };
 
   const handleSave = async (edited: SchemaLibrary) => {
-    try {
-      await update(edited);
-      setDialogOpen(false);
-    } catch (error) {
-      console.error("Error updating schema library:", error);
-    }
+    if (await update(edited)) setDialogOpen(false);
   };
 
   const handleDelete = async () => {
-    try {
-      if (currentSchemaLibrary?.schemaLibraryId) {
-        await remove(currentSchemaLibrary.schemaLibraryId);
-      }
+    if (currentSchemaLibrary && await remove(currentSchemaLibrary.schemaLibraryId)) {
       setDeleteDialogOpen(false);
-    } catch (error) {
-      console.error("Error deleting schema library:", error);
+      setDialogOpen(false);
     }
   };
 
@@ -91,7 +82,7 @@ const SchemaLibrariesSection = () => {
       </div>
 
       {loading && <div className="text-center py-8">Loading...</div>}
-      {error && !loading && <LoadError what="your schema libraries" onRetry={reload} />}
+      {error && !loading && <LoadError what="your schema libraries" error={error} onRetry={retry} />}
 
       {showSchemaLibraries && schemaLibraries.length > 0 && (
         <SchemaLibraryList

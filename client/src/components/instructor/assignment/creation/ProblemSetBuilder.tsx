@@ -1,5 +1,4 @@
-import { toast } from "sonner";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,9 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   GripVertical, Plus, X, ChevronDown, Check, FileCode2, Terminal, Users,
 } from "lucide-react";
-import { getProblems } from "@/services/ProblemService";
-import { getLibraries } from "@/services/LibraryService";
-import { getCollections, ProblemCollection } from "@/services/CollectionService";
+import { useCollections, useLibraries, useProblems } from "@/hooks/queries";
 import { Problem } from "@/types/Problem";
 import { Library } from "@/types/Library";
 import { Language } from "@/types/Language";
@@ -52,19 +49,13 @@ interface Props {
 const isSystems = (p: Problem) => p.runtime === "systems";
 
 const ProblemSetBuilder: React.FC<Props> = ({ value, onChange, languages, hasGroup }) => {
-  const [bank, setBank] = useState<Problem[]>([]);
-  const [libraries, setLibraries] = useState<Library[]>([]);
-  const [collections, setCollections] = useState<ProblemCollection[]>([]);
+  const bank = useProblems("Failed to load your problems. Reload the page before creating the assignment.").data ?? [];
+  const libraries = useLibraries("Failed to load code libraries").data ?? [];
+  const collections = useCollections().data ?? [];
   const [collectionFilter, setCollectionFilter] = useState<number | "all" | "uncat">("all");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-
-  useEffect(() => {
-    getProblems().then(setBank).catch(() => toast.error("Failed to load your problems. Reload the page before creating the assignment."));
-    getLibraries().then(setLibraries).catch(() => toast.error("Failed to load code libraries"));
-    getCollections().then(setCollections).catch(() => toast.error("Failed to load collections"));
-  }, []);
 
   const visibleBank = bank.filter((p) => {
     if (collectionFilter === "uncat") return (p.collectionIds?.length ?? 0) === 0;

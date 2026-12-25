@@ -1,9 +1,10 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import BackButton from "@/components/BackButton";
 import { apiErrorMessage } from "@/lib/apiError";
 import {
-  ArrowLeft, Sparkles, Plus, Trash2, Loader2, Check, RefreshCw,
+  Sparkles, Plus, Trash2, Loader2, Check, RefreshCw,
   Terminal, FileCode2, Wand2, ChevronRight, Upload, Copy, Download, FileJson,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,8 +20,7 @@ import { cn } from "@/lib/utils";
 import {
   generateProblemSet, generateProblemDraft, createProblem, NewProblem, GeneratedProblemDraft,
 } from "@/services/ProblemService";
-import { getClassrooms } from "@/services/ClassroomService";
-import { Classroom } from "@/types/Classroom";
+import { useClassrooms } from "@/hooks/queries";
 import { parseProblemImport, IMPORT_TEMPLATE, IMPORT_LLM_PROMPT } from "@/lib/problemImport";
 import MarkdownEditor from "@/components/MarkdownEditor";
 import SystemsAuthoring, { SystemsAuthoringHandle, SystemsDraft } from "./SystemsAuthoring";
@@ -107,7 +107,8 @@ const ProblemSetCreation: React.FC = () => {
 
   // ── Done ───────────────────────────────────────────────────────────────────
   const [created, setCreated] = useState<{ problemId: number; title: string }[]>([]);
-  const [classrooms, setClassrooms] = useState<Classroom[]>([]);
+  const classrooms = (useClassrooms({ enabled: phase === "done", failed: "Failed to load your classrooms" }).data ?? [])
+    .filter((c) => c.status !== "archived");
   const [targetClassroom, setTargetClassroom] = useState<string>("");
 
   const selected = drafts.find((d) => d.id === selectedId) ?? null;
@@ -285,7 +286,6 @@ const ProblemSetCreation: React.FC = () => {
         removeDraft(drafts[i].id);
       }
       setPhase("done");
-      getClassrooms().then((cs) => setClassrooms(cs.filter((c) => c.status !== "archived"))).catch(() => toast.error("Failed to load your classrooms"));
       toast.success(`Saved ${all.length} problem${all.length === 1 ? "" : "s"} to your library.`);
     } catch (err) {
       const reason = apiErrorMessage(err, "Something went wrong.");
@@ -308,12 +308,9 @@ const ProblemSetCreation: React.FC = () => {
   const header = (
     <div className="border-b border-border bg-gradient-to-br from-background via-background to-muted/30">
       <div className="max-w-6xl mx-auto px-6 py-6">
-        <button
-          onClick={() => navigate("/instructor/dashboard")}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-5"
-        >
-          <ArrowLeft size={15} /> Back to Dashboard
-        </button>
+        <BackButton onClick={() => navigate("/instructor/dashboard")} className="mb-5">
+          Back to Dashboard
+        </BackButton>
         <div className="flex items-center gap-2">
           <Wand2 size={20} className="text-primary" />
           <h1 className="text-2xl font-bold">Draft a problem set</h1>

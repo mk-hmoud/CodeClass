@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import BackButton from "@/components/BackButton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Users, BookOpen, Calendar, ArrowLeft, Copy, Check } from "lucide-react";
+import { Users, BookOpen, Calendar, Copy, Check } from "lucide-react";
 import { motion } from "framer-motion";
 
 import AssignmentsTab from "@/components/instructor/classroom/AssignmentsTab";
@@ -12,67 +13,19 @@ import { QUIZZES_ENABLED } from "@/lib/features";
 import GroupsTab from "@/components/instructor/classroom/GroupsTab";
 import AttendanceTab from "@/components/instructor/classroom/AttendanceTab";
 
-import { getClassroomById } from "@/services/ClassroomService";
-import { Classroom } from "@/types/Classroom";
-
-const ACCENTS = [
-  "#3b82f6", "#8b5cf6", "#10b981", "#f59e0b",
-  "#ef4444", "#06b6d4", "#6366f1", "#f97316",
-];
-const getAccent = (id: number) => ACCENTS[id % ACCENTS.length];
-
-const fmtDate = (d: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(d));
-
-const Skeleton = ({ className }: { className?: string }) => (
-  <div className={`animate-pulse rounded-lg bg-muted ${className ?? ""}`} />
-);
-
-interface Student {
-  id: string;
-  name: string;
-  email: string;
-  enrolledAt: string;
-}
+import LoadError from "@/components/LoadError";
+import Skeleton from "@/components/Skeleton";
+import { useClassroom } from "@/hooks/queries";
+import { colorFor } from "@/lib/colors";
+import { formatDay } from "@/lib/dates";
 
 const InstructorClassroom = () => {
-  const { classroomId } = useParams<{ classroomId: string }>();
+  const { classroomId: classroomParam } = useParams<{ classroomId: string }>();
+  const classroomId = Number(classroomParam);
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("assignments");
-  const [classroom, setClassroom] = useState<Classroom | null>(null);
-  const [students, setStudents] = useState<Student[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: classroom, error, refetch } = useClassroom(classroomId);
   const [copied, setCopied] = useState(false);
-
-  const loadClassroom = useCallback(async () => {
-    if (!classroomId) return;
-    setLoading(true);
-    try {
-      const data = await getClassroomById(parseInt(classroomId, 10));
-      setClassroom(data);
-      if (data.students) {
-        setStudents(data.students.map(s => ({
-          id: s.email, name: s.name, email: s.email,
-          enrolledAt: s.enrollment_date,
-        })));
-      }
-    } catch {
-      toast.error("Failed to load classroom");
-    } finally {
-      setLoading(false);
-    }
-  }, [classroomId]);
-
-  useEffect(() => { loadClassroom(); }, [loadClassroom]);
-
-  useEffect(() => {
-    if (!loading && !classroom) navigate("/instructor/dashboard");
-  }, [loading, classroom, navigate]);
-
-  const handleAssignmentDeleted = (assignmentId: number) => {
-    if (!classroom) return;
-    setClassroom({ ...classroom, assignments: classroom.assignments?.filter(a => a.assignmentId !== assignmentId) });
-  };
 
   const copyCode = () => {
     if (!classroom?.code) return;
@@ -82,9 +35,16 @@ const InstructorClassroom = () => {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Only the first time: replacing the page on a reload would close the dialog
-  // that shows the new students' one-time passwords.
-  if (loading && !classroom) {
+  if (!classroom && error) {
+    return (
+      <div className="max-w-6xl mx-auto w-full px-6 py-8 space-y-6">
+        <BackButton onClick={() => navigate("/instructor/dashboard")}>Back to Dashboard</BackButton>
+        <LoadError what="this classroom" error={error} onRetry={refetch} />
+      </div>
+    );
+  }
+
+  if (!classroom) {
     return (
       <div className="flex-1 flex flex-col">
         <div className="max-w-6xl mx-auto w-full px-6 py-8 space-y-6">
@@ -97,9 +57,7 @@ const InstructorClassroom = () => {
     );
   }
 
-  if (!classroom) return null;
-
-  const accent = getAccent(classroom.id);
+  const accent = colorFor(classroom.id);
 
   const TABS = [
     { id: "assignments", label: "Assignments", count: classroom.assignments?.length ?? 0 },
@@ -114,13 +72,9 @@ const InstructorClassroom = () => {
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <div className="border-b border-border bg-gradient-to-br from-background via-background to-muted/30">
         <div className="max-w-6xl mx-auto px-6 py-8">
-          <button
-            onClick={() => navigate("/instructor/dashboard")}
-            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
-          >
-            <ArrowLeft size={15} />
+          <BackButton onClick={() => navigate("/instructor/dashboard")} className="mb-6">
             Back to Dashboard
-          </button>
+          </BackButton>
 
           <motion.div
             initial={{ opacity: 0, y: 12 }}
@@ -146,7 +100,7 @@ const InstructorClassroom = () => {
                       <BookOpen size={13} />{classroom.assignments?.length ?? 0} assignments
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <Calendar size={13} />Created {fmtDate(classroom.created_at)}
+                      <Calendar size={13} />Created {formatDay(classroom.created_at)}
                     </span>
                   </div>
                 </div>
@@ -190,18 +144,15 @@ const InstructorClassroom = () => {
           </TabsList>
 
           <TabsContent value="assignments" className="mt-0">
-            <AssignmentsTab
-              classroom={classroom}
-              onAssignmentDeleted={handleAssignmentDeleted}
-            />
+            <AssignmentsTab classroom={classroom} />
           </TabsContent>
 
           <TabsContent value="quizzes" className="mt-0">
-            <QuizzesTab classroomId={parseInt(classroomId!, 10)} />
+            <QuizzesTab classroomId={classroomId} />
           </TabsContent>
 
           <TabsContent value="students" className="mt-0">
-            <StudentsTab students={students} classroomId={parseInt(classroomId!, 10)} onImported={loadClassroom} />
+            <StudentsTab students={classroom.students ?? []} classroomId={classroomId} />
           </TabsContent>
 
           <TabsContent value="groups" className="mt-0">

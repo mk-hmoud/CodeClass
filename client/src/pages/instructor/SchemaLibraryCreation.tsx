@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -12,11 +13,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { ArrowLeft, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import AssignmentCodeEditor from "@/components/editors/AssignmentCodeEditor";
+import { apiErrorMessage } from "@/lib/apiError";
 import { createSchemaLibrary } from "@/services/SchemaLibraryService";
 
 const formSchema = z.object({
@@ -45,21 +47,16 @@ const SchemaLibraryCreation = () => {
       toast.success(`Schema library "${data.name}" created successfully`);
       navigate("/instructor/dashboard");
     } catch (error) {
-      console.error("Error creating schema library:", error);
-      toast.error("Error creating schema library");
+      toast.error(apiErrorMessage(error, "Could not create the schema library"));
     }
   };
 
   return (
     <div className="max-w-5xl mx-auto px-6 py-8">
       <div className="mb-8">
-        <button
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
-          onClick={() => navigate("/instructor/dashboard")}
-        >
-          <ArrowLeft size={15} />
+        <BackButton onClick={() => navigate("/instructor/dashboard")} className="mb-6">
           Back to Dashboard
-        </button>
+        </BackButton>
         <h1 className="text-2xl font-bold">Create Schema Library</h1>
         <p className="text-muted-foreground text-sm mt-1">
           Write reusable setup SQL (schema + seed data) once, then reuse it

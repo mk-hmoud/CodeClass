@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,13 +13,13 @@ import {
 import { ClipboardCheck, History } from "lucide-react";
 import { toast } from "sonner";
 import { localDateIso } from "@/lib/localDate";
-import { getGroups } from "@/services/GroupService";
+import { apiErrorMessage } from "@/lib/apiError";
+import LoadError from "@/components/LoadError";
+import { keys, useGroups, useLabSessions, useReload } from "@/hooks/queries";
 import {
   findOrCreateSession,
   saveAttendance,
-  listSessions,
 } from "@/services/AttendanceService";
-import { LabGroup } from "@/types/Group";
 import { LabSession, AttendanceStatus } from "@/types/Attendance";
 
 interface Props {
@@ -35,32 +35,17 @@ const STATUS_OPTIONS: { value: AttendanceStatus; label: string; color: string }[
 ];
 
 const AttendanceTab: React.FC<Props> = ({ classroomId }) => {
-  const [groups, setGroups] = useState<LabGroup[]>([]);
+  const groups = useGroups(classroomId, "Failed to load lab groups").data ?? [];
+  const reload = useReload();
   const [groupValue, setGroupValue] = useState<string>(WHOLE_CLASSROOM_VALUE);
   const [date, setDate] = useState(() => localDateIso());
   const [session, setSession] = useState<LabSession | null>(null);
   const [statuses, setStatuses] = useState<Record<number, AttendanceStatus | null>>({});
   const [loading, setLoading] = useState(false);
-  const [history, setHistory] = useState<LabSession[]>([]);
-
-  useEffect(() => {
-    getGroups(classroomId).then(setGroups).catch(() => toast.error("Failed to load lab groups"));
-  }, [classroomId]);
 
   const selectedGroupId = groupValue === WHOLE_CLASSROOM_VALUE ? null : Number(groupValue);
-
-  const loadHistory = async () => {
-    try {
-      setHistory(await listSessions(classroomId, selectedGroupId ?? undefined));
-    } catch {
-      toast.error("Failed to load past sessions");
-    }
-  };
-
-  useEffect(() => {
-    loadHistory();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classroomId, groupValue]);
+  const history = useLabSessions(classroomId, selectedGroupId ?? undefined);
+  const reloadHistory = () => void reload(keys.labSessions(classroomId));
 
   const loadSession = async (targetDate: string) => {
     setLoading(true);
@@ -72,8 +57,9 @@ const AttendanceTab: React.FC<Props> = ({ classroomId }) => {
         initial[entry.studentId] = entry.status;
       });
       setStatuses(initial);
+      reloadHistory();
     } catch (error) {
-      toast.error("Failed to load attendance session");
+      toast.error(apiErrorMessage(error, "Failed to load attendance session"));
     } finally {
       setLoading(false);
     }
@@ -92,11 +78,14 @@ const AttendanceTab: React.FC<Props> = ({ classroomId }) => {
     try {
       await saveAttendance(session.sessionId, records);
       toast.success("Attendance saved");
-      loadHistory();
+      reloadHistory();
     } catch (error) {
-      toast.error("Failed to save attendance");
+      toast.error(apiErrorMessage(error, "Failed to save attendance"));
     }
   };
+
+  // Of the session on screen; another group may be selected for the next one.
+  const sessionGroup = groups.find((g) => g.groupId === session?.groupId);
 
   return (
     <div className="space-y-5">
@@ -149,9 +138,7 @@ const AttendanceTab: React.FC<Props> = ({ classroomId }) => {
             <div className="flex items-center justify-between">
               <h3 className="font-medium">
                 Roster — {session.sessionDate}
-                {selectedGroupId && groups.find((g) => g.groupId === selectedGroupId)
-                  ? ` (${groups.find((g) => g.groupId === selectedGroupId)?.name})`
-                  : ""}
+                {sessionGroup ? ` (${sessionGroup.name})` : ""}
               </h3>
               <Button size="sm" onClick={handleSave}>
                 Save Attendance
@@ -198,14 +185,18 @@ const AttendanceTab: React.FC<Props> = ({ classroomId }) => {
         </Card>
       )}
 
-      {history.length > 0 && (
+      {!history.data && history.error && (
+        <LoadError what="the past sessions" error={history.error} onRetry={history.refetch} />
+      )}
+
+      {history.data && history.data.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-sm font-medium flex items-center gap-2 text-muted-foreground">
             <History size={14} />
             Past sessions
           </h3>
           <div className="flex flex-wrap gap-2">
-            {history.map((s) => (
+            {history.data.map((s) => (
               <button
                 key={s.sessionId}
                 onClick={() => {

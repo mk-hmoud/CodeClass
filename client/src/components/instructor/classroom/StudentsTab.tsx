@@ -14,7 +14,11 @@ import {
 import { Mail, Search, Users, Upload, Download, UserPlus, KeyRound, Copy } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { parseRosterCsv, credentialsCsv, downloadCsv, RosterRow } from "@/lib/roster";
+import { readRoster, credentialsCsv, downloadCsv, RosterRow } from "@/lib/roster";
+import { colorFor } from "@/lib/colors";
+import { formatDay } from "@/lib/dates";
+import { keys, useReload } from "@/hooks/queries";
+import { ClassroomStudent } from "@/types/Classroom";
 import { importClassroomStudents, resetClassroomStudentPassword, ImportStudentsResult } from "@/services/ClassroomService";
 
 const copyToClipboard = (text: string, label = "Copied") => {
@@ -24,30 +28,15 @@ const copyToClipboard = (text: string, label = "Copied") => {
   );
 };
 
-interface Student {
-  id: string;
-  name: string;
-  email: string;
-  enrolledAt: string;
-}
-
 interface Props {
-  students: Student[];
-  classroomId?: number;
-  /** Called after a successful import so the parent can reload the roster. */
-  onImported?: () => void;
-  formatDate?: (date: string) => string;
+  students: ClassroomStudent[];
+  classroomId: number;
 }
-
-const fmtDate = (d: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(d));
 
 const initial = (name: string) => name.split(" ").map(p => p[0]).slice(0, 2).join("").toUpperCase();
 
-const AVATAR_COLORS = ["#3b82f6", "#8b5cf6", "#10b981", "#f59e0b", "#ef4444", "#06b6d4", "#6366f1", "#f97316"];
-const avatarColor = (email: string) => AVATAR_COLORS[email.charCodeAt(0) % AVATAR_COLORS.length];
-
-const StudentsTab: React.FC<Props> = ({ students, classroomId, onImported, formatDate = fmtDate }) => {
+const StudentsTab: React.FC<Props> = ({ students, classroomId }) => {
+  const reload = useReload();
   const [search, setSearch] = useState("");
 
   // ── Import students ─────────────────────────────────────────────────────
@@ -70,25 +59,18 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId, onImported, forma
   const singleValid =
     single.first_name.trim() !== "" && single.last_name.trim() !== "" && single.student_number.trim() !== "";
 
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const parsed = parseRosterCsv(ev.target?.result as string);
-      if (parsed === null || parsed.length === 0) {
-        toast.error("Invalid CSV. Header must include: first_name, last_name, student_number");
-        return;
-      }
-      setRows(parsed);
-      setResult(null);
-    };
-    reader.readAsText(file);
-    if (fileRef.current) fileRef.current.value = "";
+    const roster = await readRoster(file);
+    input.value = "";
+    if (!roster) return;
+    setRows(roster);
+    setResult(null);
   };
 
   const runImport = async () => {
-    if (!classroomId) return;
     const payload =
       mode === "csv"
         ? (rows ?? []).map((r) => ({ first_name: r.first_name, last_name: r.last_name, student_number: r.student_number }))
@@ -99,10 +81,9 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId, onImported, forma
       const res = await importClassroomStudents(classroomId, payload);
       setResult(res);
       toast.success(`Created ${res.createdCount} account${res.createdCount === 1 ? "" : "s"}, enrolled ${res.newlyEnrolled}`);
-      onImported?.();
+      await reload(keys.classrooms);
     } catch (err) {
-      const e = err as { response?: { data?: { message?: string } } };
-      toast.error(apiErrorMessage(e, "Failed to add students"));
+      toast.error(apiErrorMessage(err, "Failed to add students"));
     } finally {
       setImporting(false);
     }
@@ -114,25 +95,24 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId, onImported, forma
   };
 
   // ── Reset a student's password ──────────────────────────────────────────
-  const [resetTarget, setResetTarget] = useState<Student | null>(null);
+  const [resetTarget, setResetTarget] = useState<ClassroomStudent | null>(null);
   const [resetting, setResetting] = useState(false);
   const [newPassword, setNewPassword] = useState<string | null>(null);
 
-  const openReset = (s: Student) => {
+  const openReset = (s: ClassroomStudent) => {
     setResetTarget(s);
     setNewPassword(null);
   };
 
   const runReset = async () => {
-    if (!resetTarget || !classroomId) return;
+    if (!resetTarget) return;
     setResetting(true);
     try {
       const res = await resetClassroomStudentPassword(classroomId, resetTarget.email);
       setNewPassword(res.password);
       toast.success("New password issued");
     } catch (err) {
-      const e = err as { response?: { data?: { message?: string } } };
-      toast.error(apiErrorMessage(e, "Failed to reset the password"));
+      toast.error(apiErrorMessage(err, "Failed to reset the password"));
     } finally {
       setResetting(false);
     }
@@ -162,12 +142,10 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId, onImported, forma
               className="pl-8 h-8 text-sm"
             />
           </div>
-          {classroomId != null && (
-            <Button size="sm" className="gap-1.5" onClick={openImport}>
-              <UserPlus size={14} />
-              Add Students
-            </Button>
-          )}
+          <Button size="sm" className="gap-1.5" onClick={openImport}>
+            <UserPlus size={14} />
+            Add Students
+          </Button>
         </div>
       </div>
 
@@ -180,10 +158,10 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId, onImported, forma
           </div>
 
           {filtered.map((s, i) => {
-            const color = avatarColor(s.email);
+            const color = colorFor(s.student_id);
             return (
               <motion.div
-                key={s.id}
+                key={s.student_id}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: i * 0.03 }}
@@ -206,21 +184,19 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId, onImported, forma
                         <Mail size={13} />
                       </Button>
                     </a>
-                    {classroomId != null && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                        title="Reset password"
-                        onClick={() => openReset(s)}
-                      >
-                        <KeyRound size={13} />
-                      </Button>
-                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                      title="Reset password"
+                      onClick={() => openReset(s)}
+                    >
+                      <KeyRound size={13} />
+                    </Button>
                   </div>
                 </div>
 
-                <span className="text-xs text-muted-foreground">Joined {formatDate(s.enrolledAt)}</span>
+                <span className="text-xs text-muted-foreground">Joined {formatDay(s.enrollment_date)}</span>
               </motion.div>
             );
           })}
@@ -239,12 +215,10 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId, onImported, forma
             <>
               <p className="font-medium mb-1">No students enrolled</p>
               <p className="text-sm text-muted-foreground mb-4">Import your roster to create accounts and enroll everyone, or share the class code.</p>
-              {classroomId != null && (
-                <Button className="gap-1.5" onClick={openImport}>
-                  <UserPlus size={15} />
-                  Add Students
-                </Button>
-              )}
+              <Button className="gap-1.5" onClick={openImport}>
+                <UserPlus size={15} />
+                Add Students
+              </Button>
             </>
           )}
         </div>

@@ -1,6 +1,7 @@
+import BackButton from "@/components/BackButton";
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Check, X, Clock, Code, FileText, Image as ImageIcon, ZoomIn, Download } from "lucide-react";
+import { Check, X, Clock, Code, FileText, Image as ImageIcon, ZoomIn, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { useForm } from "react-hook-form";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/apiError";
+import { formatDateTime } from "@/lib/dates";
 import { TestResult } from "@/types/TestCase";
 import { FullSubmission } from "@/types/Submission";
 import { updateManualGrade } from "@/services/GradesService";
@@ -305,13 +307,9 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <button
-        className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-        onClick={onBack}
-      >
-        <ArrowLeft size={15} />
+      <BackButton onClick={onBack}>
         Back to Submissions
-      </button>
+      </BackButton>
 
       <div className="flex items-center gap-2 mb-2">
         <h2 className="text-lg font-bold">Submission Details</h2>
@@ -334,7 +332,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
               </div>
             </div>
             <div className="text-right space-y-1">
-              <p className="text-xs text-muted-foreground">{new Date(submission.submittedAt).toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground">{formatDateTime(submission.submittedAt)}</p>
               <div className="flex items-center justify-end gap-2">
                 <Badge className={statusMeta.className}>{statusMeta.label}</Badge>
                 {submission.gradingStatus === "graded" && submission.finalScore != null && (

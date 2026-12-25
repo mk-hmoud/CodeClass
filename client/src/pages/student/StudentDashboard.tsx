@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,45 +13,16 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { UpcomingDeadline } from "@/types/Assignment";
 import { Classroom } from "@/types/Classroom";
-import { getClassrooms, joinClassroom } from "@/services/ClassroomService";
-import { getUpcomingDeadlines } from "@/services/AssignmentService";
+import { joinClassroom } from "@/services/ClassroomService";
+import { keys, useClassrooms, useReload, useUpcomingDeadlines } from "@/hooks/queries";
+import { colorFor } from "@/lib/colors";
+import { greeting, hoursUntil, timeAgo } from "@/lib/dates";
 import { CodeDraft, getAllCodeDrafts } from "@/utils/CodeDraftManager";
 import { apiErrorMessage } from "@/lib/apiError";
 import LoadError from "@/components/LoadError";
 import { getCurrentUser } from "@/services/AuthService";
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
-
-// ── Accent palette for classroom cards ───────────────────────────────────────
-const ACCENTS = [
-  { color: "#3b82f6", name: "blue" },
-  { color: "#8b5cf6", name: "violet" },
-  { color: "#10b981", name: "emerald" },
-  { color: "#f59e0b", name: "amber" },
-  { color: "#ef4444", name: "rose" },
-  { color: "#06b6d4", name: "cyan" },
-  { color: "#6366f1", name: "indigo" },
-  { color: "#f97316", name: "orange" },
-];
-
-const getAccent = (id: number) => ACCENTS[id % ACCENTS.length];
-
-const getGreeting = () => {
-  const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
-};
-
-const timeAgo = (iso: string) => {
-  const diff = Date.now() - new Date(iso).getTime();
-  const m = Math.floor(diff / 60000);
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
-};
 
 const fadeUp = {
   hidden: { opacity: 0, y: 16 },
@@ -74,7 +45,7 @@ const StatCard = ({ icon: Icon, label, value, color, custom }: { icon: LucideIco
 
 // ── Classroom card ────────────────────────────────────────────────────────────
 const ClassroomCard = ({ classroom, index, onClick }: { classroom: Classroom; index: number; onClick: () => void }) => {
-  const accent = getAccent(classroom.id);
+  const accent = colorFor(classroom.id);
   const pending = Number(classroom.uncompletedAssignments ?? 0);
   const completion = classroom.completion ?? 0;
 
@@ -83,14 +54,14 @@ const ClassroomCard = ({ classroom, index, onClick }: { classroom: Classroom; in
       onClick={onClick}
       whileHover={{ y: -2, boxShadow: "0 4px 12px hsl(var(--foreground) / 0.08)", transition: { type: "tween", duration: 0.15 } }}
       className="group relative bg-card border border-border rounded-xl overflow-hidden cursor-pointer"
-      style={{ borderLeftWidth: 4, borderLeftColor: accent.color }}
+      style={{ borderLeftWidth: 4, borderLeftColor: accent }}
     >
       <div className="p-5">
         {/* Header */}
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold shrink-0"
-              style={{ backgroundColor: accent.color + "18", color: accent.color }}>
+              style={{ backgroundColor: accent + "18", color: accent }}>
               {classroom.name.charAt(0).toUpperCase()}
             </div>
             <div>
@@ -112,11 +83,11 @@ const ClassroomCard = ({ classroom, index, onClick }: { classroom: Classroom; in
         <div className="mb-3">
           <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
             <span>Progress</span>
-            <span className="font-medium" style={{ color: accent.color }}>{completion}%</span>
+            <span className="font-medium" style={{ color: accent }}>{completion}%</span>
           </div>
           <div className="h-1.5 rounded-full bg-muted overflow-hidden">
             <div className="h-full rounded-full transition-all duration-500"
-              style={{ width: `${completion}%`, backgroundColor: accent.color }} />
+              style={{ width: `${completion}%`, backgroundColor: accent }} />
           </div>
         </div>
 
@@ -130,8 +101,8 @@ const ClassroomCard = ({ classroom, index, onClick }: { classroom: Classroom; in
 
       {/* Footer */}
       <div className="px-5 py-3 border-t border-border bg-muted/20 flex items-center justify-between">
-        <span className="text-xs font-medium" style={{ color: accent.color }}>Open classroom</span>
-        <ChevronRight size={14} className="text-muted-foreground group-hover:translate-x-0.5 transition-transform" style={{ color: accent.color }} />
+        <span className="text-xs font-medium" style={{ color: accent }}>Open classroom</span>
+        <ChevronRight size={14} className="text-muted-foreground group-hover:translate-x-0.5 transition-transform" style={{ color: accent }} />
       </div>
     </motion.div>
   );
@@ -143,28 +114,16 @@ const StudentDashboard = () => {
   const { user } = getCurrentUser();
   const displayName = user?.first_name || user?.name?.split(' ')[0] || "there";
 
-  const [classrooms, setClassrooms] = useState<Classroom[]>([]);
-  const [deadlines, setDeadlines] = useState<UpcomingDeadline[]>([]);
-  const [drafts, setDrafts] = useState<CodeDraft[]>([]);
+  const classroomsQuery = useClassrooms();
+  const deadlinesQuery = useUpcomingDeadlines(48);
+  const classrooms = classroomsQuery.data ?? [];
+  const deadlines = deadlinesQuery.data ?? [];
+  const reload = useReload();
+  const load = () => void reload(keys.classrooms, keys.deadlines);
+  const [drafts] = useState<CodeDraft[]>(getAllCodeDrafts);
   const [classCode, setClassCode] = useState("");
   const [joinOpen, setJoinOpen] = useState(false);
   const [joining, setJoining] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [classroomsFailed, setClassroomsFailed] = useState(false);
-  const [deadlinesFailed, setDeadlinesFailed] = useState(false);
-
-  const load = () => {
-    setLoading(true);
-    Promise.all([
-      getClassrooms().then((c) => { setClassrooms(c); setClassroomsFailed(false); }).catch(() => setClassroomsFailed(true)),
-      getUpcomingDeadlines(48).then((d) => { setDeadlines(d); setDeadlinesFailed(false); }).catch(() => setDeadlinesFailed(true)),
-    ]).finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    load();
-    setDrafts(getAllCodeDrafts());
-  }, []);
 
   const totalPending = classrooms.reduce((s, c) => s + Number(c.uncompletedAssignments ?? 0), 0);
 
@@ -182,7 +141,7 @@ const StudentDashboard = () => {
   };
 
   const urgencyColor = (due: string) => {
-    const h = (new Date(due).getTime() - Date.now()) / 3600000;
+    const h = hoursUntil(due);
     if (h < 0) return { bg: "bg-destructive/10", text: "text-destructive", label: "Overdue" };
     if (h < 6) return { bg: "bg-destructive/10", text: "text-destructive", label: `${Math.round(h)}h left` };
     if (h < 24) return { bg: "bg-warning/10", text: "text-warning", label: `${Math.round(h)}h left` };
@@ -198,10 +157,10 @@ const StudentDashboard = () => {
           className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/8 via-primary/4 to-transparent p-8">
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <p className="text-sm font-medium text-primary mb-1">{getGreeting()} 👋</p>
+              <p className="text-sm font-medium text-primary mb-1">{greeting()} 👋</p>
               <h1 className="text-3xl font-bold tracking-tight mb-2">{displayName}</h1>
               <p className="text-muted-foreground text-sm">
-                {loading || classroomsFailed ? null : totalPending > 0
+                {!classroomsQuery.data ? null : totalPending > 0
                   ? <>You have <span className="font-semibold text-foreground">{totalPending}</span> pending assignment{totalPending !== 1 ? "s" : ""} across <span className="font-semibold text-foreground">{classrooms.length}</span> classroom{classrooms.length !== 1 ? "s" : ""}.</>
                   : <>All caught up! Enrolled in <span className="font-semibold text-foreground">{classrooms.length}</span> classroom{classrooms.length !== 1 ? "s" : ""}.</>
                 }
@@ -253,14 +212,14 @@ const StudentDashboard = () => {
               <span className="text-xs text-muted-foreground">{classrooms.length} enrolled</span>
             </div>
 
-            {loading ? (
+            {classroomsQuery.isPending ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[0, 1, 2].map((i) => (
                   <div key={i} className="h-40 rounded-xl bg-muted/40 animate-pulse border border-border" />
                 ))}
               </div>
-            ) : classroomsFailed ? (
-              <LoadError what="your classrooms" onRetry={load} />
+            ) : !classroomsQuery.data ? (
+              <LoadError what="your classrooms" error={classroomsQuery.error} onRetry={load} />
             ) : classrooms.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-16 text-center">
                 <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mb-4">
@@ -294,10 +253,10 @@ const StudentDashboard = () => {
                 <span className="text-xs text-muted-foreground">Next 48h</span>
               </div>
               <div className="space-y-2">
-                {loading ? (
+                {deadlinesQuery.isPending ? (
                   <div className="h-24 rounded-xl bg-muted/40 animate-pulse border border-border" />
-                ) : deadlinesFailed ? (
-                  <LoadError what="your deadlines" onRetry={load} />
+                ) : !deadlinesQuery.data ? (
+                  <LoadError what="your deadlines" error={deadlinesQuery.error} onRetry={load} />
                 ) : deadlines.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-border p-6 text-center">
                     <CheckCircle size={24} className="mx-auto mb-2 text-success opacity-60" />

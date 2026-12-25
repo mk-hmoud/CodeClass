@@ -240,6 +240,19 @@ describe('grading by hand', () => {
   });
 });
 
+it('names and writes the dates of an assignment the same way on every page', async () => {
+  const f = await createAssignment();
+  const student = tokenFor('student', f.student);
+  const instructor = tokenFor('instructor', f.instructor);
+  const { due_date, publish_date } = await one(`SELECT due_date, publish_date FROM assignments WHERE assignment_id = $1`, [f.assignmentId]);
+  const dates = { dueDate: due_date.toISOString(), publishDate: publish_date.toISOString() };
+  for (const token of [student, instructor]) {
+    expect((await call('GET', `/api/assignments/${f.assignmentId}`, token)).json().data.assignment).toMatchObject(dates);
+    expect((await call('GET', `/api/classrooms/${f.classroomId}`, token)).json().data.assignments[0]).toMatchObject(dates);
+  }
+  expect((await call('GET', '/api/assignments/upcoming-deadlines?hours=48', student)).json().data[0].dueDate).toBe(dates.dueDate);
+});
+
 describe('private tests never reach a student', () => {
   // The default fixture has public tests in0/out0 and in1/out1. The private one
   // gets values that cannot appear anywhere by accident.

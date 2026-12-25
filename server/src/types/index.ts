@@ -146,8 +146,8 @@ export interface Assignment {
   grading_method: "Manual" | "Automatic" | "Hybrid";
   max_submissions?: number;
   assigned_at: Date;
-  publish_date?: Date;
-  due_date?: Date;
+  publishDate?: Date;
+  dueDate?: Date;
   status: AssignmentStatus;
   languages?: AssignmentLanguage[];
   submissions?: number;

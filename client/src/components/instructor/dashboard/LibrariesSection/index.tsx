@@ -4,7 +4,8 @@ import LibraryList from "./LibraryList";
 import { Library as LibraryIcon, ChevronDown, ChevronUp, Plus } from "lucide-react";
 import LibraryDetailDialog from "./LibraryDetailDialog";
 import { Library } from "@/types/Library";
-import { useLibraries } from "@/hooks/use-libraries";
+import { useOwnLibraries } from "@/hooks/ownLists";
+import { apiErrorMessage } from "@/lib/apiError";
 import { getLibraryById } from "@/services/LibraryService";
 import { useNavigate } from "react-router-dom";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
@@ -13,7 +14,7 @@ import { toast } from "sonner";
 
 const LibrariesSection = () => {
   const navigate = useNavigate();
-  const { libraries, loading, error, reload, update, remove } = useLibraries();
+  const { items: libraries, loading, error, retry, update, remove } = useOwnLibraries();
   const [showLibraries, setShowLibraries] = useState(true);
   const [currentLibrary, setCurrentLibrary] = useState<Library | null>(null);
   const [deleteLibraryDialogOpen, setDeleteLibraryDialogOpen] = useState(false);
@@ -35,8 +36,7 @@ const LibrariesSection = () => {
       setIsEditing(editing);
       setDialogOpen(true);
     } catch (error) {
-      console.error("Error fetching library details:", error);
-      toast.error("Failed to load library details");
+      toast.error(apiErrorMessage(error, "Failed to load library details"));
     }
   };
 
@@ -55,22 +55,13 @@ const LibrariesSection = () => {
   };
 
   const handleSaveLibrary = async (editedLibrary: Library) => {
-    try {
-      await update(editedLibrary);
-      setDialogOpen(false);
-    } catch (error) {
-      console.error("Error updating library:", error);
-    }
+    if (await update(editedLibrary)) setDialogOpen(false);
   };
 
   const handleDeleteLibrary = async () => {
-    try {
-      if (currentLibrary?.libraryId) {
-        await remove(currentLibrary.libraryId);
-      }
+    if (currentLibrary && await remove(currentLibrary.libraryId)) {
       setDeleteLibraryDialogOpen(false);
-    } catch (error) {
-      console.error("Error deleting library:", error);
+      setDialogOpen(false);
     }
   };
 
@@ -98,7 +89,7 @@ const LibrariesSection = () => {
       </div>
 
       {loading && <div className="text-center py-8">Loading...</div>}
-      {error && !loading && <LoadError what="your code libraries" onRetry={reload} />}
+      {error && !loading && <LoadError what="your code libraries" error={error} onRetry={retry} />}
 
       {showLibraries && libraries.length > 0 && (
         <LibraryList

@@ -6,7 +6,15 @@ const createProblem = vi.hoisted(() => vi.fn());
 vi.mock("@/services/ProblemService", () => ({ createProblem, generateProblemSet: vi.fn(), generateProblemDraft: vi.fn(), getAiStatus: async () => false }));
 vi.mock("@/services/ClassroomService", () => ({ getClassrooms: async () => [] }));
 
+import { QueryClientProvider } from "@tanstack/react-query";
+import { makeQueryClient } from "@/lib/queryClient";
 import ProblemSetCreation from "./ProblemSetCreation";
+
+const open = () => render(
+  <QueryClientProvider client={makeQueryClient()}>
+    <MemoryRouter initialEntries={["/?mode=import"]}><ProblemSetCreation /></MemoryRouter>
+  </QueryClientProvider>
+);
 
 const problems = ["One", "Two", "Three"].map((title) => ({
   title, description: "d", testCases: [{ input: "1", expectedOutput: "1", isPublic: true }],
@@ -18,7 +26,7 @@ it("saves only the missing problems when saving is tried again", async () => {
     .mockImplementationOnce(async () => ({ problemId: ++id }))
     .mockRejectedValueOnce(new Error("Network Error"))
     .mockImplementation(async () => ({ problemId: ++id }));
-  render(<MemoryRouter initialEntries={["/?mode=import"]}><ProblemSetCreation /></MemoryRouter>);
+  open();
   fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: JSON.stringify({ problems }) } });
   fireEvent.click(screen.getByRole("button", { name: /load problems/i }));
   fireEvent.click(await screen.findByRole("button", { name: /save all 3/i }));
@@ -30,7 +38,7 @@ it("saves only the missing problems when saving is tried again", async () => {
 
 it("stores a SQL set as text, the only kinds the server knows being text and image", async () => {
   createProblem.mockReset().mockResolvedValue({ problemId: 1 });
-  render(<MemoryRouter initialEntries={["/?mode=import"]}><ProblemSetCreation /></MemoryRouter>);
+  open();
   const sql = problems.map((p) => ({ ...p, outputType: "sql" }));
   fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: JSON.stringify({ problems: sql }) } });
   fireEvent.click(screen.getByRole("button", { name: /load problems/i }));

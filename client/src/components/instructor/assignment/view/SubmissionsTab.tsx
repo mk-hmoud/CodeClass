@@ -7,9 +7,6 @@ interface SubmissionsTabProps {
   submissions: FullSubmission[];
   /** Hands a confirmed grade up so the owner of `submissions` can patch it. */
   onGraded: (update: GradedSubmission) => void;
-  formatDate: (dateString: string | null) => string;
-  assignmentTitle?: string;
-  assignmentDescription?: string;
   assignmentScore: number;
   gradingType: "Automatic" | "Manual" | "Hybrid";
 }
@@ -17,9 +14,6 @@ interface SubmissionsTabProps {
 const SubmissionsTab: React.FC<SubmissionsTabProps> = ({
   submissions,
   onGraded,
-  formatDate,
-  assignmentTitle = "Assignment",
-  assignmentDescription,
   assignmentScore,
   gradingType = "Automatic",
 }) => {

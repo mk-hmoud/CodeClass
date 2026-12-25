@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Plus, Eye, MoreHorizontal, Trash2, Globe, EyeOff, Pencil } from "lucide-react";
+import { formatDay } from "@/lib/dates";
 import { toast } from "sonner";
 import { getQuizzesByClassroom, deleteQuiz, togglePublishQuiz } from "@/services/QuizService";
 import { QuizListItem } from "@/types/Quiz";
@@ -68,15 +69,6 @@ const QuizzesTab: React.FC<QuizzesTabProps> = ({ classroomId }) => {
     } catch {
       toast.error("Failed to update publish status");
     }
-  };
-
-  const formatDate = (dateStr?: string | null) => {
-    if (!dateStr) return null;
-    return new Date(dateStr).toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
   };
 
   const getStatusBadge = (quiz: QuizListItem) => {
@@ -145,7 +137,7 @@ const QuizzesTab: React.FC<QuizzesTabProps> = ({ classroomId }) => {
                     <TableCell>
                       {quiz.startDate || quiz.endDate ? (
                         <span className="text-sm">
-                          {formatDate(quiz.startDate) ?? "—"} → {formatDate(quiz.endDate) ?? "—"}
+                          {formatDay(quiz.startDate) ?? "—"} → {formatDay(quiz.endDate) ?? "—"}
                         </span>
                       ) : (
                         <span className="text-muted-foreground italic text-sm">No window</span>

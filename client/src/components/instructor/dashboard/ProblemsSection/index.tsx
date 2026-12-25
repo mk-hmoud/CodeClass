@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from "react";
-import { apiErrorMessage } from "@/lib/apiError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ProblemList from "./ProblemList";
@@ -7,16 +6,13 @@ import { Book, ChevronDown, ChevronUp, Plus, Search, Wand2, Upload, FolderOpen, 
 import ProblemDetailDialog from "./ProblemDetailDialog";
 import ManageCollectionsDialog from "./ManageCollectionsDialog";
 import { Problem } from "../../../../types/Problem";
-import { useProblems } from "@/hooks/use-problems";
-import { useCollections } from "@/hooks/use-collections";
-import { addProblemsToCollection, removeProblemsFromCollection } from "@/services/CollectionService";
+import { useOwnCollections, useOwnProblems } from "@/hooks/ownLists";
 import { useNavigate } from "react-router-dom";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import LoadError from "@/components/LoadError";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { toast } from "sonner";
 
 interface ProblemsSectionProps {
   activeTab: string;
@@ -34,8 +30,7 @@ const Chip = ({ active, onClick, children }: { active: boolean; onClick: () => v
 
 const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
   const navigate = useNavigate();
-  const { problems, setProblems, loading, error, reload, update, remove } =
-    useProblems();
+  const { items: problems, loading, error, retry, update, remove } = useOwnProblems();
   const [showProblems, setShowProblems] = useState(true);
   const [currentProblem, setCurrentProblem] = useState<Problem | null>(null);
   const [deleteProblemDialogOpen, setDeleteProblemDialogOpen] = useState(false);
@@ -45,8 +40,8 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
   const [runtime, setRuntime] = useState<string | null>(null);
 
   // Collections
-  const { collections, refresh: refreshCollections, create, rename, remove: removeCollection } = useCollections();
-  const [collectionFilter, setCollectionFilter] = useState<number | "all" | "uncat">("all");
+  const { collections, create, rename, remove: removeCollection, putIn, takeOut } = useOwnCollections();
+  const [chosenFilter, setCollectionFilter] = useState<number | "all" | "uncat">("all");
   const [manageOpen, setManageOpen] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -54,6 +49,8 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
     () => new Map(collections.map((c) => [c.collectionId, c.name])),
     [collections]
   );
+  // The chosen collection may have been deleted since.
+  const collectionFilter = typeof chosenFilter === "number" && !collectionsById.has(chosenFilter) ? "all" : chosenFilter;
 
   const hasSystems = useMemo(() => problems.some((p) => p.runtime === "systems"), [problems]);
 
@@ -82,31 +79,10 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
 
   const exitSelectMode = () => { setSelectMode(false); setSelectedIds(new Set()); };
 
-  // Add/remove the current selection to/from a collection, patching the in-memory
-  // problems so badges + the collection filter update without a refetch.
   const applyMembership = async (collectionId: number, add: boolean) => {
-    const ids = [...selectedIds];
-    if (ids.length === 0) return;
-    try {
-      if (add) await addProblemsToCollection(collectionId, ids);
-      else await removeProblemsFromCollection(collectionId, ids);
-      const idSet = new Set(ids);
-      setProblems((prev) =>
-        prev.map((p) => {
-          if (!idSet.has(p.problemId)) return p;
-          const cur = new Set(p.collectionIds ?? []);
-          if (add) cur.add(collectionId);
-          else cur.delete(collectionId);
-          return { ...p, collectionIds: [...cur] };
-        })
-      );
-      refreshCollections();
-      const name = collectionsById.get(collectionId) ?? "collection";
-      toast.success(`${add ? "Added" : "Removed"} ${ids.length} problem${ids.length === 1 ? "" : "s"} ${add ? "to" : "from"} "${name}"`);
-      exitSelectMode();
-    } catch (err) {
-      toast.error(apiErrorMessage(err, "Failed to update collection"));
-    }
+    if (selectedIds.size === 0) return;
+    const name = collectionsById.get(collectionId) ?? "collection";
+    if (await (add ? putIn : takeOut)(collectionId, name, [...selectedIds])) exitSelectMode();
   };
 
   const toggleProblemsSection = () => {
@@ -136,22 +112,13 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
   };
 
   const handleSaveProblem = async (editedProblem: Problem) => {
-    try {
-      await update(editedProblem);
-      setDialogOpen(false);
-    } catch (error) {
-      console.error("Error updating problem:", error);
-    }
+    if (await update(editedProblem)) setDialogOpen(false);
   };
 
   const handleDeleteProblem = async () => {
-    try {
-      if (currentProblem?.problemId) {
-        await remove(currentProblem.problemId as number);
-      }
+    if (currentProblem && await remove(currentProblem.problemId)) {
       setDeleteProblemDialogOpen(false);
-    } catch (error) {
-      console.error("Error deleting problem:", error);
+      setDialogOpen(false);
     }
   };
 
@@ -193,7 +160,7 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
       </div>
 
       {loading && <div className="text-center py-8">Loading...</div>}
-      {error && !loading && <LoadError what="your problems" onRetry={reload} />}
+      {error && !loading && <LoadError what="your problems" error={error} onRetry={retry} />}
 
       {showProblems && problems.length > 0 && (
         <>

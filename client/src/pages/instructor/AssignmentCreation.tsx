@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
+import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { toast } from "sonner";
-import { ArrowLeft, Save, AlertCircle } from "lucide-react";
+import { Save, AlertCircle } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import BasicInfoSection from "@/components/instructor/assignment/creation/BasicInfoSection";
@@ -14,13 +15,15 @@ import ConfirmationDialog from "@/components/instructor/assignment/creation/Conf
 import { FormValues, formSchema } from "@/lib/assignmentUtils";
 import { createAssignment } from "@/services/AssignmentService";
 import { getProblems } from "@/services/ProblemService";
-import { getLanguages } from "@/services/LanguageService";
 import { AssignmentCreationData } from "@/types/Assignment";
-import { useQuery } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { apiErrorMessage } from "@/lib/apiError";
+import { keys, useLanguages } from "@/hooks/queries";
 
 const CreateAssignmentPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const client = useQueryClient();
   const { classroomId } = useParams<{ classroomId: string }>();
 
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
@@ -33,7 +36,7 @@ const CreateAssignmentPage: React.FC = () => {
   useEffect(() => {
     const ids = (location.state as { preselectedProblemIds?: number[] } | null)?.preselectedProblemIds;
     if (!ids?.length) return;
-    getProblems()
+    client.fetchQuery({ queryKey: keys.problems, queryFn: getProblems })
       .then((bank) => {
         const byId = new Map(bank.map((p) => [p.problemId, p]));
         const items: ProblemSetItem[] = ids
@@ -72,11 +75,7 @@ const CreateAssignmentPage: React.FC = () => {
   const watchEnableSubmissionAttempts = form.watch("enable_max_submissions");
   const watchPublishImmediately = form.watch("publish_immediately");
 
-  const { data: languages } = useQuery({
-    queryKey: ["programmingLanguages"],
-    queryFn: getLanguages,
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data: languages } = useLanguages();
 
   const primaryProblem = problemSet[0]?.problem ?? null;
   const singleProblem = problemSet.length === 1;
@@ -184,8 +183,7 @@ const CreateAssignmentPage: React.FC = () => {
       setShowConfirmDialog(false);
       navigate(`/instructor/classrooms/${classroomId}/view`);
     } catch (err) {
-      console.error(err);
-      toast.error("Error creating assignment");
+      toast.error(apiErrorMessage(err, "Could not create the assignment"));
     }
   };
 
@@ -193,13 +191,9 @@ const CreateAssignmentPage: React.FC = () => {
     <div className="flex-1 flex flex-col">
       <div className="border-b border-border bg-gradient-to-br from-background via-background to-muted/30">
         <div className="max-w-5xl mx-auto px-6 py-6">
-          <button
-            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-5"
-            onClick={() => navigate(`/instructor/classrooms/${classroomId}/view`)}
-          >
-            <ArrowLeft size={15} />
+          <BackButton onClick={() => navigate(`/instructor/classrooms/${classroomId}/view`)} className="mb-5">
             Back to Classroom
-          </button>
+          </BackButton>
           <h1 className="text-2xl font-bold">Create New Assignment</h1>
           <p className="text-muted-foreground text-sm mt-1">
             Add one or more problems, then set how the assignment is graded and scheduled.

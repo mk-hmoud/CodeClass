@@ -1,3 +1,5 @@
+import { toast } from "sonner";
+
 // Shared by the admin account import, admin classroom enrollment and the
 // instructor group-roster import: all three read the same roster CSV.
 // Bulk import derives each student's address this way (server
@@ -37,6 +39,15 @@ export const parseRosterCsv = (text: string): RosterRow[] | null => {
       return row as RosterRow;
     })
     .filter(r => r.first_name && r.last_name && r.student_number);
+};
+
+/** The students in a roster file the user picked. Tells the user what is wrong
+ *  with an unusable file, and gives null. */
+export const readRoster = async (file: File): Promise<RosterRow[] | null> => {
+  const rows = parseRosterCsv(await file.text().catch(() => ""));
+  if (rows === null) toast.error("Invalid CSV. The header must include: first_name,last_name,student_number");
+  else if (rows.length === 0) toast.error("No students found in the CSV");
+  return rows?.length ? rows : null;
 };
 
 /**

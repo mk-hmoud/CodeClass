@@ -2,6 +2,7 @@ import React from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle, XCircle, Trophy, Clock, Minus } from "lucide-react";
+import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
@@ -67,13 +68,9 @@ const QuizResultsPage: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col">
       <div className="max-w-3xl mx-auto w-full px-6 py-8">
-        <button
-          onClick={() => navigate(`/student/classrooms/${classroomId}/view`)}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8"
-        >
-          <ArrowLeft size={15} />
+        <BackButton onClick={() => navigate(`/student/classrooms/${classroomId}/view`)} className="mb-8">
           Back to Classroom
-        </button>
+        </BackButton>
 
         {/* Score hero */}
         <motion.div

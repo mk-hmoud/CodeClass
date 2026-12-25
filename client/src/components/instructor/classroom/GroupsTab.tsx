@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +24,6 @@ import LoadError from "@/components/LoadError";
 import { toast } from "sonner";
 import {
   createGroup,
-  getGroups,
   updateGroup,
   deleteGroup,
   setGroupRoster,
@@ -33,7 +32,9 @@ import {
 } from "@/services/GroupService";
 import { LabGroup } from "@/types/Group";
 import { ClassroomStudent } from "@/types/Classroom";
-import { parseRosterCsv, STUDENT_EMAIL_FOR } from "@/lib/roster";
+import { readRoster, STUDENT_EMAIL_FOR } from "@/lib/roster";
+import { apiErrorMessage } from "@/lib/apiError";
+import { keys, useGroups, useReload } from "@/hooks/queries";
 
 interface Props {
   classroomId: number;
@@ -72,9 +73,10 @@ const groupNumberOf = (name: string): number | null => {
 };
 
 const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
-  const [groups, setGroups] = useState<LabGroup[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const { data, isPending: loading, error, refetch } = useGroups(classroomId);
+  const groups = data ?? [];
+  const reload = useReload();
+  const reloadGroups = () => reload(keys.groups(classroomId));
   const [formOpen, setFormOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<LabGroup | null>(null);
   const [form, setForm] = useState<GroupFormState>(emptyForm);
@@ -84,25 +86,6 @@ const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
   const rosterCsvRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
-
-  const loadGroups = async () => {
-    setLoading(true);
-    try {
-      const data = await getGroups(classroomId);
-      setGroups(data);
-      setLoadFailed(false);
-    } catch (error) {
-      setLoadFailed(true);
-      toast.error("Failed to load groups");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadGroups();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classroomId]);
 
   const openCreateForm = () => {
     setEditingGroup(null);
@@ -144,9 +127,9 @@ const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
         toast.success("Group created");
       }
       setFormOpen(false);
-      loadGroups();
+      void reloadGroups();
     } catch (error) {
-      toast.error(editingGroup ? "Failed to update group" : "Failed to create group");
+      toast.error(apiErrorMessage(error, editingGroup ? "Failed to update group" : "Failed to create group"));
     }
   };
 
@@ -156,9 +139,9 @@ const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
       await deleteGroup(deleteTarget.groupId);
       toast.success("Group deleted");
       setDeleteTarget(null);
-      loadGroups();
+      void reloadGroups();
     } catch (error) {
-      toast.error("Failed to delete group");
+      toast.error(apiErrorMessage(error, "Failed to delete group"));
     }
   };
 
@@ -167,72 +150,61 @@ const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
   // students land where. Nothing is applied until the instructor confirms.
   // Groups no longer need to exist first -- the import creates "Group-N" for any
   // lab_group number that has no matching group yet.
-  const handleRosterCsv = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleRosterCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
+    const rows = await readRoster(file);
+    input.value = "";
+    if (!rows) return;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const rows = parseRosterCsv(event.target?.result as string);
-        if (rows === null) {
-          toast.error("Invalid CSV. Header must include: first_name,last_name,student_number");
-          return;
-        }
-        const withGroup = rows.filter((r) => r.lab_group && groupNumberOf(r.lab_group) !== null);
-        if (withGroup.length === 0) {
-          toast.error("No lab_group column found. Add a lab_group column with each student's group number.");
-          return;
-        }
+    const withGroup = rows.filter((r) => r.lab_group && groupNumberOf(r.lab_group) !== null);
+    if (withGroup.length === 0) {
+      toast.error("No lab_group column found. Add a lab_group column with each student's group number.");
+      return;
+    }
 
-        const studentIdByEmail = new Map(students.map((s) => [s.email, s.student_id]));
-        const idsByGroupNumber = new Map<number, number[]>();
-        let unknown = 0;
+    const studentIdByEmail = new Map(students.map((s) => [s.email, s.student_id]));
+    const idsByGroupNumber = new Map<number, number[]>();
+    let unknown = 0;
 
-        for (const row of withGroup) {
-          const studentId = studentIdByEmail.get(STUDENT_EMAIL_FOR(row.student_number));
-          if (studentId === undefined) {
-            unknown++;
-            continue;
-          }
-          const groupNumber = groupNumberOf(row.lab_group as string) as number;
-          const list = idsByGroupNumber.get(groupNumber) ?? [];
-          list.push(studentId);
-          idsByGroupNumber.set(groupNumber, list);
-        }
-
-        const buckets: GroupRosterBucket[] = [...idsByGroupNumber.entries()]
-          .sort((a, b) => a[0] - b[0])
-          .map(([groupNumber, studentIds]) => ({ groupNumber, studentIds }));
-
-        if (buckets.length === 0) {
-          toast.error("None of the students in the CSV are enrolled in this classroom.");
-          return;
-        }
-
-        const existingByNumber = new Set(
-          groups
-            .map((g) => groupNumberOf(g.name))
-            .filter((n): n is number => n !== null)
-        );
-        const newNumbers = buckets.map((b) => b.groupNumber).filter((n) => !existingByNumber.has(n));
-        const existingNumbers = buckets.map((b) => b.groupNumber).filter((n) => existingByNumber.has(n));
-
-        setImportPreview({
-          buckets,
-          newNumbers,
-          existingNumbers,
-          totalStudents: buckets.reduce((sum, b) => sum + b.studentIds.length, 0),
-          unknown,
-          skipped: rows.length - withGroup.length,
-        });
-      } catch {
-        toast.error("Failed to parse CSV file");
-      } finally {
-        if (rosterCsvRef.current) rosterCsvRef.current.value = "";
+    for (const row of withGroup) {
+      const studentId = studentIdByEmail.get(STUDENT_EMAIL_FOR(row.student_number));
+      if (studentId === undefined) {
+        unknown++;
+        continue;
       }
-    };
-    reader.readAsText(file);
+      const groupNumber = groupNumberOf(row.lab_group as string) as number;
+      const list = idsByGroupNumber.get(groupNumber) ?? [];
+      list.push(studentId);
+      idsByGroupNumber.set(groupNumber, list);
+    }
+
+    const buckets: GroupRosterBucket[] = [...idsByGroupNumber.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([groupNumber, studentIds]) => ({ groupNumber, studentIds }));
+
+    if (buckets.length === 0) {
+      toast.error("None of the students in the CSV are enrolled in this classroom.");
+      return;
+    }
+
+    const existingByNumber = new Set(
+      groups
+        .map((g) => groupNumberOf(g.name))
+        .filter((n): n is number => n !== null)
+    );
+    const newNumbers = buckets.map((b) => b.groupNumber).filter((n) => !existingByNumber.has(n));
+    const existingNumbers = buckets.map((b) => b.groupNumber).filter((n) => existingByNumber.has(n));
+
+    setImportPreview({
+      buckets,
+      newNumbers,
+      existingNumbers,
+      totalStudents: buckets.reduce((sum, b) => sum + b.studentIds.length, 0),
+      unknown,
+      skipped: rows.length - withGroup.length,
+    });
   };
 
   // One request, applied atomically on the server (creates missing groups + sets
@@ -252,9 +224,9 @@ const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
           (notes.length > 0 ? ` (${notes.join("; ")})` : "")
       );
       setImportPreview(null);
-      await loadGroups();
-    } catch {
-      toast.error("Failed to import rosters");
+      await reloadGroups();
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Failed to import rosters"));
     } finally {
       setImporting(false);
     }
@@ -280,9 +252,9 @@ const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
       await setGroupRoster(rosterGroup.groupId, Array.from(rosterSelection));
       toast.success("Roster updated");
       setRosterGroup(null);
-      loadGroups();
+      void reloadGroups();
     } catch (error) {
-      toast.error("Failed to update roster");
+      toast.error(apiErrorMessage(error, "Failed to update roster"));
     }
   };
 
@@ -332,9 +304,9 @@ const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
 
       {loading && <div className="text-center py-8">Loading...</div>}
 
-      {!loading && loadFailed && <LoadError what="the lab groups" onRetry={loadGroups} />}
+      {!data && error && <LoadError what="the lab groups" error={error} onRetry={refetch} />}
 
-      {!loading && !loadFailed && groups.length === 0 && (
+      {data?.length === 0 && (
         <div className="text-center py-12 border border-dashed border-border rounded-xl bg-muted/10 px-6">
           <p className="text-muted-foreground mb-1">
             No groups yet. Groups are optional — set them up for per-time-slot attendance

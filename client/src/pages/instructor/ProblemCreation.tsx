@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -23,7 +24,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import MarkdownEditor from "@/components/MarkdownEditor";
 import { toast } from "sonner";
-import { ArrowLeft, ChevronRight, Copy, Download, Plus, Save, Sparkles, Trash, Upload } from "lucide-react";
+import { ChevronRight, Copy, Download, Plus, Save, Sparkles, Trash, Upload } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -40,7 +41,6 @@ import {
 import { TestCase } from "../../types/TestCase";
 import {
   createProblem,
-  getAiStatus,
   suggestTestCases as requestAiTestCases,
   SuggestedTestCase,
   generateProblemDraft as requestAiProblem,
@@ -50,8 +50,7 @@ import SystemsAuthoring, { SystemsAuthoringHandle } from "./SystemsAuthoring";
 import { runCode, getRunStatus } from "@/services/JudgeService";
 import { apiErrorMessage } from "@/lib/apiError";
 import { isAborted, waitForVerdict } from "@/lib/waitForVerdict";
-import { getSchemaLibraries } from "@/services/SchemaLibraryService";
-import { SchemaLibrary } from "@/types/SchemaLibrary";
+import { useAiEnabled, useSchemaLibraries } from "@/hooks/queries";
 import { parseTestCaseFile, testCasesToJson } from "@/lib/testCaseIO";
 import { downloadBlob } from "@/services/ExportService";
 
@@ -105,14 +104,8 @@ const ProblemCreation = () => {
   // Setup SQL either points at a reusable, instructor-managed schema library
   // (like code Libraries — a live reference, edits to the library apply to
   // every test case using it) or is written one-off, inline, like before.
-  const [schemaLibraries, setSchemaLibraries] = useState<SchemaLibrary[]>([]);
+  const schemaLibraries = useSchemaLibraries({ enabled: isSqlMode, failed: "Failed to load schema libraries" }).data ?? [];
   const [setupSource, setSetupSource] = useState<("library" | "oneoff")[]>(["oneoff"]);
-
-  useEffect(() => {
-    if (isSqlMode) {
-      getSchemaLibraries().then(setSchemaLibraries).catch(() => toast.error("Failed to load schema libraries"));
-    }
-  }, [isSqlMode]);
 
   const updateRefQuery = (index: number, value: string) => {
     const updated = [...refQueries];
@@ -238,7 +231,7 @@ const ProblemCreation = () => {
   // The server reports whether a provider is configured; the button only shows
   // when it is. Suggestions land in a review dialog — the instructor picks
   // which to add, since AI-generated expected outputs can be wrong.
-  const [aiEnabled, setAiEnabled] = useState(false);
+  const aiEnabled = useAiEnabled();
   const [aiOpen, setAiOpen] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiCount, setAiCount] = useState(5);
@@ -246,12 +239,6 @@ const ProblemCreation = () => {
     Array<SuggestedTestCase & { selected: boolean }>
   >([]);
   const [aiError, setAiError] = useState<string | null>(null);
-
-  useEffect(() => {
-    getAiStatus()
-      .then(setAiEnabled)
-      .catch(() => setAiEnabled(false));
-  }, []);
 
   const openAiDialog = () => {
     setAiError(null);
@@ -418,8 +405,7 @@ const ProblemCreation = () => {
         toast.success(`Problem "${data.title}" created successfully`);
         navigate("/instructor/dashboard");
       } catch (error) {
-        console.error("Error creating problem:", error);
-        toast.error("Error creating problem");
+        toast.error(apiErrorMessage(error, "Could not create the problem"));
       }
       return;
     }
@@ -438,8 +424,7 @@ const ProblemCreation = () => {
       toast.success(`Problem "${data.title}" created successfully`);
       navigate("/instructor/dashboard");
     } catch (error) {
-      console.error("Error creating problem:", error);
-      toast.error("Error creating problem");
+      toast.error(apiErrorMessage(error, "Could not create the problem"));
     }
   };
 
@@ -541,13 +526,9 @@ const ProblemCreation = () => {
   return (
     <div className="max-w-5xl mx-auto px-6 py-8">
       <div className="mb-8">
-        <button
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
-          onClick={() => navigate("/instructor/dashboard")}
-        >
-          <ArrowLeft size={15} />
+        <BackButton onClick={() => navigate("/instructor/dashboard")} className="mb-6">
           Back to Dashboard
-        </button>
+        </BackButton>
         <h1 className="text-2xl font-bold">Create Problem</h1>
         <p className="text-muted-foreground text-sm mt-1">
           Define a coding problem with test cases for your students.

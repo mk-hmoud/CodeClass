@@ -1,12 +1,11 @@
 import React from 'react';
 import { useFormContext, useFieldArray } from 'react-hook-form';
-import { useQuery } from '@tanstack/react-query';
+import { useProblems } from '@/hooks/queries';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from '@/components/ui/button';
 import { X, GripVertical } from "lucide-react";
-import { getProblems } from '@/services/ProblemService';
 import { Problem } from '@/types/Problem';
 import { QuizFormValues } from '@/types/Quiz';
 
@@ -22,10 +21,7 @@ const QuizProblemsSection: React.FC<QuizProblemsSectionProps> = ({ form, selecte
     name: "problems",
   });
 
-  const { data: availableProblems, isLoading } = useQuery<Problem[]>({
-    queryKey: ["instructorProblems"],
-    queryFn: getProblems,
-  });
+  const { data: availableProblems, isLoading } = useProblems();
 
   const handleAddProblem = (problem: Problem) => {
     if (!selectedProblems.find(p => p.problemId === problem.problemId)) {

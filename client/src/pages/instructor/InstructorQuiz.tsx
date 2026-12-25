@@ -1,7 +1,9 @@
 import React from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Clock, Users, CheckCircle, Pencil } from "lucide-react";
+import { Clock, Users, CheckCircle, Pencil } from "lucide-react";
+import { formatDateTime } from "@/lib/dates";
+import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -30,11 +32,6 @@ const InstructorQuiz: React.FC = () => {
     queryFn: () => getQuizResults(Number(quizId)),
     enabled: !!quizId,
   });
-
-  const formatDate = (dateStr?: string | null) => {
-    if (!dateStr) return "—";
-    return new Date(dateStr).toLocaleString();
-  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -73,13 +70,9 @@ const InstructorQuiz: React.FC = () => {
       {/* Header */}
       <div className="border-b border-border bg-gradient-to-br from-background via-background to-muted/30">
         <div className="max-w-6xl mx-auto px-6 py-6">
-          <button
-            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-5"
-            onClick={() => navigate(`/instructor/classrooms/${classroomId}/view`)}
-          >
-            <ArrowLeft size={15} />
+          <BackButton onClick={() => navigate(`/instructor/classrooms/${classroomId}/view`)} className="mb-5">
             Back to Classroom
-          </button>
+          </BackButton>
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
             <div>
               <h1 className="text-2xl font-bold mb-1">{quiz.title}</h1>
@@ -192,8 +185,8 @@ const InstructorQuiz: React.FC = () => {
                         <p className="text-xs text-muted-foreground">{session.email}</p>
                       </div>
                     </TableCell>
-                    <TableCell className="text-sm">{formatDate(session.startTime)}</TableCell>
-                    <TableCell className="text-sm">{formatDate(session.endTime)}</TableCell>
+                    <TableCell className="text-sm">{formatDateTime(session.startTime)}</TableCell>
+                    <TableCell className="text-sm">{formatDateTime(session.endTime)}</TableCell>
                     <TableCell>{getStatusBadge(session.status)}</TableCell>
                     <TableCell className="text-right font-mono text-sm">
                       {session.finalScore != null ? session.finalScore.toFixed(1) : "—"}

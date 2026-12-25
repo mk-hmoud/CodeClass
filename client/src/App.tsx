@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/shared/Home";
@@ -16,6 +16,7 @@ import ForcePasswordChangeGate from "./components/ForcePasswordChangeGate";
 import ErrorBoundary from "./components/ErrorBoundary";
 import RequireRole from "./components/RequireRole";
 import { QUIZZES_ENABLED } from "./lib/features";
+import { queryClient } from "./lib/queryClient";
 
 // Each page is its own download, so signing in does not fetch the code editor.
 const NotFound = lazy(() => import("./pages/shared/NotFound"));
@@ -46,8 +47,6 @@ const PageLoading = () => (
     <div className="w-8 h-8 rounded-full border-2 border-primary/20 border-t-primary animate-spin" />
   </div>
 );
-
-const queryClient = new QueryClient();
 
 const App = () => (
   <ThemeProvider>

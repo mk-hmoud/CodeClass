@@ -1,5 +1,4 @@
-import { toast } from "sonner";
-import React, { useState, useEffect } from "react";
+import React, { useEffect } from "react";
 import {
   FormField,
   FormItem,
@@ -28,9 +27,8 @@ import {
 } from "@/components/ui/tooltip";
 import { UseFormReturn } from "react-hook-form";
 import { FormValues } from "@/lib/assignmentUtils";
-import { getGroups } from "@/services/GroupService";
+import { useGroups } from "@/hooks/queries";
 import { Problem } from "@/types/Problem";
-import { LabGroup } from "@/types/Group";
 
 interface BasicInfoSectionProps {
   form: UseFormReturn<FormValues>;
@@ -49,11 +47,7 @@ const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({
   primaryProblem,
   singleProblem,
 }) => {
-  const [groups, setGroups] = useState<LabGroup[]>([]);
-
-  useEffect(() => {
-    if (classroomId) getGroups(classroomId).then(setGroups).catch(() => toast.error("Failed to load lab groups. Reload the page to pick one."));
-  }, [classroomId]);
+  const groups = useGroups(classroomId, "Failed to load lab groups. Reload the page to pick one.").data ?? [];
 
   const watchGradingMethod = form.watch("grading_method");
   const watchDueDate = form.watch("due_date");

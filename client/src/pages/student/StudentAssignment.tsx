@@ -1,83 +1,54 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  ArrowLeft, Clock, Check, Calendar, Tag, Code,
+  Clock, Check, Calendar, Tag, Code,
   GraduationCap, RotateCcw, AlertCircle, ChevronRight, Zap,
 } from "lucide-react";
 import { motion } from "framer-motion";
-import { cn } from "@/lib/utils";
-import { getAssignmentById, getAssignmentPreview, getRemainingAttempts, getMyProgress } from "@/services/AssignmentService";
-import { toast } from "sonner";
-import { apiErrorMessage } from "@/lib/apiError";
-import { Assignment, ProblemProgress } from "@/types/Assignment";
-import { LANGUAGE_LABELS, normalizeAssignment } from "@/lib/assignmentUtils";
+import LoadError from "@/components/LoadError";
+import Skeleton from "@/components/Skeleton";
+import { useAssignment, useMyProgress, useRemainingAttempts } from "@/hooks/queries";
+import { colorFor } from "@/lib/colors";
+import { formatDateTime } from "@/lib/dates";
+import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
 import { problemStatus } from "@/components/student/ProblemRail";
 import Markdown from "@/components/Markdown";
-
-const ACCENTS = ["#3b82f6", "#8b5cf6", "#10b981", "#f59e0b", "#ef4444", "#06b6d4", "#6366f1", "#f97316"];
-
-const fmtDate = (d: string | number | undefined) => {
-  if (!d) return "N/A";
-  const date = new Date(d);
-  if (isNaN(date.getTime())) return "N/A";
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
-};
 
 const splitList = (value?: string, delimiter = ";") =>
   value ? value.split(delimiter).map(s => s.trim()).filter(Boolean) : [];
 
-const Skeleton = ({ className }: { className?: string }) => (
-  <div className={cn("animate-pulse rounded-lg bg-muted", className)} />
-);
-
 const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
-  const { classroomId, assignmentId } = useParams();
+  const { classroomId, assignmentId: assignmentParam } = useParams();
+  const assignmentId = Number(assignmentParam);
   const navigate = useNavigate();
-  const [assignment, setAssignment] = useState<Assignment | null>(null);
-  const [remainingAttempts, setRemainingAttempts] = useState<number | null>(null);
-  const [progressById, setProgressById] = useState<Map<number, ProblemProgress>>(new Map());
-  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("description");
+  const { data, error, refetch } = useAssignment(assignmentId, preview);
+  const assignment = data?.assignment;
+  // An instructor who previews has no attempts and no progress. With a single
+  // problem there is no progress to follow either.
+  const remainingAttempts = useRemainingAttempts(assignmentId, !preview).data ?? null;
+  const progress = useMyProgress(assignmentId, !preview && (assignment?.problems?.length ?? 0) > 1).data;
+  const progressById = useMemo(() => new Map(progress?.map((p) => [p.problemId, p])), [progress]);
 
-  useEffect(() => {
-    if (!assignmentId) return;
-    (async () => {
-      setLoading(true);
-      try {
-        const raw = preview
-          ? await getAssignmentPreview(parseInt(assignmentId, 10))
-          : await getAssignmentById(parseInt(assignmentId, 10));
-        setAssignment(normalizeAssignment(raw.assignment));
-        // Attempts don't exist for an instructor previewing; skip (the endpoint
-        // 403s for non-students anyway).
-        if (!preview) {
-          getRemainingAttempts(parseInt(assignmentId, 10)).then(setRemainingAttempts).catch(() => {});
-        }
-      } catch (error) {
-        toast.error(apiErrorMessage(error, "Failed to load assignment"));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [assignmentId, preview]);
+  const backPath = preview
+    ? `/instructor/classrooms/${classroomId}/assignments/${assignmentId}/view`
+    : `/student/classrooms/${classroomId}/view`;
+  const backLabel = preview ? "Back to Assignment" : "Back to Classroom";
 
-  useEffect(() => {
-    if (!loading && !assignment) navigate(preview ? "/instructor/dashboard" : "/student/dashboard");
-  }, [loading, assignment, navigate, preview]);
+  if (!assignment && error) {
+    return (
+      <div className="max-w-6xl mx-auto w-full px-6 py-8 space-y-6">
+        <BackButton onClick={() => navigate(backPath)}>{backLabel}</BackButton>
+        <LoadError what="this assignment" error={error} onRetry={refetch} />
+      </div>
+    );
+  }
 
-  // Per-problem progress for the multi-problem tracker. Not available in preview
-  // (the endpoint is student-only), and pointless for single-problem assignments.
-  useEffect(() => {
-    if (preview || !assignmentId || (assignment?.problems?.length ?? 0) <= 1) return;
-    getMyProgress(parseInt(assignmentId, 10))
-      .then((rows) => setProgressById(new Map(rows.map((r) => [r.problemId, r]))))
-      .catch(() => {});
-  }, [assignmentId, assignment, preview]);
-
-  if (loading) {
+  if (!assignment) {
     return (
       <div className="flex-1 flex flex-col">
         <div className="max-w-6xl mx-auto w-full px-6 py-6 space-y-6">
@@ -90,8 +61,6 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
       </div>
     );
   }
-
-  if (!assignment) return null;
 
   const dueTs = assignment.dueDate ? new Date(assignment.dueDate).getTime() : null;
   const now = Date.now();
@@ -109,20 +78,19 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
   const tagList = splitList(p?.tags, ",");
   const prereqList = splitList(p?.prerequisites);
   const outcomeList = splitList(p?.learning_outcomes);
-  const accent = ACCENTS[parseInt(classroomId ?? "0", 10) % ACCENTS.length];
+  const accent = colorFor(Number(classroomId));
 
   const problems = assignment.problems ?? [];
   const isMulti = problems.length > 1;
   const doneCount = problems.filter(
     (ap) => problemStatus(progressById.get(ap.problem.problemId)) === "done"
   ).length;
-  // Open the editor on a specific problem; the id rides in the URL (survives
-  // refresh / shared links) and in nav state (fast path). Omit for the primary.
+  // Open the editor on a specific problem. Omit for the primary.
   const openProblem = (pid?: number) => {
     const base = preview
       ? `/instructor/classrooms/${classroomId}/assignments/${assignmentId}/preview/solve`
       : `/student/classrooms/${classroomId}/assignments/${assignmentId}/solve`;
-    navigate(`${base}${pid != null ? `?problem=${pid}` : ""}`, { state: { ...assignment, activeProblemId: pid } });
+    navigate(`${base}${pid != null ? `?problem=${pid}` : ""}`);
   };
 
   return (
@@ -146,15 +114,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <div className="border-b border-border bg-gradient-to-br from-background via-background to-muted/30">
         <div className="max-w-6xl mx-auto px-6 py-6">
-          <button
-            onClick={() => navigate(preview
-              ? `/instructor/classrooms/${classroomId}/assignments/${assignmentId}/view`
-              : `/student/classrooms/${classroomId}/view`)}
-            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-5"
-          >
-            <ArrowLeft size={15} />
-            {preview ? "Back to Assignment" : "Back to Classroom"}
-          </button>
+          <BackButton onClick={() => navigate(backPath)} className="mb-5">{backLabel}</BackButton>
 
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
             <div>
@@ -167,7 +127,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                 </span>
                 {assignment.dueDate && (
                   <span className="flex items-center gap-1.5">
-                    <Clock size={13} />Due {fmtDate(assignment.dueDate.toString())}
+                    <Clock size={13} />Due {formatDateTime(assignment.dueDate)}
                   </span>
                 )}
                 {assignment.completed && (
@@ -257,14 +217,14 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
               {assignment.publishDate && (
                 <div className="flex items-start gap-2.5 text-xs text-muted-foreground">
                   <Calendar size={13} className="mt-0.5 shrink-0" />
-                  <div><p className="text-muted-foreground">Published</p><p className="text-foreground">{fmtDate(assignment.publishDate.toString())}</p></div>
+                  <div><p className="text-muted-foreground">Published</p><p className="text-foreground">{formatDateTime(assignment.publishDate.toString())}</p></div>
                 </div>
               )}
 
               {assignment.dueDate && (
                 <div className="flex items-start gap-2.5 text-xs text-muted-foreground">
                   <Clock size={13} className="mt-0.5 shrink-0" />
-                  <div><p className="text-muted-foreground">Due date</p><p className="text-foreground">{fmtDate(assignment.dueDate.toString())}</p></div>
+                  <div><p className="text-muted-foreground">Due date</p><p className="text-foreground">{formatDateTime(assignment.dueDate)}</p></div>
                 </div>
               )}
 

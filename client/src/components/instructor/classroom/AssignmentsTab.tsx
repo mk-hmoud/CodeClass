@@ -18,14 +18,13 @@ import { Assignment } from "@/types/Assignment";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { apiErrorMessage } from "@/lib/apiError";
+import { formatDayTime } from "@/lib/dates";
+import { keys, useReload } from "@/hooks/queries";
 
 interface Props {
   classroom: Classroom;
-  onAssignmentDeleted?: (id: number) => void;
 }
-
-const fmtDate = (d: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
 
 const getStatus = (a: Assignment) => {
   if (!a.dueDate) return "open";
@@ -68,7 +67,7 @@ const AssignmentRow = ({
         <div className="min-w-0">
           <p className="text-sm font-medium truncate">{assignment.title}</p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {assignment.dueDate ? `Due ${fmtDate(assignment.dueDate.toString())}` : "No due date"}
+            {assignment.dueDate ? `Due ${formatDayTime(assignment.dueDate)}` : "No due date"}
             {assignment.points != null && ` · ${assignment.points} pts`}
           </p>
         </div>
@@ -106,16 +105,17 @@ const AssignmentRow = ({
   );
 };
 
-const AssignmentsTab: React.FC<Props> = ({ classroom, onAssignmentDeleted }) => {
+const AssignmentsTab: React.FC<Props> = ({ classroom }) => {
   const navigate = useNavigate();
+  const reload = useReload();
 
   const handleDelete = async (id: number) => {
     try {
       await deleteAssignment(id);
+      await reload(keys.classrooms);
       toast.success("Assignment deleted");
-      onAssignmentDeleted?.(id);
-    } catch {
-      toast.error("Failed to delete assignment");
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Failed to delete assignment"));
     }
   };
 

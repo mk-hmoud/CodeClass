@@ -9,9 +9,6 @@ export interface AssignmentProblem {
   languages?: AssignmentLanguage[];
 }
 
-/** GET /assignments/:id names its two dates differently from every list. */
-export type RawAssignment = Omit<Assignment, "dueDate" | "publishDate"> & { due_date?: Date; publish_date?: Date };
-
 /** An open assignment on the student dashboard. */
 export interface UpcomingDeadline {
   id: number;
@@ -35,9 +32,8 @@ export interface Assignment {
   points?: number;
   grading_method: "Manual" | "Automatic" | "Hybrid";
   max_submissions?: number;
-  assigned_at: Date;
-  publishDate?: Date;
-  dueDate?: Date;
+  publishDate?: string | null;
+  dueDate?: string | null;
   languages?: AssignmentLanguage[];
   submissions?: number;
   avgScore?: number;
@@ -50,7 +46,7 @@ export interface Assignment {
   /** How many of them this student has submitted at least once (list views). */
   submittedProblemCount?: number;
   grade_release_mode?: "immediate" | "on_deadline" | "manual";
-  grades_released_at?: Date;
+  grades_released_at?: string | null;
 }
 
 

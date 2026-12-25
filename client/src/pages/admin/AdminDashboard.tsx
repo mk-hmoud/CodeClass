@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useRef, useMemo } from "react";
+import React, { useState, useRef, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { fetchAllUsers, deleteUser, UserSummary, fetchAllClassroomsAdmin, deleteClassroomAdmin, fetchPlatformAnalytics, ClassroomSummary, PlatformCounts, adminChangeUserPassword, adminBulkCreateUsers, adminResetStudentPasswords, adminBulkEnrollStudents, getMaintenanceStatus, setMaintenanceStatus, StudentCredential } from "@/services/AdminService";
+import { deleteUser, deleteClassroomAdmin, adminChangeUserPassword, adminBulkCreateUsers, adminResetStudentPasswords, adminBulkEnrollStudents, setMaintenanceStatus, StudentCredential } from "@/services/AdminService";
 import { Button } from "@/components/ui/button";
 import { Trash2, PlusCircle, UserCog, BookOpen, BarChart, Settings, Users as UsersIcon, Key, Upload, UserPlus, Download } from "lucide-react";
 import { toast } from "sonner";
@@ -12,17 +12,27 @@ import { Checkbox } from "@/components/ui/checkbox";
 import PageHeader from "@/components/PageHeader";
 import LoadError from "@/components/LoadError";
 import { apiErrorMessage } from "@/lib/apiError";
+import { keys, useAllClassrooms, useAllUsers, useMaintenance, usePlatformCounts, useReload } from "@/hooks/queries";
 import { localDateIso } from "@/lib/localDate";
-import { parseRosterCsv, STUDENT_EMAIL_FOR, credentialsCsv, downloadCsv } from "@/lib/roster";
+import { readRoster, RosterRow, STUDENT_EMAIL_FOR, credentialsCsv, downloadCsv } from "@/lib/roster";
 
 const AdminDashboard: React.FC = () => {
-  const [users, setUsers] = useState<UserSummary[]>([]);
-  const [classrooms, setClassrooms] = useState<ClassroomSummary[]>([]);
-  const [analytics, setAnalytics] = useState<PlatformCounts | null>(null);
-  const [maintenance, setMaintenance] = useState(false);
+  const usersQuery = useAllUsers();
+  const classroomsQuery = useAllClassrooms();
+  const countsQuery = usePlatformCounts();
+  const maintenanceQuery = useMaintenance();
+  const queries = [usersQuery, classroomsQuery, countsQuery, maintenanceQuery];
+  const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
+  const classrooms = classroomsQuery.data ?? [];
+  const analytics = countsQuery.data;
+  const maintenance = maintenanceQuery.data ?? false;
+  const loadError = queries.find((q) => !q.data && q.error)?.error;
+  const reload = useReload();
+  const reloadAll = () => reload(keys.admin);
   const [maintenanceUpdating, setMaintenanceUpdating] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
+  // While a CSV or an enrolment is being handled.
+  const [isWorking, setIsWorking] = useState(false);
+  const isLoading = isWorking || queries.some((q) => q.isPending);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const rosterInputRef = useRef<HTMLInputElement>(null);
   const resetInputRef = useRef<HTMLInputElement>(null);
@@ -63,36 +73,11 @@ const AdminDashboard: React.FC = () => {
     setSelectedStudents(newSet);
   };
 
-  const loadData = async () => {
-    setIsLoading(true);
-    try {
-      const [userData, classData, analyticsData, maintenanceStatus] = await Promise.all([
-        fetchAllUsers(),
-        fetchAllClassroomsAdmin(),
-        fetchPlatformAnalytics(),
-        getMaintenanceStatus(),
-      ]);
-      setUsers(userData);
-      setClassrooms(classData);
-      setAnalytics(analyticsData);
-      setMaintenance(maintenanceStatus);
-      setLoadFailed(false);
-    } catch {
-      setLoadFailed(true);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
   const handleToggleMaintenance = async () => {
     setMaintenanceUpdating(true);
     try {
       const enabled = await setMaintenanceStatus(!maintenance);
-      setMaintenance(enabled);
+      await reload(keys.maintenance);
       toast.success(`Maintenance mode ${enabled ? "enabled" : "disabled"}`);
     } catch (error) {
       toast.error(apiErrorMessage(error, "Failed to change maintenance mode"));
@@ -105,7 +90,7 @@ const AdminDashboard: React.FC = () => {
       try {
         await deleteUser(id);
         toast.success(`User ${email} deleted successfully`);
-        loadData();
+        void reloadAll();
       } catch (error) {
         toast.error(apiErrorMessage(error, "Failed to delete user"));
       }
@@ -117,7 +102,7 @@ const AdminDashboard: React.FC = () => {
       try {
         await deleteClassroomAdmin(id);
         toast.success(`Classroom ${name} deleted successfully`);
-        loadData();
+        void reloadAll();
       } catch (error) {
         toast.error(apiErrorMessage(error, "Failed to delete classroom"));
       }
@@ -136,41 +121,30 @@ const AdminDashboard: React.FC = () => {
     }
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  /** Reads the roster the user picked and hands its students on. */
+  const withRoster = async (e: React.ChangeEvent<HTMLInputElement>, handle: (students: RosterRow[]) => Promise<void>) => {
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
+    setIsWorking(true);
+    const students = await readRoster(file);
+    input.value = ""; // So that the same file can be picked again.
+    if (students) await handle(students);
+    setIsWorking(false);
+  };
 
-    const reader = new FileReader();
-    reader.onload = async (event) => {
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) =>
+    withRoster(e, async (students) => {
       try {
-        const text = event.target?.result as string;
-        const students = parseRosterCsv(text);
-
-        if (students === null) {
-          toast.error("Invalid CSV format. Header must include: first_name,last_name,student_number");
-          return;
-        }
-
-        if (students.length === 0) {
-          toast.error("No valid student data found in CSV");
-          return;
-        }
-
-        setIsLoading(true);
         const { credentials, skipped } = await adminBulkCreateUsers(students);
         toast.success(`Imported ${credentials.length} student${credentials.length === 1 ? "" : "s"}` +
           (skipped.length > 0 ? `; ${skipped.length} already had an account.` : "."));
         deliverCredentials(credentials, "imported");
-        loadData();
+        void reloadAll();
       } catch (error) {
         toast.error(apiErrorMessage(error, "Failed to import the CSV file"));
-      } finally {
-        if (fileInputRef.current) fileInputRef.current.value = '';
-        setIsLoading(false);
       }
-    };
-    reader.readAsText(file);
-  };
+    });
 
   /**
    * The server generates one password per student and returns them exactly
@@ -193,82 +167,39 @@ const AdminDashboard: React.FC = () => {
   // Re-issues a password to students who already have accounts. The cohort
   // comes from the same roster CSV, so the instructor gets one list per course
   // rather than a platform-wide reset.
-  const handlePasswordResetCsv = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
+  const handlePasswordResetCsv = (e: React.ChangeEvent<HTMLInputElement>) =>
+    withRoster(e, async (students) => {
       try {
-        const rows = parseRosterCsv(event.target?.result as string);
-        if (rows === null) {
-          toast.error("Invalid CSV format. Header must include: first_name,last_name,student_number");
-          return;
-        }
-        if (rows.length === 0) {
-          toast.error("No valid student data found in CSV");
-          return;
-        }
-
-        setIsLoading(true);
-        const { credentials, notFound } = await adminResetStudentPasswords(rows);
+        const { credentials, notFound } = await adminResetStudentPasswords(students);
         if (notFound.length > 0) toast.warning(`${notFound.length} student${notFound.length === 1 ? " has" : "s have"} no account.`);
         deliverCredentials(credentials, "reset");
       } catch (error) {
         toast.error(apiErrorMessage(error, "Failed to reset the passwords"));
-      } finally {
-        if (resetInputRef.current) resetInputRef.current.value = '';
-        setIsLoading(false);
       }
-    };
-    reader.readAsText(file);
-  };
+    });
 
   // Enrolling a course means picking its ~170 students out of every student on
   // the platform, which no amount of searching makes tractable. The roster CSV
   // already names exactly the right cohort, so reuse it as the selection: match
   // each row back to the account bulk import created and tick those boxes. The
   // admin still reviews and presses Enroll -- this only replaces the clicking.
-  const handleRosterSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleRosterSelect = (e: React.ChangeEvent<HTMLInputElement>) =>
+    withRoster(e, async (rows) => {
+      const wanted = new Set(rows.map(r => STUDENT_EMAIL_FOR(r.student_number)));
+      const known = new Set(users.filter(u => u.role === "student").map(u => u.email));
+      const matched = [...wanted].filter(email => known.has(email));
+      const missing = wanted.size - matched.length;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const rows = parseRosterCsv(event.target?.result as string);
+      setSelectedStudents(new Set(matched));
 
-        if (rows === null) {
-          toast.error("Invalid CSV format. Header must include: first_name,last_name,student_number");
-          return;
-        }
-        if (rows.length === 0) {
-          toast.error("No valid student data found in CSV");
-          return;
-        }
-
-        const wanted = new Set(rows.map(r => STUDENT_EMAIL_FOR(r.student_number)));
-        const known = new Set(users.filter(u => u.role === "student").map(u => u.email));
-        const matched = [...wanted].filter(email => known.has(email));
-        const missing = wanted.size - matched.length;
-
-        setSelectedStudents(new Set(matched));
-
-        if (matched.length === 0) {
-          toast.error(`None of the ${wanted.size} students in this roster have accounts yet. Import the CSV from the Users tab first.`);
-        } else if (missing > 0) {
-          toast.warning(`Selected ${matched.length} of ${wanted.size}. ${missing} have no account yet -- import the CSV from the Users tab first.`);
-        } else {
-          toast.success(`Selected all ${matched.length} students from this roster.`);
-        }
-      } catch {
-        toast.error("Failed to parse CSV file");
-      } finally {
-        if (rosterInputRef.current) rosterInputRef.current.value = '';
+      if (matched.length === 0) {
+        toast.error(`None of the ${wanted.size} students in this roster have accounts yet. Import the CSV from the Users tab first.`);
+      } else if (missing > 0) {
+        toast.warning(`Selected ${matched.length} of ${wanted.size}. ${missing} have no account yet -- import the CSV from the Users tab first.`);
+      } else {
+        toast.success(`Selected all ${matched.length} students from this roster.`);
       }
-    };
-    reader.readAsText(file);
-  };
+    });
 
   const triggerEnrollModal = (classroomId: number) => {
     setSelectedClassroomForEnroll(classroomId);
@@ -283,18 +214,18 @@ const AdminDashboard: React.FC = () => {
       return;
     }
     
-    setIsLoading(true);
+    setIsWorking(true);
     const emails = Array.from(selectedStudents);
     try {
       const { enrolled } = await adminBulkEnrollStudents(selectedClassroomForEnroll, emails);
       const already = emails.length - enrolled;
       toast.success(`Enrolled ${enrolled} student${enrolled === 1 ? "" : "s"}` + (already > 0 ? `; ${already} already in the class.` : "."));
       setEnrollModalOpen(false);
-      loadData();
+      void reloadAll();
     } catch (error) {
       toast.error(apiErrorMessage(error, "Failed to enroll the students"));
     }
-    setIsLoading(false);
+    setIsWorking(false);
   };
 
   return (
@@ -359,8 +290,8 @@ const AdminDashboard: React.FC = () => {
         }
       />
 
-      {loadFailed && !isLoading ? (
-        <LoadError what="the platform data" onRetry={loadData} />
+      {loadError ? (
+        <LoadError what="the platform data" error={loadError} onRetry={reloadAll} />
       ) : (
       <Tabs defaultValue="users" className="space-y-6">
         <TabsList>

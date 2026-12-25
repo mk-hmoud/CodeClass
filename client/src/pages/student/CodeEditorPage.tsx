@@ -20,17 +20,19 @@ import {
 } from "@/components/ui/alert-dialog";
 import * as monaco from "@/lib/monaco";
 import { TestCase, JudgeVerdict } from "@/types/TestCase";
-import { Assignment, ProblemProgress } from "@/types/Assignment";
+import { Assignment } from "@/types/Assignment";
 import { FullSubmission } from "@/types/Submission";
 import { runCode, getRunStatus, submit, getSubmitStatus, runSystems, previewGrade } from "@/services/JudgeService";
-import { getRemainingAttempts, getAssignmentById, getAssignmentPreview, getMySubmission, getMyProgress } from "@/services/AssignmentService";
+import { getRemainingAttempts, getMySubmission } from "@/services/AssignmentService";
 import { getCodeDraft, removeCodeDraft, saveCodeDraft } from "@/utils/CodeDraftManager";
 import StudentIdentityBadge from "@/components/student/StudentIdentityBadge";
 import ProblemRail from "@/components/student/ProblemRail";
 import Markdown from "@/components/Markdown";
-import { LANGUAGE_LABELS, normalizeAssignment } from "@/lib/assignmentUtils";
+import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useIsCompactLayout } from "@/hooks/use-media-query";
+import { keys, useAssignment, useMyProgress, useReload } from "@/hooks/queries";
+import { formatDayTime } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import SystemsEditorPane, { SystemsEditorPaneHandle } from "./SystemsEditorPane";
 import { safeImageUrl } from "@/lib/safeImageUrl";
@@ -877,7 +879,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
           <div className="shrink-0 flex items-center gap-2 px-3 py-1.5 border-b border-border bg-muted/30 text-xs">
             <Send size={11} className="text-muted-foreground" />
             <span className="text-muted-foreground">
-              Submitted {new Date(mySubmission.submittedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+              Submitted {formatDayTime(mySubmission.submittedAt)}
             </span>
             {(mySubmission.gradingStatus === "graded" || mySubmission.gradingStatus === "system graded") &&
             mySubmission.gradesReleased === false ? (
@@ -951,7 +953,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
                             <div className="flex items-center justify-between py-2 border-b border-border">
                               <span className="text-muted-foreground">Due date</span>
                               <Badge variant="outline" className="text-xs">
-                                {new Date(assignment.dueDate).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                                {formatDayTime(assignment.dueDate)}
                               </Badge>
                             </div>
                           )}
@@ -1153,7 +1155,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
             <AlertDialogTitle>Submit again?</AlertDialogTitle>
             <AlertDialogDescription>
               {mySubmission && (() => {
-                const submittedDate = new Date(mySubmission.submittedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+                const submittedDate = formatDayTime(mySubmission.submittedAt);
                 const existingScore = mySubmission.finalScore ?? mySubmission.autoScore ?? mySubmission.manualScore;
                 const keeps = "If the new one does not compile, the earlier one stays.";
                 if (mySubmission.gradingStatus === "pending") {
@@ -1182,59 +1184,38 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
  * per active problem via `key`, so switching tasks reuses all of its mount-time
  * per-problem logic (Monaco, draft, submission, attempts) with no extra plumbing.
  */
+/** An assignment loaded this recently, by the page before, is used as it is. */
+const JUST_LOADED_MS = 60_000;
+
 const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
   const navigate = useNavigate();
   const { classroomId, assignmentId } = useParams();
   const location = useLocation();
-  const { state = {} } = location;
   const isCompact = useIsCompactLayout();
+  // Without ?problem= this is the first problem.
+  const activeProblemId = Number(new URLSearchParams(location.search).get("problem")) || undefined;
 
-  // The active problem rides in the URL (?problem=<id>, survives refresh /
-  // shared links) and in nav state (fast path).
-  const activeProblemId: number | undefined =
-    Number(new URLSearchParams(location.search).get("problem")) ||
-    (state as { activeProblemId?: number })?.activeProblemId ||
-    undefined;
-
-  // "Start Coding" hands the full assignment over via router state (no request);
-  // a refresh / draft link / direct URL has to fetch it by id instead.
-  const stateAssignment = (state as Assignment | null)?.assignmentId ? (state as Assignment) : null;
-  const [assignment, setAssignment] = useState<Assignment | null>(stateAssignment);
-  const [loading, setLoading] = useState(!stateAssignment);
-  const [progress, setProgress] = useState<ProblemProgress[]>([]);
+  const { data, error, dataUpdatedAt, isFetchedAfterMount } = useAssignment(Number(assignmentId), preview, JUST_LOADED_MS);
+  // The editor takes its starter code once, so it opens on what the page before
+  // it has just loaded, or else waits for the current state.
+  const [justLoaded] = useState(() => Date.now() - dataUpdatedAt < JUST_LOADED_MS);
+  const assignment = data?.assignment;
+  const progress = useMyProgress(Number(assignmentId), !preview).data;
+  const reload = useReload();
 
   useEffect(() => {
-    if (stateAssignment || !assignmentId) return;
-    (async () => {
-      try {
-        const raw = preview
-          ? await getAssignmentPreview(Number(assignmentId))
-          : await getAssignmentById(Number(assignmentId));
-        if (!raw?.assignment) throw new Error("Assignment not found");
-        setAssignment(normalizeAssignment(raw.assignment));
-      } catch {
-        toast.error("Failed to load assignment");
-        navigate(preview
-          ? `/instructor/classrooms/${classroomId}/assignments/${assignmentId}/view`
-          : `/student/classrooms/${classroomId}/view`);
-      } finally {
-        setLoading(false);
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignmentId]);
-
-  const refreshProgress = useCallback(() => {
-    if (preview || !assignmentId) return;
-    getMyProgress(Number(assignmentId)).then(setProgress).catch(() => {});
-  }, [assignmentId, preview]);
-  useEffect(() => { refreshProgress(); }, [refreshProgress]);
+    if (assignment || !error) return;
+    toast.error(apiErrorMessage(error, "Failed to load assignment"));
+    navigate(preview
+      ? `/instructor/classrooms/${classroomId}/assignments/${assignmentId}/view`
+      : `/student/classrooms/${classroomId}/view`);
+  }, [assignment, error, navigate, preview, classroomId, assignmentId]);
 
   const problems = assignment?.problems ?? [];
   const isMulti = problems.length > 1;
   const resolvedProblemId = activeProblemId ?? problems[0]?.problem?.problemId;
   const progressById = useMemo(
-    () => new Map(progress.map((p) => [p.problemId, p])),
+    () => new Map(progress?.map((p) => [p.problemId, p])),
     [progress]
   );
 
@@ -1243,10 +1224,10 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
     const base = preview
       ? `/instructor/classrooms/${classroomId}/assignments/${assignmentId}/preview/solve`
       : `/student/classrooms/${classroomId}/assignments/${assignmentId}/solve`;
-    navigate(`${base}?problem=${pid}`, { state: { ...assignment, activeProblemId: pid } });
+    navigate(`${base}?problem=${pid}`);
   };
 
-  if (loading || !assignment) {
+  if (!assignment || !(justLoaded || isFetchedAfterMount)) {
     return (
       <div className="h-screen flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
         <div className="w-10 h-10 rounded-full border-2 border-primary/20 border-t-primary animate-spin" />
@@ -1270,7 +1251,7 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
       preview={preview}
       assignment={assignment}
       activeProblemId={resolvedProblemId}
-      onSubmitted={refreshProgress}
+      onSubmitted={() => void reload(keys.progress(Number(assignmentId)))}
     />
   );
 

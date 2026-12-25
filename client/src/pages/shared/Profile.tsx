@@ -1,11 +1,12 @@
 import React, { useState } from "react";
+import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, Mail, BadgeCheck, Calendar, KeyRound, Shield, Check, X,
+  Mail, BadgeCheck, Calendar, KeyRound, Shield, Check, X,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import { getCurrentUser, changeOwnPassword } from "@/services/AuthService";
@@ -70,13 +71,9 @@ const Profile = () => {
       <Navbar />
 
       <div className="flex-grow p-6 max-w-2xl mx-auto w-full">
-        <button
-          onClick={() => navigate(-1)}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8"
-        >
-          <ArrowLeft size={15} />
+        <BackButton onClick={() => navigate(-1)} className="mb-8">
           Back
-        </button>
+        </BackButton>
 
         <motion.div
           initial={{ opacity: 0, y: 12 }}

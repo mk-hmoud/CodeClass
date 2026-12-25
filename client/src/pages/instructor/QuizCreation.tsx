@@ -4,8 +4,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, Save, AlertCircle } from "lucide-react";
+import { Save, AlertCircle } from "lucide-react";
 
+import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -165,17 +166,13 @@ const QuizCreationPage: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto px-6 py-8">
       <div className="mb-8">
-        <button
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
-          onClick={() =>
+        <BackButton onClick={() =>
             isEditMode
               ? navigate(`/instructor/classrooms/${classroomId}/quizes/${quizId}/view`)
               : navigate(`/instructor/classrooms/${classroomId}/view`)
-          }
-        >
-          <ArrowLeft size={15} />
+          } className="mb-6">
           {isEditMode ? "Back to Quiz" : "Back to Classroom"}
-        </button>
+        </BackButton>
         <h1 className="text-2xl font-bold">
           {isEditMode ? "Edit Quiz" : "Create New Quiz"}
         </h1>

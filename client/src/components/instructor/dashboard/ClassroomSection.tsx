@@ -25,6 +25,9 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { colorFor } from "@/lib/colors";
+import { apiErrorMessage } from "@/lib/apiError";
+import { keys, useReload } from "@/hooks/queries";
 
 import { Classroom } from "@/types/Classroom";
 import {
@@ -32,13 +35,6 @@ import {
   deleteClassroom,
   toggleClassroomStatus,
 } from "@/services/ClassroomService";
-
-// ── Accent palette (matches StudentDashboard) ────────────────────────────────
-const ACCENTS = [
-  "#3b82f6", "#8b5cf6", "#10b981", "#f59e0b",
-  "#ef4444", "#06b6d4", "#6366f1", "#f97316",
-];
-const getAccent = (id: number) => ACCENTS[id % ACCENTS.length];
 
 const stagger = {
   show: { transition: { staggerChildren: 0.06 } },
@@ -77,7 +73,7 @@ const ClassroomCard = ({
   onDelete: () => void;
   onAddAssignment: () => void;
 }) => {
-  const accent = getAccent(classroom.id);
+  const accent = colorFor(classroom.id);
   const isArchived = classroom.status === "archived";
 
   return (
@@ -186,11 +182,11 @@ const ClassroomCard = ({
 interface ClassroomsSectionProps {
   classrooms: Classroom[];
   isLoading: boolean;
-  onRefetch: () => Promise<void>;
 }
 
-const ClassroomsSection = ({ classrooms, isLoading, onRefetch }: ClassroomsSectionProps) => {
+const ClassroomsSection = ({ classrooms, isLoading }: ClassroomsSectionProps) => {
   const navigate = useNavigate();
+  const reload = useReload();
   const [createOpen, setCreateOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedClassroom, setSelectedClassroom] = useState<Classroom | null>(null);
@@ -204,12 +200,12 @@ const ClassroomsSection = ({ classrooms, isLoading, onRefetch }: ClassroomsSecti
     setIsSubmitting(true);
     try {
       await createClassroom({ name: newName });
-      await onRefetch();
+      await reload(keys.classrooms);
       setNewName("");
       setCreateOpen(false);
       toast.success(`"${newName}" created`);
-    } catch {
-      toast.error("Failed to create classroom");
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Failed to create classroom"));
     } finally {
       setIsSubmitting(false);
     }
@@ -220,12 +216,12 @@ const ClassroomsSection = ({ classrooms, isLoading, onRefetch }: ClassroomsSecti
     setIsSubmitting(true);
     try {
       await deleteClassroom(selectedClassroom.id);
-      await onRefetch();
+      await reload(keys.classrooms);
       toast.success(`"${selectedClassroom.name}" deleted`);
       setDeleteDialogOpen(false);
       setSelectedClassroom(null);
-    } catch {
-      toast.error("Failed to delete classroom");
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Failed to delete classroom"));
     } finally {
       setIsSubmitting(false);
     }
@@ -234,10 +230,10 @@ const ClassroomsSection = ({ classrooms, isLoading, onRefetch }: ClassroomsSecti
   const handleArchive = async (classroom: Classroom) => {
     try {
       const newStatus = await toggleClassroomStatus(classroom.id);
-      await onRefetch();
+      await reload(keys.classrooms);
       toast.success(`"${classroom.name}" ${newStatus === "archived" ? "archived" : "restored"}`);
-    } catch {
-      toast.error("Unable to update classroom status");
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Unable to update classroom status"));
     }
   };
 

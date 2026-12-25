@@ -6,8 +6,6 @@ import { Code, BarChart2 } from "lucide-react";
 
 interface OverviewTabProps {
   assignment: Assignment;
-  studentSubmissions: { id: number; submitted: boolean }[];
-  onEditAssignment: () => void;
 }
 
 const OverviewTab: React.FC<OverviewTabProps> = ({ assignment }) => {

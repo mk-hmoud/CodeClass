@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -13,13 +14,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { ArrowLeft, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
+import { useLanguages } from "@/hooks/queries";
+import { apiErrorMessage } from "@/lib/apiError";
 import AssignmentCodeEditor from "@/components/editors/AssignmentCodeEditor";
-import { getLanguages } from "@/services/LanguageService";
 import { createLibrary } from "@/services/LibraryService";
 
 const formSchema = z.object({
@@ -35,11 +36,7 @@ const LibraryCreation = () => {
     Record<string, string>
   >({});
 
-  const { data: languages, isLoading } = useQuery({
-    queryKey: ["programmingLanguages"],
-    queryFn: getLanguages,
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data: languages, isLoading } = useLanguages();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -74,21 +71,16 @@ const LibraryCreation = () => {
       toast.success(`Library "${data.name}" created successfully`);
       navigate("/instructor/dashboard");
     } catch (error) {
-      console.error("Error creating library:", error);
-      toast.error("Error creating library");
+      toast.error(apiErrorMessage(error, "Could not create the library"));
     }
   };
 
   return (
     <div className="max-w-5xl mx-auto px-6 py-8">
       <div className="mb-8">
-        <button
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
-          onClick={() => navigate("/instructor/dashboard")}
-        >
-          <ArrowLeft size={15} />
+        <BackButton onClick={() => navigate("/instructor/dashboard")} className="mb-6">
           Back to Dashboard
-        </button>
+        </BackButton>
         <h1 className="text-2xl font-bold">Create Library</h1>
         <p className="text-muted-foreground text-sm mt-1">
           Write reusable helper code once per language, then link it to any

@@ -1,5 +1,4 @@
 import pool from "../config/db";
-import logger from "../config/logger";
 
 /**
  * Only the delete path lives here, used by AdminController.
@@ -22,17 +21,6 @@ export const countClassesTaught = async (userId: number): Promise<number> => {
 };
 
 export const deleteUser = async (userId: number): Promise<void> => {
-  const functionName = "deleteUser";
-  try {
-    logger.debug({ fn: functionName, userId }, `Deleting user with ID: ${userId}.`);
-    const query = `DELETE FROM users WHERE user_id = $1`;
-    await pool.query(query, [userId]);
-    logger.debug({ fn: functionName, userId }, "User deleted successfully.");
-  } catch (error) {
-    logger.error(
-      { fn: functionName, userId, error },
-      `Error deleting user: ${error}`
-    );
-    throw error;
-  }
+  const query = `DELETE FROM users WHERE user_id = $1`;
+  await pool.query(query, [userId]);
 };

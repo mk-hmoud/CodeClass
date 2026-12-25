@@ -1,9 +1,7 @@
-import pool from "../config/db";
-import logger from "../config/logger";
+import pool, { withTransaction } from "../config/db";
 import { TestCase, TestResult } from "../types";
 
 export const getQuizProblemTestCases = async (quizProblemId: number): Promise<TestCase[]> => {
-  const fn = "getQuizProblemTestCases";
   const sql = `
     SELECT tc.test_case_id    AS "testCaseId",
            COALESCE(sl.setup_sql, tc.input) AS input,
@@ -16,7 +14,6 @@ export const getQuizProblemTestCases = async (quizProblemId: number): Promise<Te
     ORDER BY tc.test_case_id
   `;
   const { rows } = await pool.query(sql, [quizProblemId]);
-  logger.debug({ fn, quizProblemId, count: rows.length }, "Test cases fetched");
   return rows;
 };
 
@@ -26,9 +23,6 @@ export const createQuizSubmission = async (
   languageId: number,
   code: string
 ): Promise<number> => {
-  const fn = "createQuizSubmission";
-  logger.debug({ fn, sessionId, quizProblemId }, "Creating quiz submission");
-
   const { rows } = await pool.query(
     `INSERT INTO quiz_submissions (session_id, quiz_problem_id, language_id, code, status)
      VALUES ($1, $2, $3, $4, 'queued')
@@ -36,7 +30,6 @@ export const createQuizSubmission = async (
     [sessionId, quizProblemId, languageId, code]
   );
   const submissionId = rows[0].submission_id;
-  logger.debug({ fn, submissionId }, "Quiz submission created");
   return submissionId;
 };
 
@@ -51,13 +44,7 @@ export const saveQuizSubmissionResults = async (
   submissionId: number,
   testResults: TestResult[]
 ): Promise<boolean> => {
-  const fn = "saveQuizSubmissionResults";
-  logger.debug({ fn, submissionId, testResultCount: testResults.length }, "Saving quiz submission results");
-
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-
+  return withTransaction(async (client) => {
     const claim = await client.query(
       `SELECT sub.status, qp.points
          FROM quiz_submissions sub
@@ -67,7 +54,6 @@ export const saveQuizSubmissionResults = async (
       [submissionId]
     );
     if (claim.rowCount === 0 || !["queued", "running"].includes(claim.rows[0].status)) {
-      await client.query("ROLLBACK");
       return false;
     }
     const pointsForProblem: number = claim.rows[0].points;
@@ -105,8 +91,6 @@ export const saveQuizSubmissionResults = async (
       [passed, total, Math.round(autoScore * 100) / 100, submissionId]
     );
 
-    logger.debug({ fn, submissionId, passed, total, autoScore }, "Quiz submission updated");
-
     // Recalculate session final_score: sum the best (latest) auto_score per problem
     await client.query(
       `UPDATE quiz_sessions
@@ -125,16 +109,8 @@ export const saveQuizSubmissionResults = async (
        )`,
       [submissionId]
     );
-
-    await client.query("COMMIT");
     return true;
-  } catch (err) {
-    await client.query("ROLLBACK");
-    logger.error({ fn, submissionId, err }, "Error saving quiz submission results");
-    throw err;
-  } finally {
-    client.release();
-  }
+  });
 };
 
 /** Marks a quiz submission that failed to compile or could not be judged.
@@ -180,9 +156,6 @@ export const getQuizSubmission = async (submissionId: number) => {
 };
 
 export const getSessionResults = async (sessionId: number) => {
-  const fn = "getSessionResults";
-  logger.debug({ fn, sessionId }, "Fetching session results");
-
   const sessionResult = await pool.query(
     `SELECT qs.session_id, qs.status, qs.start_time, qs.end_time, qs.final_score,
             q.title AS "quizTitle", q.time_limit_minutes
@@ -218,9 +191,6 @@ export const getSessionResults = async (sessionId: number) => {
 };
 
 export const getQuizResults = async (quizId: number) => {
-  const fn = "getQuizResults";
-  logger.debug({ fn, quizId }, "Fetching all quiz session results");
-
   const sessions = await pool.query(
     `SELECT
        qs.session_id    AS "sessionId",

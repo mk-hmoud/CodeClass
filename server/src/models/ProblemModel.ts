@@ -1,18 +1,11 @@
-import pool from "../config/db";
-import logger from "../config/logger";
+import pool, { withTransaction } from "../config/db";
 import { Problem, ProblemCreationData } from "../types";
 import { TestCase } from "../types";
-
 
 export const createProblem = async (
   data: ProblemCreationData
 ): Promise<{ problemId: number }> => {
-  const functionName = "createProblem";
-  const client = await pool.connect();
-  try {
-    logger.debug({ fn: functionName }, "Beginning transaction for problem creation.");
-    await client.query("BEGIN");
-
+  return withTransaction(async (client) => {
     const insertProblemQuery = `
       INSERT INTO problems (instructor_id, title, description, prerequisites, learning_outcomes, tags, output_type, runtime, build_command, entrypoint)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -31,7 +24,6 @@ export const createProblem = async (
       data.entrypoint || null,
     ]);
     const problemId: number = result.rows[0].problem_id;
-    logger.debug({ fn: functionName, problemId }, `Inserted problem with ID: ${problemId}`);
 
     if (data.files && data.files.length > 0) {
       for (const f of data.files) {
@@ -40,7 +32,6 @@ export const createProblem = async (
           [problemId, f.path, f.content ?? '', f.role || 'template']
         );
       }
-      logger.debug({ fn: functionName, problemId, fileCount: data.files.length }, `Inserted ${data.files.length} problem file(s)`);
     }
 
     if (data.testCases && data.testCases.length > 0) {
@@ -60,136 +51,103 @@ export const createProblem = async (
           tc.compare || 'exact',
         ]);
       }
-      logger.debug(
-        { fn: functionName, problemId, testCaseCount: data.testCases.length },
-        `Inserted ${data.testCases.length} test case(s) for problem ID: ${problemId}`
-      );
     }
-
-    await client.query("COMMIT");
     return { problemId };
-  } catch (error) {
-    await client.query("ROLLBACK");
-    logger.error(
-      { fn: functionName, error },
-      `Transaction rolled back due to error: ${error}`
-    );
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 };
 
 export const getProblemById = async (
   problemId: number
 ): Promise<Problem | null> => {
-  const functionName = "getProblemById";
-  try {
-    const query = `SELECT * FROM problems WHERE problem_id = $1`;
-    const result = await pool.query(query, [problemId]);
-    if (result.rows.length === 0) return null;
-    const row = result.rows[0];
-    const problem: Problem = {
-      problemId: row.problem_id,
-      instructorId: row.instructor_id,
-      title: row.title,
-      description: row.description,
-      prerequisites: row.prerequisites,
-      learning_outcomes: row.learning_outcomes,
-      tags: row.tags,
-      created_at: row.created_at,
-      testCases: [],
-      outputType: row.output_type,
-      runtime: row.runtime,
-      buildCommand: row.build_command ?? undefined,
-      entrypoint: row.entrypoint ?? undefined,
-    };
+  const query = `SELECT * FROM problems WHERE problem_id = $1`;
+  const result = await pool.query(query, [problemId]);
+  if (result.rows.length === 0) return null;
+  const row = result.rows[0];
+  const problem: Problem = {
+    problemId: row.problem_id,
+    instructorId: row.instructor_id,
+    title: row.title,
+    description: row.description,
+    prerequisites: row.prerequisites,
+    learning_outcomes: row.learning_outcomes,
+    tags: row.tags,
+    created_at: row.created_at,
+    testCases: [],
+    outputType: row.output_type,
+    runtime: row.runtime,
+    buildCommand: row.build_command ?? undefined,
+    entrypoint: row.entrypoint ?? undefined,
+  };
 
-    const testCasesQuery = `
-      SELECT * FROM problem_test_cases
-      WHERE problem_id = $1
-      ORDER BY test_case_id ASC
-    `;
-    const testCasesResult = await pool.query(testCasesQuery, [problemId]);
-    problem.testCases = testCasesResult.rows.map((tc: any) => ({
-      testCaseId: tc.test_case_id,
-      input: tc.input,
-      expectedOutput: tc.expected_output,
-      isPublic: tc.is_public,
-      schemaLibraryId: tc.schema_library_id,
-      stdin: tc.stdin ?? undefined,
-      env: tc.env ?? undefined,
-      compare: tc.compare,
-    }));
+  const testCasesQuery = `
+    SELECT * FROM problem_test_cases
+    WHERE problem_id = $1
+    ORDER BY test_case_id ASC
+  `;
+  const testCasesResult = await pool.query(testCasesQuery, [problemId]);
+  problem.testCases = testCasesResult.rows.map((tc: any) => ({
+    testCaseId: tc.test_case_id,
+    input: tc.input,
+    expectedOutput: tc.expected_output,
+    isPublic: tc.is_public,
+    schemaLibraryId: tc.schema_library_id,
+    stdin: tc.stdin ?? undefined,
+    env: tc.env ?? undefined,
+    compare: tc.compare,
+  }));
 
-    const filesResult = await pool.query(
-      `SELECT path, content, role FROM problem_files WHERE problem_id = $1 ORDER BY role, path`,
-      [problemId]
-    );
-    problem.files = filesResult.rows;
-
-    logger.debug({ fn: functionName, problemId }, `Fetched problem with ID: ${problemId}`);
-    return problem;
-  } catch (error) {
-    logger.error({ fn: functionName, problemId, error }, `Error fetching problem: ${error}`);
-    throw error;
-  }
+  const filesResult = await pool.query(
+    `SELECT path, content, role FROM problem_files WHERE problem_id = $1 ORDER BY role, path`,
+    [problemId]
+  );
+  problem.files = filesResult.rows;
+  return problem;
 };
 
 export const getProblemsByInstructor = async (
   instructorId: number
 ): Promise<Problem[]> => {
-  const functionName = "getProblemsByInstructor";
-  try {
-    const query = `
-      SELECT 
-        p.*,
-        COALESCE(
-          json_agg(
-            json_build_object(
-              'testCaseId', tc.test_case_id,
-              'input', tc.input,
-              'expectedOutput', tc.expected_output,
-              'isPublic', tc.is_public,
-              'schemaLibraryId', tc.schema_library_id
-            )
-          ) FILTER (WHERE tc.test_case_id IS NOT NULL),
-          '[]'
-        ) as testCases,
-        (
-          SELECT COALESCE(json_agg(i.collection_id), '[]')
-            FROM problem_collection_items i
-           WHERE i.problem_id = p.problem_id
-        ) as collection_ids
-      FROM problems p
-      LEFT JOIN problem_test_cases tc ON p.problem_id = tc.problem_id
-      WHERE p.instructor_id = $1
-      GROUP BY p.problem_id
-      ORDER BY p.created_at DESC
-    `;
-    const result = await pool.query(query, [instructorId]);
-    logger.debug(
-      { fn: functionName, instructorId, count: result.rows.length },
-      `Fetched ${result.rows.length} problems for instructor ID: ${instructorId}`
-    );
-    return result.rows.map((row: any) => ({
-      problemId: row.problem_id,
-      instructorId: row.instructor_id,
-      title: row.title,
-      description: row.description,
-      prerequisites: row.prerequisites,
-      learning_outcomes: row.learning_outcomes,
-      tags: row.tags,
-      created_at: row.created_at,
-      testCases: row.testcases,
-      outputType: row.output_type,
-      runtime: row.runtime,
-      collectionIds: row.collection_ids ?? [],
-    }));
-  } catch (error) {
-    logger.error({ fn: functionName, instructorId, error }, `Error fetching problems: ${error}`);
-    throw error;
-  }
+  const query = `
+    SELECT 
+      p.*,
+      COALESCE(
+        json_agg(
+          json_build_object(
+            'testCaseId', tc.test_case_id,
+            'input', tc.input,
+            'expectedOutput', tc.expected_output,
+            'isPublic', tc.is_public,
+            'schemaLibraryId', tc.schema_library_id
+          )
+        ) FILTER (WHERE tc.test_case_id IS NOT NULL),
+        '[]'
+      ) as testCases,
+      (
+        SELECT COALESCE(json_agg(i.collection_id), '[]')
+          FROM problem_collection_items i
+         WHERE i.problem_id = p.problem_id
+      ) as collection_ids
+    FROM problems p
+    LEFT JOIN problem_test_cases tc ON p.problem_id = tc.problem_id
+    WHERE p.instructor_id = $1
+    GROUP BY p.problem_id
+    ORDER BY p.created_at DESC
+  `;
+  const result = await pool.query(query, [instructorId]);
+  return result.rows.map((row: any) => ({
+    problemId: row.problem_id,
+    instructorId: row.instructor_id,
+    title: row.title,
+    description: row.description,
+    prerequisites: row.prerequisites,
+    learning_outcomes: row.learning_outcomes,
+    tags: row.tags,
+    created_at: row.created_at,
+    testCases: row.testcases,
+    outputType: row.output_type,
+    runtime: row.runtime,
+    collectionIds: row.collection_ids ?? [],
+  }));
 };
 
 /** The change was refused; the message is meant for the instructor. */
@@ -211,14 +169,11 @@ export const updateProblem = async (
   problemId: number,
   data: Partial<ProblemCreationData>
 ): Promise<Problem> => {
-  const fn = "updateProblem";
   if (!data.title?.trim() || !data.description?.trim()) {
     throw new ProblemChangeError("A problem needs a title and a description.");
   }
 
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
+  await withTransaction(async (client) => {
     const { rows: [problem] } = await client.query(
       `UPDATE problems
           SET title = $1, description = $2, prerequisites = $3, learning_outcomes = $4, tags = $5,
@@ -256,14 +211,7 @@ export const updateProblem = async (
         }
       }
     }
-    await client.query("COMMIT");
-  } catch (err) {
-    await client.query("ROLLBACK");
-    if (!(err instanceof ProblemChangeError)) logger.error({ fn, problemId, err }, "Error updating problem");
-    throw err;
-  } finally {
-    client.release();
-  }
+  });
   return (await getProblemById(problemId))!;
 };
 
@@ -282,15 +230,8 @@ export const getProblemUses = async (problemId: number): Promise<string[]> => {
 };
 
 export const deleteProblem = async (problemId: number): Promise<void> => {
-  const functionName = "deleteProblem";
-  try {
-    const query = `DELETE FROM problems WHERE problem_id = $1`;
-    await pool.query(query, [problemId]);
-    logger.debug({ fn: functionName, problemId }, `Deleted problem with ID: ${problemId}`);
-  } catch (error) {
-    logger.error({ fn: functionName, problemId, error }, `Error deleting problem: ${error}`);
-    throw error;
-  }
+  const query = `DELETE FROM problems WHERE problem_id = $1`;
+  await pool.query(query, [problemId]);
 };
 
 export const getAssignmentTestCases = async (

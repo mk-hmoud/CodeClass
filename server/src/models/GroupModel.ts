@@ -1,4 +1,4 @@
-import pool from "../config/db";
+import pool, { withTransaction } from "../config/db";
 import logger from "../config/logger";
 import { LabGroup, LabGroupCreationData } from "../types";
 
@@ -15,27 +15,20 @@ export const getClassroomInstructorId = async (
 export const createGroup = async (
   data: LabGroupCreationData
 ): Promise<{ groupId: number }> => {
-  const fn = "createGroup";
-  try {
-    const query = `
-      INSERT INTO lab_groups (classroom_id, name, day_of_week, start_time, end_time)
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING group_id
-    `;
-    const { rows } = await pool.query(query, [
-      data.classroomId,
-      data.name,
-      data.dayOfWeek ?? null,
-      data.startTime ?? null,
-      data.endTime ?? null,
-    ]);
-    const groupId: number = rows[0].group_id;
-    logger.debug({ fn, groupId }, `Created lab group with ID: ${groupId}`);
-    return { groupId };
-  } catch (error) {
-    logger.error({ fn, error }, `Error creating group: ${error}`);
-    throw error;
-  }
+  const query = `
+    INSERT INTO lab_groups (classroom_id, name, day_of_week, start_time, end_time)
+    VALUES ($1, $2, $3, $4, $5)
+    RETURNING group_id
+  `;
+  const { rows } = await pool.query(query, [
+    data.classroomId,
+    data.name,
+    data.dayOfWeek ?? null,
+    data.startTime ?? null,
+    data.endTime ?? null,
+  ]);
+  const groupId: number = rows[0].group_id;
+  return { groupId };
 };
 
 export const getGroupById = async (groupId: number): Promise<LabGroup | null> => {
@@ -60,67 +53,48 @@ export const getGroupById = async (groupId: number): Promise<LabGroup | null> =>
 export const getGroupsByClassroom = async (
   classroomId: number
 ): Promise<LabGroup[]> => {
-  const fn = "getGroupsByClassroom";
-  try {
-    const query = `
-      SELECT
-        g.group_id, g.classroom_id, g.name, g.day_of_week, g.start_time, g.end_time, g.created_at,
-        COALESCE(
-          json_agg(
-            json_build_object('studentId', lge.student_id)
-          ) FILTER (WHERE lge.student_id IS NOT NULL),
-          '[]'
-        ) AS roster
-      FROM lab_groups g
-      LEFT JOIN lab_group_enrollments lge ON lge.group_id = g.group_id
-      WHERE g.classroom_id = $1
-      GROUP BY g.group_id
-      ORDER BY g.created_at ASC
-    `;
-    const { rows } = await pool.query(query, [classroomId]);
-    return rows.map((row: any) => ({
-      groupId: row.group_id,
-      classroomId: row.classroom_id,
-      name: row.name,
-      dayOfWeek: row.day_of_week,
-      startTime: row.start_time,
-      endTime: row.end_time,
-      created_at: row.created_at,
-      roster: row.roster.map((r: any) => r.studentId),
-    }));
-  } catch (error) {
-    logger.error({ fn, classroomId, error }, `Error fetching groups: ${error}`);
-    throw error;
-  }
+  const query = `
+    SELECT
+      g.group_id, g.classroom_id, g.name, g.day_of_week, g.start_time, g.end_time, g.created_at,
+      COALESCE(
+        json_agg(
+          json_build_object('studentId', lge.student_id)
+        ) FILTER (WHERE lge.student_id IS NOT NULL),
+        '[]'
+      ) AS roster
+    FROM lab_groups g
+    LEFT JOIN lab_group_enrollments lge ON lge.group_id = g.group_id
+    WHERE g.classroom_id = $1
+    GROUP BY g.group_id
+    ORDER BY g.created_at ASC
+  `;
+  const { rows } = await pool.query(query, [classroomId]);
+  return rows.map((row: any) => ({
+    groupId: row.group_id,
+    classroomId: row.classroom_id,
+    name: row.name,
+    dayOfWeek: row.day_of_week,
+    startTime: row.start_time,
+    endTime: row.end_time,
+    created_at: row.created_at,
+    roster: row.roster.map((r: any) => r.studentId),
+  }));
 };
 
 export const updateGroup = async (
   groupId: number,
   data: LabGroupCreationData
 ): Promise<void> => {
-  const fn = "updateGroup";
-  try {
-    await pool.query(
-      `UPDATE lab_groups
-       SET name = $1, day_of_week = $2, start_time = $3, end_time = $4
-       WHERE group_id = $5`,
-      [data.name, data.dayOfWeek ?? null, data.startTime ?? null, data.endTime ?? null, groupId]
-    );
-  } catch (error) {
-    logger.error({ fn, groupId, error }, `Error updating group: ${error}`);
-    throw error;
-  }
+  await pool.query(
+    `UPDATE lab_groups
+     SET name = $1, day_of_week = $2, start_time = $3, end_time = $4
+     WHERE group_id = $5`,
+    [data.name, data.dayOfWeek ?? null, data.startTime ?? null, data.endTime ?? null, groupId]
+  );
 };
 
 export const deleteGroup = async (groupId: number): Promise<void> => {
-  const fn = "deleteGroup";
-  try {
-    await pool.query(`DELETE FROM lab_groups WHERE group_id = $1`, [groupId]);
-    logger.debug({ fn, groupId }, `Deleted group with ID: ${groupId}`);
-  } catch (error) {
-    logger.error({ fn, groupId, error }, `Error deleting group: ${error}`);
-    throw error;
-  }
+  await pool.query(`DELETE FROM lab_groups WHERE group_id = $1`, [groupId]);
 };
 
 export const setGroupRoster = async (
@@ -128,10 +102,7 @@ export const setGroupRoster = async (
   classroomId: number,
   studentIds: number[]
 ): Promise<void> => {
-  const fn = "setGroupRoster";
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
+  await withTransaction(async (client) => {
     await client.query(`DELETE FROM lab_group_enrollments WHERE group_id = $1`, [groupId]);
 
     if (studentIds.length > 0) {
@@ -144,19 +115,7 @@ export const setGroupRoster = async (
         await client.query(insertQuery, [groupId, classroomId, studentId]);
       }
     }
-
-    await client.query("COMMIT");
-    logger.debug(
-      { fn, groupId, classroomId, rosterSize: studentIds.length },
-      `Set roster for group ${groupId}`
-    );
-  } catch (error) {
-    await client.query("ROLLBACK");
-    logger.error({ fn, groupId, error }, `Error setting group roster: ${error}`);
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 };
 
 // The number embedded in a group name ("Group-3" -> 3, "Lab 3" -> 3), used to
@@ -178,10 +137,7 @@ export const importGroupRosters = async (
   buckets: { groupNumber: number; studentIds: number[] }[]
 ): Promise<{ created: string[]; assignments: { name: string; count: number }[] }> => {
   const fn = "importGroupRosters";
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-
+  const result = await withTransaction(async (client) => {
     const { rows: existing } = await client.query(
       `SELECT group_id, name FROM lab_groups WHERE classroom_id = $1`,
       [classroomId]
@@ -229,18 +185,11 @@ export const importGroupRosters = async (
       }
       assignments.push({ name, count: bucket.studentIds.length });
     }
-
-    await client.query("COMMIT");
-    logger.info(
-      { fn, classroomId, created: created.length, groups: assignments.length },
-      `Imported rosters for ${assignments.length} group(s), created ${created.length}`
-    );
     return { created, assignments };
-  } catch (error) {
-    await client.query("ROLLBACK");
-    logger.error({ fn, classroomId, error }, `Error importing group rosters: ${error}`);
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
+  logger.info(
+    { fn, classroomId, created: result.created.length, groups: result.assignments.length },
+    `Imported rosters for ${result.assignments.length} group(s), created ${result.created.length}`
+  );
+  return result;
 };

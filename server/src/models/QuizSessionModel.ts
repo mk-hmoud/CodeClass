@@ -1,5 +1,4 @@
 import pool from "../config/db";
-import logger from "../config/logger";
 
 /** Deterministic shuffle using session_id as seed (Fisher-Yates with LCG). */
 function seededShuffle<T>(arr: T[], seed: number): T[] {
@@ -23,9 +22,6 @@ export const getMySession = async (quizId: number, studentId: number) => {
 };
 
 export const startSession = async (quizId: number, studentId: number) => {
-  const fn = "startSession";
-  logger.debug({ fn, quizId, studentId }, "Starting or resuming quiz session");
-
   // Check the student is in the class, and the quiz is published and open
   const quizResult = await pool.query(
     `SELECT quiz_id, is_published, start_date, end_date, time_limit_minutes, shuffle_problems
@@ -66,11 +62,8 @@ export const startSession = async (quizId: number, studentId: number) => {
         );
         session.status = "submitted";
         session.end_time = now.toISOString();
-        logger.debug({ fn, sessionId: session.session_id }, "Session auto-expired on resume");
       }
     }
-
-    logger.debug({ fn, sessionId: session.session_id }, "Resuming existing session");
     const problems = await getSessionProblems(quizId, session.session_id, quiz.shuffle_problems);
     return { ...session, timeLimitMinutes: quiz.time_limit_minutes, problems };
   }
@@ -83,7 +76,6 @@ export const startSession = async (quizId: number, studentId: number) => {
     [quizId, studentId]
   );
   const session = insertResult.rows[0];
-  logger.debug({ fn, sessionId: session.session_id }, "New session created");
 
   const problems = await getSessionProblems(quizId, session.session_id, quiz.shuffle_problems);
   return { ...session, timeLimitMinutes: quiz.time_limit_minutes, problems };
@@ -110,9 +102,6 @@ async function getSessionProblems(quizId: number, sessionId: number, shuffle: bo
 }
 
 export const getSession = async (sessionId: number, studentId: number) => {
-  const fn = "getSession";
-  logger.debug({ fn, sessionId, studentId }, "Fetching session");
-
   const sessionResult = await pool.query(
     `SELECT
        qs.session_id, qs.quiz_id, qs.status, qs.start_time, qs.end_time, qs.final_score,
@@ -155,9 +144,6 @@ export const getSession = async (sessionId: number, studentId: number) => {
 };
 
 export const submitSession = async (sessionId: number, studentId: number) => {
-  const fn = "submitSession";
-  logger.debug({ fn, sessionId, studentId }, "Submitting session");
-
   const check = await pool.query(
     "SELECT status FROM quiz_sessions WHERE session_id = $1 AND student_id = $2",
     [sessionId, studentId]
@@ -171,7 +157,6 @@ export const submitSession = async (sessionId: number, studentId: number) => {
      WHERE session_id = $1`,
     [sessionId]
   );
-  logger.debug({ fn, sessionId }, "Session marked as submitted");
 };
 
 /** Seconds of slack after the time limit / quiz end, so a submit fired as the

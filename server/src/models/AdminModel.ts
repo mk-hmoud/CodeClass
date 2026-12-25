@@ -1,4 +1,4 @@
-import pool from '../config/db';
+import pool, { withTransaction } from '../config/db';
 import logger from "../config/logger";
 
 export interface UserSummary {
@@ -11,31 +11,24 @@ export interface UserSummary {
 }
 
 export async function getAllUsers(): Promise<UserSummary[]> {
-  const functionName = 'getAllUsers';
-  logger.debug({ fn: functionName }, `Fetching all users for admin`);
-  try {
-    const query = `
-      SELECT 
-        u.user_id, 
-        u.email, 
-        u.first_name, 
-        u.last_name,
-        u.created_at,
-        COALESCE(
-          (SELECT 'admin' FROM roles r JOIN user_roles ur ON r.role_id = ur.role_id WHERE ur.user_id = u.user_id AND r.role_name = 'admin' LIMIT 1),
-          (SELECT 'instructor' FROM instructors WHERE user_id = u.user_id), 
-          (SELECT 'student' FROM students WHERE user_id = u.user_id),
-          'student'
-        ) as role
-      FROM users u
-      ORDER BY u.created_at DESC
-    `;
-    const result = await pool.query(query);
-    return result.rows as UserSummary[];
-  } catch (error: any) {
-    logger.error({ fn: functionName, error }, `Error fetching all users: ${error.message}`);
-    throw error;
-  }
+  const query = `
+    SELECT 
+      u.user_id, 
+      u.email, 
+      u.first_name, 
+      u.last_name,
+      u.created_at,
+      COALESCE(
+        (SELECT 'admin' FROM roles r JOIN user_roles ur ON r.role_id = ur.role_id WHERE ur.user_id = u.user_id AND r.role_name = 'admin' LIMIT 1),
+        (SELECT 'instructor' FROM instructors WHERE user_id = u.user_id), 
+        (SELECT 'student' FROM students WHERE user_id = u.user_id),
+        'student'
+      ) as role
+    FROM users u
+    ORDER BY u.created_at DESC
+  `;
+  const result = await pool.query(query);
+  return result.rows as UserSummary[];
 }
 
 export async function getAllClassroomsAdmin() {
@@ -96,13 +89,10 @@ export async function updateUserPassword(userId: number, passwordHash: string, m
  * instructor then reads out to a student.
  */
 export async function bulkCreateStudents(students: { email: string, passwordHash: string, firstName: string, lastName: string }[], createdByInstructorId: number | null = null): Promise<{ imported: string[], skipped: string[] }> {
-  const client = await pool.connect();
   const imported: string[] = [];
   const skipped: string[] = [];
   
-  try {
-    await client.query('BEGIN');
-    
+  return withTransaction(async (client) => {
     const roleRes = await client.query("SELECT role_id FROM roles WHERE role_name = 'student'");
     let studentRoleId = null;
     if (roleRes.rows.length > 0) {
@@ -130,15 +120,8 @@ export async function bulkCreateStudents(students: { email: string, passwordHash
       await client.query("INSERT INTO students (user_id) VALUES ($1)", [userId]);
       imported.push(student.email);
     }
-    
-    await client.query('COMMIT');
     return { imported, skipped };
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 /**
@@ -152,11 +135,9 @@ export async function resetStudentPasswords(
   const fn = "resetStudentPasswords";
   if (updates.length === 0) return { updated: [], notFound: [] };
 
-  const client = await pool.connect();
   const updated: string[] = [];
   const notFound: string[] = [];
-  try {
-    await client.query('BEGIN');
+  await withTransaction(async (client) => {
     for (const { email, passwordHash } of updates) {
       const result = await client.query(
         `UPDATE users u
@@ -169,58 +150,25 @@ export async function resetStudentPasswords(
       if (result.rows.length > 0) updated.push(email);
       else notFound.push(email);
     }
-    await client.query('COMMIT');
-    logger.info({ fn, updated: updated.length, notFound: notFound.length }, 'Reset student passwords');
-    return { updated, notFound };
-  } catch (error) {
-    await client.query('ROLLBACK');
-    logger.error({ fn, error }, `Error resetting student passwords: ${error}`);
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
+  logger.info({ fn, updated: updated.length, notFound: notFound.length }, 'Reset student passwords');
+  return { updated, notFound };
 }
 
 export async function bulkEnrollToClassroom(classroomId: number, emails: string[]): Promise<{ enrolled: number, notFound: number }> {
   if (emails.length === 0) return { enrolled: 0, notFound: 0 };
   
-  const client = await pool.connect();
-  let enrolled = 0;
-  let notFound = 0;
-  
-  try {
-    const studentsRes = await client.query(`
-      SELECT s.student_id, u.email 
-      FROM students s 
-      JOIN users u ON s.user_id = u.user_id 
-      WHERE u.email = ANY($1)
-    `, [emails]);
-    
-    const foundEmails = new Set(studentsRes.rows.map(r => r.email));
-    notFound = emails.length - foundEmails.size;
-    
-    if (studentsRes.rows.length > 0) {
-      await client.query('BEGIN');
-      
-      for (const row of studentsRes.rows) {
-        const result = await client.query(`
-          INSERT INTO classroom_enrollments (classroom_id, student_id) 
-          VALUES ($1, $2) ON CONFLICT (classroom_id, student_id) DO NOTHING RETURNING enrollment_id
-        `, [classroomId, row.student_id]);
-        
-        if (result.rows.length > 0) {
-          enrolled++;
-        }
-      }
-      
-      await client.query('COMMIT');
-    }
-    
-    return { enrolled, notFound };
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+  return withTransaction(async (client) => {
+    const { rows: students } = await client.query(
+      `SELECT s.student_id FROM students s JOIN users u ON s.user_id = u.user_id WHERE u.email = ANY($1)`,
+      [emails]
+    );
+    const { rowCount } = await client.query(
+      `INSERT INTO classroom_enrollments (classroom_id, student_id)
+       SELECT $1, UNNEST($2::int[])
+       ON CONFLICT (classroom_id, student_id) DO NOTHING`,
+      [classroomId, students.map((s) => s.student_id)]
+    );
+    return { enrolled: rowCount ?? 0, notFound: emails.length - students.length };
+  });
 }

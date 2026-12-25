@@ -1,6 +1,5 @@
 // Who may see or use an assignment, and which problem / runtime a request targets.
 import pool from "../../config/db";
-import logger from "../../config/logger";
 import { AssignmentCreationData } from "../../types";
 import { instructorOwnsProblems } from "../ProblemModel";
 
@@ -71,23 +70,17 @@ export const canStudentAccessAssignment = async (
   assignmentId: number,
   studentId: number
 ): Promise<boolean> => {
-  const fn = "canStudentAccessAssignment";
-  try {
-    const { rowCount } = await pool.query(
-      `SELECT 1
-         FROM assignments a
-         JOIN classroom_enrollments ce
-           ON ce.classroom_id = a.classroom_id
-          AND ce.student_id = $2
-        WHERE a.assignment_id = $1
-          AND ${studentVisibleAssignmentSql("$2")}`,
-      [assignmentId, studentId]
-    );
-    return (rowCount ?? 0) > 0;
-  } catch (error) {
-    logger.error({ fn, assignmentId, studentId, error }, `Error checking assignment access: ${error}`);
-    throw error;
-  }
+  const { rowCount } = await pool.query(
+    `SELECT 1
+       FROM assignments a
+       JOIN classroom_enrollments ce
+         ON ce.classroom_id = a.classroom_id
+        AND ce.student_id = $2
+      WHERE a.assignment_id = $1
+        AND ${studentVisibleAssignmentSql("$2")}`,
+    [assignmentId, studentId]
+  );
+  return (rowCount ?? 0) > 0;
 };
 
 /** Whether the assignment's class has been archived. Students can still read
@@ -104,20 +97,14 @@ export const isAssignmentArchived = async (assignmentId: number): Promise<boolea
 export const getAssignmentOwnerInstructorId = async (
   assignmentId: number
 ): Promise<number | null> => {
-  const fn = "getAssignmentOwnerInstructorId";
-  try {
-    const { rows } = await pool.query(
-      `SELECT c.instructor_id
-       FROM assignments a
-       JOIN classrooms c ON a.classroom_id = c.classroom_id
-       WHERE a.assignment_id = $1`,
-      [assignmentId]
-    );
-    return rows[0]?.instructor_id ?? null;
-  } catch (error) {
-    logger.error({ fn, assignmentId, error }, `Error fetching assignment owner: ${error}`);
-    throw error;
-  }
+  const { rows } = await pool.query(
+    `SELECT c.instructor_id
+     FROM assignments a
+     JOIN classrooms c ON a.classroom_id = c.classroom_id
+     WHERE a.assignment_id = $1`,
+    [assignmentId]
+  );
+  return rows[0]?.instructor_id ?? null;
 };
 
 export async function getAssignmentRuntime(

@@ -58,7 +58,7 @@ export const login: RequestHandler = async (req, res, next) => {
     const user = await findUserByEmail(email);
     if (!user) {
       await bcrypt.compare(password, NO_SUCH_USER_HASH);
-      logger.warn({ fn: functionName, email }, `Login failed: No user found with email: ${email}`);
+      logger.warn({ fn: functionName, ip: req.ip }, `Login failed: No user found with email: ${email}`);
       await recordLoginFailure(req, email);
       res.status(401).json({
         success: false,
@@ -69,7 +69,7 @@ export const login: RequestHandler = async (req, res, next) => {
     logger.debug({ fn: functionName, email }, `User found, validating password for email: ${email}`);
     const isPasswordValid = await validateUserPassword(user, password);
     if (!isPasswordValid) {
-      logger.warn({ fn: functionName, email }, `Login failed: Invalid password for email: ${email}`);
+      logger.warn({ fn: functionName, ip: req.ip }, `Login failed: Invalid password for email: ${email}`);
       await recordLoginFailure(req, email);
       res.status(401).json({
         success: false,
@@ -95,7 +95,7 @@ export const login: RequestHandler = async (req, res, next) => {
       `Generating JWT token for user: ${email} with role_id: ${user.role_id}`
     );
     const token = issueToken(user);
-    logger.info({ fn: functionName, email }, `Login successful for email: ${email}`);
+    logger.info({ fn: functionName, userId: user.user_id, role: user.role, ip: req.ip }, `Login successful for email: ${email}`);
     res.status(200).json({
       success: true,
       message: 'Login successful',

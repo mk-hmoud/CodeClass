@@ -218,6 +218,8 @@ export const getAssignmentById = async (
      a.assigned_at,
      a.publish_date,
      a.due_date,
+     a.grade_release_mode,
+     a.grades_released_at,
      a.status,
      p.title           AS problem_title,
      p.description     AS problem_description,
@@ -368,6 +370,8 @@ export const getAssignmentById = async (
     languages,
     problems,
     completed: false,
+    grade_release_mode: row.grade_release_mode,
+    grades_released_at: row.grades_released_at ?? undefined,
     status:       row.status as "not_published"|"active"|"expired",
 
     problem: {

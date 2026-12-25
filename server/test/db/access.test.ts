@@ -213,6 +213,15 @@ describe('grading by hand', () => {
     const mine = await call('GET', `/api/assignments/${f.assignmentId}/my-submission`, c.student);
     expect(mine.text).not.toContain('SECRET_NOTE');
     expect(mine.json().data.finalScore).toBeNull();
+
+    // The instructor's page offers the release from these two fields.
+    const page = async () => (await call('GET', `/api/assignments/${f.assignmentId}`, c.owner)).json().data.assignment;
+    expect(await page()).toMatchObject({ grade_release_mode: 'manual' });
+    expect((await page()).grades_released_at).toBeUndefined();
+    expect((await call('POST', `/api/assignments/${f.assignmentId}/release-grades`, c.owner)).status).toBe(200);
+    expect((await page()).grades_released_at).toEqual(expect.any(String));
+    const released = await call('GET', `/api/assignments/${f.assignmentId}/my-submission`, c.student);
+    expect(released.json().data).toMatchObject({ finalScore: 6.5, feedback: 'SECRET_NOTE' });
   });
 
   it('explains a refused grade', async () => {

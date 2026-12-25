@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { exec, spawn } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import { tmpdir } from 'os';
 import { mkdtempSync, writeFileSync, chmodSync } from 'fs';
 
@@ -49,7 +49,50 @@ interface Verdict {
 // What one test may take. Output beyond the limit would exhaust the sandbox's
 // memory and lose the whole verdict.
 const TEST_TIMEOUT_MS = 5000;
+const COMPILE_TIMEOUT_MS = 30000;
 const MAX_TEST_OUTPUT = 8 * 1024 * 1024;
+
+// Student code is compiled and run as another user than this runner, so that it
+// cannot reach the runner's output or memory through /proc and print its own
+// verdict. See sandbox.py in the Python runners, which do the same. Without
+// root (trying the runner by hand) everything runs as the current user.
+const STUDENT_UID = 1000;
+const separate = process.geteuid!() === 0;
+const studentIds = separate ? { uid: STUDENT_UID, gid: STUDENT_UID } : {};
+const studentEnv = { ...process.env, HOME: '/tmp' };
+
+/** File access as the student. Only use while no student process is alive. */
+function asStudent<T>(work: () => T): T {
+  if (!separate) return work();
+  process.setegid!(STUDENT_UID);
+  process.seteuid!(STUDENT_UID);
+  try {
+    return work();
+  } finally {
+    process.seteuid!(0);
+    process.setegid!(0);
+  }
+}
+
+/** Children inherit this: when memory runs out, they go before the runner. */
+function setOomScore(value: number) {
+  try {
+    writeFileSync('/proc/self/oom_score_adj', String(value));
+  } catch (e) {
+    // not essential
+  }
+}
+
+/** Ends every process the student left behind. Only as PID 1 of a container:
+ *  elsewhere -1 means the whole session. */
+function killLeftovers() {
+  if (process.pid !== 1) return;
+  try {
+    process.kill(-1, 'SIGKILL');
+  } catch (e) {
+    // none left
+  }
+}
 
 async function main() {
   try {
@@ -79,20 +122,25 @@ async function main() {
 
     const results: TestResult[] = [];
     
-    const tmpDir = mkdtempSync(path.join(tmpdir(), 'ts-runner-'));
+    const tmpDir = asStudent(() => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'ts-runner-'));
+      chmodSync(dir, 0o755);
+      return dir;
+    });
     process.chdir(tmpDir);
     
     const ext = lang === 'javascript' ? 'js' : 'ts';
     const sourcePath = path.join(tmpDir, `main.${ext}`);
     const compiledPath = path.join(tmpDir, 'main.js');
     
-    writeFileSync(sourcePath, code);
+    asStudent(() => writeFileSync(sourcePath, code));
 
     const libraryCode = data.libraryCode;
     let libPath: string | null = null;
     if (libraryCode) {
       libPath = path.join(tmpDir, `lib.${ext}`);
-      writeFileSync(libPath, libraryCode);
+      const target = libPath;
+      asStudent(() => writeFileSync(target, libraryCode));
     }
 
     if (lang === 'typescript') {
@@ -110,10 +158,12 @@ async function main() {
         files: libPath ? [sourcePath, libPath] : [sourcePath]
       };
       
-      writeFileSync(path.join(tmpDir, 'tsconfig.json'), JSON.stringify(tsConfig));
+      asStudent(() => writeFileSync(path.join(tmpDir, 'tsconfig.json'), JSON.stringify(tsConfig)));
       
       const compilePromise = new Promise<{success: boolean, stdout: string, stderr: string}>((resolve) => {
-        exec('tsc --project ' + tmpDir, (error, stdout, stderr) => {
+        execFile('tsc', ['--project', tmpDir], {
+          ...studentIds, env: studentEnv, timeout: COMPILE_TIMEOUT_MS, killSignal: 'SIGKILL', maxBuffer: MAX_TEST_OUTPUT,
+        }, (error, stdout, stderr) => {
           resolve({
             success: !error,
             stdout,
@@ -150,13 +200,7 @@ async function main() {
       }
     } else {
       // if JavaScript, just copy the file to the "compiled" path
-      fs.copyFileSync(sourcePath, compiledPath);
-    }
-    
-    try {
-      chmodSync(compiledPath, 0o755);
-    } catch (e) {
-      // ignore
+      asStudent(() => fs.copyFileSync(sourcePath, compiledPath));
     }
     
     for (const tc of testCases) {
@@ -189,9 +233,14 @@ async function main() {
       try {
         const start = Date.now();
         
+        setOomScore(1000);
         const nodeProcess = spawn('node', [compiledPath, ...args], {
+          ...studentIds,
+          env: studentEnv,
+          stdio: ['ignore', 'pipe', 'pipe'],
           detached: true, // its own process group, so its children die with it
         });
+        setOomScore(0);
 
         // SIGKILL: a program can ignore SIGTERM and outlive the limit.
         let stopped: string | null = null;
@@ -202,6 +251,7 @@ async function main() {
           } catch (e) {
             // already gone
           }
+          killLeftovers(); // ones that moved to another group
         };
         const timer = setTimeout(
           () => stop(`Time limit exceeded (${TEST_TIMEOUT_MS / 1000}s)`), TEST_TIMEOUT_MS);
@@ -221,8 +271,10 @@ async function main() {
         
         const exitCode = await new Promise<number | null>((resolve) => {
           nodeProcess.on('close', resolve);
+          nodeProcess.on('error', () => resolve(null));
         });
         clearTimeout(timer);
+        killLeftovers();
         
         const elapsed = Date.now() - start;
         

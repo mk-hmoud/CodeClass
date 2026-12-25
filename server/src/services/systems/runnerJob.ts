@@ -1,6 +1,11 @@
 import pool from "../../config/db";
 
-export interface RunnerFile { path: string; content: string; }
+export interface RunnerFile {
+  path: string;
+  content: string;
+  /** The student must not see it: the runner deletes hidden sources after the build. */
+  hidden?: boolean;
+}
 export interface RunnerTestCase {
   testCaseId: number;
   args: string[];
@@ -79,10 +84,11 @@ export const assembleSystemsJob = async (
     content: editable.has(f.path) && studentByPath.has(f.path)
       ? (studentByPath.get(f.path) as string)
       : f.content,
+    hidden: f.role === "hidden",
   }));
   // Allow new student files only at paths not already claimed by the manifest.
   for (const sf of studentFiles) {
-    if (!files.some(f => f.path === sf.path)) files.push(sf);
+    if (!files.some(f => f.path === sf.path)) files.push({ path: sf.path, content: sf.content });
   }
 
   const tcRes = await pool.query(

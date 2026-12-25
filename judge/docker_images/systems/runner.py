@@ -14,10 +14,13 @@ Writes the verdict JSON on stdout. Runs inside the sandbox container, so the
 docker flags (read-only root, /tmp tmpfs exec, --network none, pids/mem/cpu
 caps) are the real isolation; this adds the per-test timeout, stdin and env.
 """
-import json, os, re, signal as signalmod, subprocess, sys, tempfile, time
+import json, os, re, signal as signalmod, sys, time
+
+from sandbox import TOO_MUCH_OUTPUT, as_student, make_workdir, run
 
 BUILD_TIMEOUT = 20
 RUN_TIMEOUT = 10
+SOURCE_SUFFIXES = (".c", ".h", ".cc", ".cpp", ".hpp", ".s", ".S")
 BASE_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
 
 # Signals a test may ask the runner to deliver mid-run (for signal-handling
@@ -51,44 +54,6 @@ def compare(actual: str, expected: str, mode: str) -> bool:
     return a == normalize(expected)
 
 
-def run_once(cmd, cwd, stdin, env, timeout, sig_name, sig_after_ms):
-    """Run the program. Without a signal this is a plain timed run. With one, the
-    process is started, left to run for sig_after_ms, sent the signal, then read
-    to completion within the timeout. Returns (returncode, stdout, stderr, timed_out)."""
-    if not sig_name:
-        p = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True,
-                           text=True, timeout=timeout, env=env)
-        return p.returncode, p.stdout, p.stderr, False
-
-    sig = SIGNALS.get(sig_name, signalmod.SIGINT)
-    proc = subprocess.Popen(
-        cmd, cwd=cwd,
-        stdin=subprocess.PIPE if stdin else subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
-    if stdin:
-        try:
-            proc.stdin.write(stdin)
-            proc.stdin.close()
-        except (BrokenPipeError, ValueError):
-            pass
-    # Detach stdin so the later communicate() doesn't try to flush the pipe we
-    # just closed (it would raise on a closed file).
-    proc.stdin = None
-    time.sleep((sig_after_ms or 1000) / 1000.0)
-    if proc.poll() is None:
-        try:
-            proc.send_signal(sig)
-        except ProcessLookupError:
-            pass
-    try:
-        out, err = proc.communicate(timeout=timeout)
-        return proc.returncode, out, err, False
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        out, err = proc.communicate()
-        return proc.returncode, out, err, True
-
-
 def main() -> None:
     try:
         job = json.load(sys.stdin)
@@ -96,19 +61,11 @@ def main() -> None:
         print(json.dumps({"status": "error", "error": "Invalid JSON input"}))
         return
 
-    workdir = tempfile.mkdtemp(dir="/tmp")
-    for f in job.get("files", []):
-        path = os.path.join(workdir, f["path"])
-        os.makedirs(os.path.dirname(path) or workdir, exist_ok=True)
-        with open(path, "w") as fh:
-            fh.write(f["content"])
+    files = job.get("files", [])
+    workdir = make_workdir({f["path"]: f["content"] for f in files})
 
-    try:
-        build = subprocess.run(
-            job["buildCommand"], shell=True, cwd=workdir,
-            capture_output=True, text=True, timeout=BUILD_TIMEOUT, env=BASE_ENV,
-        )
-    except subprocess.TimeoutExpired:
+    build = run(job["buildCommand"], cwd=workdir, timeout=BUILD_TIMEOUT, env=BASE_ENV, shell=True)
+    if build.timed_out:
         print(json.dumps({"status": "compile_error",
                           "error": {"errorType": "BUILD_TIMEOUT",
                                     "errorMessage": f"build exceeded {BUILD_TIMEOUT}s",
@@ -121,6 +78,16 @@ def main() -> None:
                                     "errorMessage": msg, "fullError": build.stderr}}))
         return
 
+    # The program no longer needs the hidden sources, so it does not get to read
+    # them. Hidden data files stay: a test may depend on them.
+    with as_student():
+        for f in files:
+            if f.get("hidden") and f["path"].endswith(SOURCE_SUFFIXES):
+                try:
+                    os.remove(os.path.join(workdir, f["path"]))
+                except OSError:
+                    pass
+
     results, passed = [], 0
     entry = job["entrypoint"]
     for idx, tc in enumerate(job.get("testCases", [])):
@@ -132,15 +99,18 @@ def main() -> None:
              "expectedOutput": expected, "actual": None, "status": None,
              "error": None, "executionTime": None}
         try:
+            signal_name = tc.get("signal")
             t0 = time.monotonic()
-            rc, out, err, timed_out = run_once(
-                cmd, workdir, tc.get("stdin") or "", env, RUN_TIMEOUT,
-                tc.get("signal"), tc.get("signalAfterMs"),
-            )
+            p = run(cmd, cwd=workdir, timeout=RUN_TIMEOUT, stdin=tc.get("stdin") or "", env=env,
+                    send_signal=SIGNALS.get(signal_name, signalmod.SIGINT) if signal_name else None,
+                    signal_after=(tc.get("signalAfterMs") or 1000) / 1000.0)
+            rc, out, err = p.returncode, p.stdout, p.stderr
             r["executionTime"] = int((time.monotonic() - t0) * 1000)
             r["actual"] = normalize(out)
-            if timed_out:
+            if p.timed_out:
                 r["status"] = "timeout"; r["error"] = f"exceeded {RUN_TIMEOUT}s"
+            elif p.too_much_output:
+                r["status"] = "runtime_error"; r["error"] = TOO_MUCH_OUTPUT
             elif rc != 0:
                 r["status"] = "runtime_error"
                 r["error"] = (err or f"exited {rc}").strip()[:400]
@@ -149,8 +119,8 @@ def main() -> None:
             else:
                 r["status"] = "failed"
                 r["error"] = f"Expected: {normalize(expected)!r}, Got: {normalize(out)!r}"
-        except subprocess.TimeoutExpired:
-            r["status"] = "timeout"; r["error"] = f"exceeded {RUN_TIMEOUT}s"
+        except OSError as e:
+            r["status"] = "runtime_error"; r["error"] = f"Could not start the program: {e.strerror}"
         results.append(r)
 
     print(json.dumps({"status": "completed", "testResults": results,

@@ -4,9 +4,10 @@ RUN adduser -D judge
 
 WORKDIR /home/judge
 
-COPY --chown=judge:judge security/seccomp-python.json /seccomp.json
-COPY --chown=judge:judge runner.py .
+COPY sandbox.py runner.py ./
 
+# The judge overrides this with root, so the runner can hand student code to
+# another user (see sandbox.py).
 USER judge
 
 ENTRYPOINT ["python3", "runner.py"]

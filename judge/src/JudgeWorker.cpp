@@ -160,12 +160,18 @@ namespace
             "--read-only",
             "--network", "none",
             "--cap-drop", "ALL",
+            // Root only so that the runner can start student code as another user
+            // and stop it; no other power comes with it.
+            "--user", "0:0",
+            "--cap-add", "SETUID",
+            "--cap-add", "SETGID",
+            "--cap-add", "KILL",
             "--security-opt", "no-new-privileges",
             "--pids-limit", "64",
             "--memory=256m",
             "--memory-swap", "256m",
             "--cpus=0.5",
-            "--tmpfs", "/tmp:exec"};
+            "--tmpfs", "/tmp:exec,size=128m"};
         if (!sandboxRuntime().empty())
             args.push_back("--runtime=" + sandboxRuntime());
         args.push_back(image);

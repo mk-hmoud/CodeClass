@@ -76,6 +76,7 @@ jobs:
           cp .env.example .env
           sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
       - run: docker compose --profile runners build
+      - run: python3 judge/tests/sandbox_test.py
       - run: docker compose up -d --wait --wait-timeout 180
       - run: echo "DEMO_PASSWORD=$(openssl rand -hex 12)" >> "$GITHUB_ENV"
       - run: docker compose exec -T -e DEMO_PASSWORD server node dist/scripts/seedDemo.js

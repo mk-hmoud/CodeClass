@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import sqlite3
 import time
@@ -75,6 +76,12 @@ def run_query(conn: sqlite3.Connection, code: str):
 
 
 def main():
+    if os.geteuid() == 0:
+        # The judge starts every runner as root. Nothing here needs it.
+        os.setgroups([])
+        os.setgid(1000)
+        os.setuid(1000)
+
     try:
         data = json.load(sys.stdin)
     except json.JSONDecodeError:
@@ -121,6 +128,8 @@ def main():
             if setup_sql.strip():
                 conn.executescript(setup_sql)
 
+            # The query is the student's: no opening or writing files with it.
+            conn.setlimit(sqlite3.SQLITE_LIMIT_ATTACHED, 0)
             last_result = run_query(conn, code)
 
             elapsed = time.monotonic() - start_time

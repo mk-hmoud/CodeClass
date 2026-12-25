@@ -1,0 +1,48 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`dashboards > list a class with its counts, for the instructor and the student 1`] = `
+{
+  "assignment": [
+    "assignedAt",
+    "assignmentId",
+    "classroomId",
+    "description",
+    "dueDate",
+    "gradingMethod",
+    "languages",
+    "points",
+    "problem",
+    "problemId",
+    "publishDate",
+    "status",
+    "submissionAttempts",
+    "title",
+  ],
+  "mine": [
+    "code",
+    "id",
+    "name",
+    "status",
+    "students_num",
+    "totalAssignments",
+  ],
+  "page": [
+    "assignments",
+    "code",
+    "created_at",
+    "id",
+    "name",
+    "students",
+  ],
+  "theirs": [
+    "code",
+    "completedAssignments",
+    "completion",
+    "id",
+    "instructor",
+    "name",
+    "totalAssignments",
+    "uncompletedAssignments",
+  ],
+}
+`;

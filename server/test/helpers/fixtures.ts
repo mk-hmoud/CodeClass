@@ -92,6 +92,33 @@ export const createAssignment = async (opts: {
   };
 };
 
+/** An assignment with one of everything else a class can hold, for tests that
+ *  call many routes. Keys match the names of the route parameters. */
+export const createFullClass = async () => {
+  const fx = await createAssignment();
+  const { classroomId, assignmentId, problemId, instructor, student } = fx;
+  const python = await languageId('python');
+  const id = async (sql: string, params: unknown[]): Promise<number> => (await one(`${sql} AS id`, params)).id;
+  const groupId = await id(`INSERT INTO lab_groups (classroom_id, name) VALUES ($1, 'G1') RETURNING group_id`, [classroomId]);
+  const labSessionId = await id(`INSERT INTO lab_sessions (classroom_id, group_id, session_date) VALUES ($1, $2, '2026-01-05') RETURNING session_id`, [classroomId, groupId]);
+  const collectionId = await id(`INSERT INTO problem_collections (instructor_id, name) VALUES ($1, 'Set') RETURNING collection_id`, [instructor.roleId]);
+  const libraryId = await id(`INSERT INTO libraries (instructor_id, name) VALUES ($1, 'Lib') RETURNING library_id`, [instructor.roleId]);
+  const schemaLibraryId = await id(`INSERT INTO schema_libraries (instructor_id, name, setup_sql) VALUES ($1, 'Schema', 'SELECT 1') RETURNING schema_library_id`, [instructor.roleId]);
+  const submissionId = await id(
+    `INSERT INTO submissions (student_id, assignment_id, problem_id, language_id, code, status, final_score, feedback)
+     VALUES ($1, $2, $3, $4, 'print(1)', 'completed', 7.5, '=1+1') RETURNING submission_id`,
+    [student.roleId, assignmentId, problemId, python]
+  );
+  const quizId = await id(`INSERT INTO quizzes (classroom_id, instructor_id, title, is_published) VALUES ($1, $2, 'Quiz', true) RETURNING quiz_id`, [classroomId, instructor.roleId]);
+  const quizProblemId = await id(`INSERT INTO quiz_problems (quiz_id, problem_id, problem_order) VALUES ($1, $2, 0) RETURNING quiz_problem_id`, [quizId, problemId]);
+  const quizSessionId = await id(`INSERT INTO quiz_sessions (quiz_id, student_id) VALUES ($1, $2) RETURNING session_id`, [quizId, student.roleId]);
+  const quizSubmissionId = await id(
+    `INSERT INTO quiz_submissions (session_id, quiz_problem_id, language_id, code) VALUES ($1, $2, $3, 'x') RETURNING submission_id`,
+    [quizSessionId, quizProblemId, python]
+  );
+  return { ...fx, groupId, labSessionId, collectionId, libraryId, schemaLibraryId, submissionId, quizId, quizProblemId, quizSessionId, quizSubmissionId };
+};
+
 /** A judge verdict as the runners produce it, one entry per test case. */
 export const verdictFor = (testCaseIds: number[], passed: boolean[], isPublic: boolean[]) =>
   JSON.stringify({

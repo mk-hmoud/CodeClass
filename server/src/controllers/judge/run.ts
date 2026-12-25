@@ -5,6 +5,7 @@ import { Request, Response } from 'express';
 import { nanoid } from 'nanoid';
 
 import redisClient from '../../config/redis';
+import { claimRunSlot, TOO_MANY_RUNS } from '../../middleware/RateLimit';
 import { JudgeVerdict, TestCase, TestResult } from '../../types';
 import { getAssignmentTestCases, getProblemOutputTypeForAssignment } from '../../models/ProblemModel';
 import { getLibraryCodeForAssignment } from '../../models/LibraryModel';
@@ -86,6 +87,10 @@ export const runCodeHandler = async (req: Request, res: Response): Promise<void>
       const job = await assembleSystemsJob(rt.problemId, files);
       job.testCases = job.testCases.filter((t) => t.isPublic);
       const jobId = nanoid();
+      if (!(await claimRunSlot(user.id, jobId))) {
+        res.status(429).json(TOO_MANY_RUNS);
+        return;
+      }
       await redisClient.hSet(`judge:${jobId}`, {
         data: JSON.stringify({ runtime: "systems", runnerInput: JSON.stringify(job), language: "c", mode: "run" }),
         createdAt: Date.now().toString(),
@@ -141,6 +146,10 @@ export const runCodeHandler = async (req: Request, res: Response): Promise<void>
 
   try {
     const jobId = nanoid();
+    if (!(await claimRunSlot(user.id, jobId))) {
+      res.status(429).json(TOO_MANY_RUNS);
+      return;
+    }
     logger.debug(
       { fn: 'runCode', jobId },
       `Enqueueing job ${jobId}`
@@ -244,6 +253,10 @@ export const previewGradeHandler = async (req: Request, res: Response): Promise<
 
   try {
     const jobId = nanoid();
+    if (!(await claimRunSlot(req.user.id, jobId))) {
+      res.status(429).json(TOO_MANY_RUNS);
+      return;
+    }
     const rt = await getAssignmentRuntime(assignmentId, problemId);
     let data: string;
     if (rt?.runtime === "systems") {

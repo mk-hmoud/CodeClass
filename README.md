@@ -62,7 +62,8 @@ Needs Node 20, Docker, Redis, `g++` and `cmake`.
 | `REDIS_HOST` `REDIS_PORT` | server, judge | |
 | `PORT`, `FRONTEND_URL`, `NODE_ENV`, `LOG_LEVEL` | server | `FRONTEND_URL` is the allowed CORS origin |
 | `AI_BASE_URL` `AI_API_KEY` `AI_MODEL` | server | Optional. Any OpenAI-compatible endpoint for AI problem drafting. |
-| `RATE_LIMIT_RUN_PER_MIN` (30), `RATE_LIMIT_SUBMIT_PER_MIN` (10), `RATE_LIMIT_PREVIEW_PER_MIN` (30), `RATE_LIMIT_QUIZ_SUBMIT_PER_MIN` (10) | server | Per-user limits |
+| `RATE_LIMIT_RUN_PER_MIN` (30), `RATE_LIMIT_SUBMIT_PER_MIN` (10), `RATE_LIMIT_PREVIEW_PER_MIN` (30), `RATE_LIMIT_QUIZ_SUBMIT_PER_MIN` (10), `RATE_LIMIT_AI_PER_MIN` (10), `RATE_LIMIT_JOIN_PER_MIN` (10) | server | Per-user limits |
+| `JUDGE_MAX_ACTIVE_RUNS_PER_USER` (3) | server | Practice runs one user may have in progress |
 | `JUDGE_RUN_QUEUE_LIMIT` (100) | server | Above this many waiting jobs, Run is refused; Submit still works |
 | `JUDGE_THREADS` (4 × cores) | judge | Concurrent sandboxes |
 | `JUDGE_CONTAINER_TIMEOUT_SECONDS` (300) | judge | Hard cap on one sandbox run; practice runs stop after 90 s at most |

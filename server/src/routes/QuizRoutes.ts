@@ -18,7 +18,7 @@ import {
   submitSessionController,
 } from '../controllers/QuizSessionController';
 import { authMiddleware, requireRole } from '../middleware/AuthMiddleware';
-import { rateLimit, JUDGE_LIMITS } from '../middleware/RateLimit';
+import { rateLimit, REQUEST_LIMITS } from '../middleware/RateLimit';
 
 const router = Router();
 
@@ -46,7 +46,7 @@ router.post(
   '/sessions/:sessionId/problems/:quizProblemId/submit',
   authMiddleware,
   requireRole(['student']),
-  rateLimit('quiz-submit', JUDGE_LIMITS.quizSubmit),
+  rateLimit('quiz-submit', REQUEST_LIMITS.quizSubmit),
   submitProblemController
 );
 router.get('/sessions/:sessionId/results', authMiddleware, getSessionResultsController);

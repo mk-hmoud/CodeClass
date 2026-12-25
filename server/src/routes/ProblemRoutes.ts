@@ -11,16 +11,18 @@ import {
   aiStatusController,
 } from "../controllers/ProblemController";
 import { authMiddleware, requireRole } from "../middleware/AuthMiddleware";
+import { rateLimit, REQUEST_LIMITS } from "../middleware/RateLimit";
 import { requireProblemOwner } from "../middleware/OwnershipMiddleware";
 
 const router = Router();
+const aiLimit = rateLimit("ai", REQUEST_LIMITS.aiDraft);
 
 router.use(authMiddleware, requireRole(["instructor"]));
 
 router.get("/ai/status", aiStatusController);
-router.post("/ai/suggest-test-cases", suggestTestCasesController);
-router.post("/ai/generate-problem", generateProblemController);
-router.post("/ai/generate-problem-set", generateProblemSetController);
+router.post("/ai/suggest-test-cases", aiLimit, suggestTestCasesController);
+router.post("/ai/generate-problem", aiLimit, generateProblemController);
+router.post("/ai/generate-problem-set", aiLimit, generateProblemSetController);
 router.post("/", createProblemController);
 router.get("/", getProblemsController);
 router.get("/:problemId", requireProblemOwner, getProblemByIdController);

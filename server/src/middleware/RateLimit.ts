@@ -14,10 +14,12 @@ const envInt = (name: string, fallback: number): number => {
  * defaults sit well above what a person clicking buttons can reach (the editor
  * polls each job before allowing the next) and are tunable from .env.
  */
-export const JUDGE_LIMITS = {
+export const REQUEST_LIMITS = {
   run: { limit: envInt('RATE_LIMIT_RUN_PER_MIN', 30), windowSec: 60 },
   submit: { limit: envInt('RATE_LIMIT_SUBMIT_PER_MIN', 10), windowSec: 60 },
   previewGrade: { limit: envInt('RATE_LIMIT_PREVIEW_PER_MIN', 30), windowSec: 60 },
+  aiDraft: { limit: envInt('RATE_LIMIT_AI_PER_MIN', 10), windowSec: 60 },
+  joinClass: { limit: envInt('RATE_LIMIT_JOIN_PER_MIN', 10), windowSec: 60 },
   quizSubmit: { limit: envInt('RATE_LIMIT_QUIZ_SUBMIT_PER_MIN', 10), windowSec: 60 },
 };
 
@@ -52,6 +54,35 @@ export const rateLimit = (name: string, opts: { limit: number; windowSec: number
     }
     next();
   };
+
+/** Practice runs one user may have waiting or running at once. The per-minute
+ *  limit alone would let a few people with slow programs hold every worker. */
+const MAX_ACTIVE_RUNS = envInt('JUDGE_MAX_ACTIVE_RUNS_PER_USER', 3);
+/** Longer than the judge lets a run take, in case its verdict never comes. */
+const RUN_SLOT_SECONDS = 180;
+
+/**
+ * Reserves one of the user's run slots for this job; false when all are taken.
+ * A slot is free again once the job in it has its verdict. Two requests at the
+ * same instant may share a slot, which only bends the limit slightly.
+ */
+export const claimRunSlot = async (userId: number, jobId: string): Promise<boolean> => {
+  for (let slot = 0; slot < MAX_ACTIVE_RUNS; slot++) {
+    const key = `judge:run:slot:${userId}:${slot}`;
+    const holder = await redisClient.get(key);
+    if (holder === null || (await redisClient.get(`judge:run:verdict:${holder}`)) !== null) {
+      await redisClient.set(key, jobId);
+      await redisClient.expire(key, RUN_SLOT_SECONDS);
+      return true;
+    }
+  }
+  return false;
+};
+
+export const TOO_MANY_RUNS = {
+  error: 'Too many runs',
+  message: 'You already have several runs in progress. Wait for one to finish.',
+};
 
 /** Above this many waiting jobs, Run requests are turned away so graded
  *  submissions are not stuck behind a backlog of practice runs. */

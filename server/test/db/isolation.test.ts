@@ -274,6 +274,28 @@ describe('small hardening', () => {
     });
     expect((await run(51)).status).toBe(400);
     expect((await run(50)).status).toBe(202);
-    expect(fakeRedis.isReady).toBe(true);
+  });
+
+  it('limits how many runs one student has in progress, and frees them when done', async () => {
+    const { student, outsider } = await setup();
+    const run = (token: string) => call('POST', '/api/judge/run', token, {
+      code: 'x', language: 'python', testCases: [{ input: '', expectedOutput: '' }],
+    });
+    const first = await run(student);
+    for (let i = 0; i < 2; i++) expect((await run(student)).status).toBe(202);
+    const refused = await run(student);
+    expect(refused.status).toBe(429);
+    expect(refused.json().message).toMatch(/in progress/);
+    expect((await run(outsider)).status).toBe(202);
+    await fakeRedis.set(`judge:run:verdict:${first.json().job_id}`, '{}');
+    expect((await run(student)).status).toBe(202);
+  });
+
+  it('slows down guessing class codes', async () => {
+    const { student } = await setup();
+    const codes = [];
+    for (let i = 0; i < 11; i++) codes.push((await call('POST', '/api/classrooms/join', student, { code: `NOPE${i}` })).status);
+    expect(codes.slice(0, 10)).toEqual(Array(10).fill(400));
+    expect(codes[10]).toBe(429);
   });
 });

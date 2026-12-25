@@ -32,6 +32,22 @@ export const splitArgs = (input: string | null | undefined): string[] => {
 };
 
 /**
+ * Whether these are usable submitted files: text, at plain relative paths.
+ * "./harness.c" and "a/../harness.c" name the same file as "harness.c" but do
+ * not compare equal to it, which let a submission overwrite provided files.
+ */
+export const areValidStudentFiles = (files: unknown): files is RunnerFile[] =>
+  Array.isArray(files) &&
+  files.every(
+    (f) =>
+      typeof f?.path === "string" &&
+      typeof f?.content === "string" &&
+      f.path.length <= 255 &&
+      !/[\\\0]/.test(f.path) &&
+      f.path.split("/").every((part: string) => part !== "" && part !== "." && part !== "..")
+  );
+
+/**
  * Assembles the JSON the judge-systems runner expects, from a systems problem
  * and the student's edited files. Provided files (readonly/hidden) always come
  * from the problem; the student may only override `template` files, so a
@@ -41,6 +57,7 @@ export const assembleSystemsJob = async (
   problemId: number,
   studentFiles: RunnerFile[]
 ): Promise<RunnerJob> => {
+  if (!areValidStudentFiles(studentFiles)) throw new Error("Invalid file path");
   const prob = await pool.query(
     `SELECT runtime, build_command, entrypoint FROM problems WHERE problem_id = $1`,
     [problemId]

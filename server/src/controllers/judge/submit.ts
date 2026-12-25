@@ -8,7 +8,7 @@ import { JudgeVerdict, TestCase } from '../../types';
 import { getAssignmentTestCases, getProblemOutputTypeForAssignment } from '../../models/ProblemModel';
 import { getLibraryCodeForAssignment } from '../../models/LibraryModel';
 import { createSubmission, AttemptLimitReachedError, storeSubmissionFiles, getSubmissionStudentId, getSubmissionOutcome } from '../../models/SubmissionModel';
-import { assembleSystemsJob } from '../../services/systems/runnerJob';
+import { areValidStudentFiles, assembleSystemsJob } from '../../services/systems/runnerJob';
 import { canStudentAccessAssignment, getSubmissionAttemptCount, getAssignmentRuntime, resolveAssignmentProblemId } from '../../models/AssignmentModel';
 import { finalizeAssignmentSubmission, interpretSubmitVerdict, submitVerdictKey } from '../../services/grading/Finalizer';
 
@@ -48,6 +48,11 @@ export const submitHandler = async (req: Request, res: Response): Promise<void> 
     `Student ${studentId} submitting assignment ${assignmentId}`
   );
   
+
+  if (files !== undefined && files !== null && !areValidStudentFiles(files)) {
+    res.status(400).json({ error: "Invalid file name. Use plain names such as main.c or src/util.c." });
+    return;
+  }
 
   const hasFiles = Array.isArray(files) && files.length > 0;
   if ((!code && !hasFiles) || !language || !assignmentId) {

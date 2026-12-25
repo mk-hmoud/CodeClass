@@ -8,7 +8,7 @@ import redisClient from '../../config/redis';
 import { JudgeVerdict, TestCase, TestResult } from '../../types';
 import { getAssignmentTestCases, getProblemOutputTypeForAssignment } from '../../models/ProblemModel';
 import { getLibraryCodeForAssignment } from '../../models/LibraryModel';
-import { assembleSystemsJob } from '../../services/systems/runnerJob';
+import { areValidStudentFiles, assembleSystemsJob } from '../../services/systems/runnerJob';
 import { canStudentAccessAssignment, getAssignmentRuntime, resolveAssignmentProblemId, getAssignmentOwnerInstructorId } from '../../models/AssignmentModel';
 import { getInstructorByUserId } from '../../models/InstructorModel';
 
@@ -37,6 +37,9 @@ const canUseAssignment = async (user: NonNullable<Request['user']>, assignmentId
  *  read the verdict back (job ids are random, but they also travel in URLs). */
 const RUN_OWNER_FIELD = 'ownerUserId';
 
+/** Each test case may take seconds, and Run takes them from the request. */
+const MAX_RUN_TEST_CASES = 50;
+
 export const runCodeHandler = async (req: Request, res: Response): Promise<void> => {
   const startTime = Date.now();
   const { code, language, testCases, outputType, assignmentId } = req.body as RunCodeRequest;
@@ -44,6 +47,11 @@ export const runCodeHandler = async (req: Request, res: Response): Promise<void>
   const files = (req.body as { files?: { path: string; content: string }[] }).files;
   const bodyProblemId = (req.body as { problemId?: number }).problemId;
   const user = req.user!;
+
+  if (files !== undefined && files !== null && !areValidStudentFiles(files)) {
+    res.status(400).json({ error: "Invalid file name. Use plain names such as main.c or src/util.c." });
+    return;
+  }
 
   if (assignmentId) {
     try {
@@ -103,6 +111,11 @@ export const runCodeHandler = async (req: Request, res: Response): Promise<void>
       'Invalid request – missing parameters'
     );
     res.status(400).json({ error: 'Missing required parameters' });
+    return;
+  }
+
+  if (testCases.length > MAX_RUN_TEST_CASES) {
+    res.status(400).json({ error: `Run accepts at most ${MAX_RUN_TEST_CASES} test cases` });
     return;
   }
 
@@ -197,6 +210,11 @@ export const previewGradeHandler = async (req: Request, res: Response): Promise<
   const instructor = await getInstructorByUserId(req.user.id);
   if (!instructor) {
     res.status(401).json({ error: "Instructor not identified" });
+    return;
+  }
+
+  if (files !== undefined && files !== null && !areValidStudentFiles(files)) {
+    res.status(400).json({ error: "Invalid file name. Use plain names such as main.c or src/util.c." });
     return;
   }
 
@@ -343,7 +361,6 @@ export const getRunStatusHandler = async (req: Request, res: Response): Promise<
       }
     };
 
-    console.log(verdict);
     res.status(200).json(verdict);
   } catch (err) {
     logger.error(

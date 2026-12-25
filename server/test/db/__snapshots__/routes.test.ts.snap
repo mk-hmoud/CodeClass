@@ -90,11 +90,11 @@ exports[`every route > 'DELETE' '/api/collections/:collectionId/items' 1`] = `
   "admin": "403 Forbidden: insufficient permissions",
   "admin, id is text": "403 Forbidden: insufficient permissions",
   "admin, id is unknown": "403 Forbidden: insufficient permissions",
-  "instructor": "200 success",
+  "instructor": "400 Expected a list of problems.",
   "instructor, id is text": "400 Invalid collection ID",
-  "instructor, id is unknown": "404 Collection not found",
+  "instructor, id is unknown": "400 Expected a list of problems.",
   "nobody": "401 Authorization token required",
-  "other instructor": "404 Collection not found",
+  "other instructor": "400 Expected a list of problems.",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
   "student, id is text": "403 Forbidden: insufficient permissions",
@@ -189,7 +189,7 @@ exports[`every route > 'DELETE' '/api/schema-libraries/:schemaLibraryId' 1`] = `
 
 exports[`every route > 'GET' '/api/admin/analytics' 1`] = `
 {
-  "admin": "200 analytics,success",
+  "admin": "200 data,success",
   "instructor": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
@@ -200,7 +200,7 @@ exports[`every route > 'GET' '/api/admin/analytics' 1`] = `
 
 exports[`every route > 'GET' '/api/admin/classrooms' 1`] = `
 {
-  "admin": "200 classrooms,success",
+  "admin": "200 data,success",
   "instructor": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
@@ -211,7 +211,7 @@ exports[`every route > 'GET' '/api/admin/classrooms' 1`] = `
 
 exports[`every route > 'GET' '/api/admin/maintenance' 1`] = `
 {
-  "admin": "200 maintenance_mode,success",
+  "admin": "200 data,success",
   "instructor": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
@@ -222,7 +222,7 @@ exports[`every route > 'GET' '/api/admin/maintenance' 1`] = `
 
 exports[`every route > 'GET' '/api/admin/users' 1`] = `
 {
-  "admin": "200 success,users",
+  "admin": "200 data,success",
   "instructor": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
@@ -275,10 +275,10 @@ exports[`every route > 'GET' '/api/assignments/:assignmentId/my-pro…' 1`] = `
   "instructor, id is unknown": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
-  "outsider": "200 progress,success",
-  "student": "200 progress,success",
+  "outsider": "200 data,success",
+  "student": "200 data,success",
   "student, id is text": "400 Invalid assignment ID",
-  "student, id is unknown": "200 progress,success",
+  "student, id is unknown": "200 data,success",
 }
 `;
 
@@ -292,8 +292,8 @@ exports[`every route > 'GET' '/api/assignments/:assignmentId/my-sub…' 1`] = `
   "instructor, id is unknown": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
-  "outsider": "200 submission,success",
-  "student": "200 submission,success",
+  "outsider": "200 data,success",
+  "student": "200 data,success",
   "student, id is text": "400 Invalid assignment ID",
   "student, id is unknown": "404 Assignment not found",
 }
@@ -380,12 +380,12 @@ exports[`every route > 'GET' '/api/attendance/report/:assignmentId' 1`] = `
 
 exports[`every route > 'GET' '/api/auth/validate-token' 1`] = `
 {
-  "admin": "200 success,user",
-  "instructor": "200 success,user",
+  "admin": "200 data,success",
+  "instructor": "200 data,success",
   "nobody": "401 No token provided",
-  "other instructor": "200 success,user",
-  "outsider": "200 success,user",
-  "student": "200 success,user",
+  "other instructor": "200 data,success",
+  "outsider": "200 data,success",
+  "student": "200 data,success",
 }
 `;
 
@@ -478,7 +478,7 @@ exports[`every route > 'GET' '/api/judge/status/submit/:jobId' 1`] = `
   "nobody": "401 Authorization token required",
   "other instructor": "404 Submission not found",
   "outsider": "404 Submission not found",
-  "student": "200 metrics,status,testResults",
+  "student": "200 data,success",
   "student, id is text": "400 Invalid submission ID",
   "student, id is unknown": "404 Submission not found",
 }
@@ -675,7 +675,7 @@ exports[`every route > 'GET' '/api/quizzes/submissions/:submissionI…' 1`] = `
   "nobody": "401 Authorization token required",
   "other instructor": "404 Submission not found",
   "outsider": "404 Submission not found",
-  "student": "200 status",
+  "student": "200 data,success",
   "student, id is text": "400 Invalid submission ID",
   "student, id is unknown": "404 Submission not found",
 }
@@ -745,9 +745,9 @@ exports[`every route > 'PATCH' '/api/quizzes/:quizId/publish' 1`] = `
 
 exports[`every route > 'POST' '/api/admin/classrooms/:id/enroll-bulk' 1`] = `
 {
-  "admin": "400 Invalid data format: expected an array of emails.",
+  "admin": "400 Expected a list of emails.",
   "admin, id is text": "400 Invalid classroom ID",
-  "admin, id is unknown": "400 Invalid data format: expected an array of emails.",
+  "admin, id is unknown": "400 Expected a list of emails.",
   "instructor": "403 Forbidden: insufficient permissions",
   "instructor, id is text": "403 Forbidden: insufficient permissions",
   "instructor, id is unknown": "403 Forbidden: insufficient permissions",
@@ -762,7 +762,7 @@ exports[`every route > 'POST' '/api/admin/classrooms/:id/enroll-bulk' 1`] = `
 
 exports[`every route > 'POST' '/api/admin/users' 1`] = `
 {
-  "admin": "400 First name, email, password, and valid role (instructor or student) are required",
+  "admin": "400 A first name is required.",
   "instructor": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
@@ -773,7 +773,7 @@ exports[`every route > 'POST' '/api/admin/users' 1`] = `
 
 exports[`every route > 'POST' '/api/admin/users/bulk' 1`] = `
 {
-  "admin": "400 Invalid data format. Expected an array of students.",
+  "admin": "400 Expected a list of students.",
   "instructor": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
@@ -784,7 +784,7 @@ exports[`every route > 'POST' '/api/admin/users/bulk' 1`] = `
 
 exports[`every route > 'POST' '/api/admin/users/reset-passwords' 1`] = `
 {
-  "admin": "400 Expected an array of students.",
+  "admin": "400 Expected a list of students.",
   "instructor": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
@@ -807,9 +807,9 @@ exports[`every route > 'POST' '/api/assets' 1`] = `
 exports[`every route > 'POST' '/api/assignments' 1`] = `
 {
   "admin": "403 Forbidden: insufficient permissions",
-  "instructor": "404 Classroom, group, problem or library not found",
+  "instructor": "400 Invalid classroom ID",
   "nobody": "401 Authorization token required",
-  "other instructor": "404 Classroom, group, problem or library not found",
+  "other instructor": "400 Invalid classroom ID",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
 }
@@ -835,9 +835,9 @@ exports[`every route > 'POST' '/api/assignments/:assignmentId/releas…' 1`] = `
 exports[`every route > 'POST' '/api/attendance/sessions' 1`] = `
 {
   "admin": "403 Forbidden: insufficient permissions",
-  "instructor": "400 classroomId and sessionDate are required",
+  "instructor": "400 Invalid classroom ID",
   "nobody": "401 Authorization token required",
-  "other instructor": "400 classroomId and sessionDate are required",
+  "other instructor": "400 Invalid classroom ID",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
 }
@@ -845,32 +845,32 @@ exports[`every route > 'POST' '/api/attendance/sessions' 1`] = `
 
 exports[`every route > 'POST' '/api/auth/change-password' 1`] = `
 {
-  "admin": "400 Current and new password are required",
-  "instructor": "400 Current and new password are required",
+  "admin": "400 Your current password is required.",
+  "instructor": "400 Your current password is required.",
   "nobody": "401 Authorization token required",
-  "other instructor": "400 Current and new password are required",
-  "outsider": "400 Current and new password are required",
-  "student": "400 Current and new password are required",
+  "other instructor": "400 Your current password is required.",
+  "outsider": "400 Your current password is required.",
+  "student": "400 Your current password is required.",
 }
 `;
 
 exports[`every route > 'POST' '/api/auth/login' 1`] = `
 {
-  "admin": "400 Email and password are required",
-  "instructor": "400 Email and password are required",
-  "nobody": "400 Email and password are required",
-  "other instructor": "400 Email and password are required",
-  "outsider": "400 Email and password are required",
-  "student": "400 Email and password are required",
+  "admin": "400 An email is required.",
+  "instructor": "400 An email is required.",
+  "nobody": "400 An email is required.",
+  "other instructor": "400 An email is required.",
+  "outsider": "400 An email is required.",
+  "student": "400 An email is required.",
 }
 `;
 
 exports[`every route > 'POST' '/api/classrooms' 1`] = `
 {
   "admin": "403 Forbidden: insufficient permissions",
-  "instructor": "400 Classroom name is required",
+  "instructor": "400 A classroom name is required.",
   "nobody": "401 Authorization token required",
-  "other instructor": "400 Classroom name is required",
+  "other instructor": "400 A classroom name is required.",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
 }
@@ -881,7 +881,7 @@ exports[`every route > 'POST' '/api/classrooms/:classroomId/students…' 1`] = `
   "admin": "403 Forbidden: insufficient permissions",
   "admin, id is text": "403 Forbidden: insufficient permissions",
   "admin, id is unknown": "403 Forbidden: insufficient permissions",
-  "instructor": "400 No valid students to import. Each row needs first_name, last_name and student_number.",
+  "instructor": "400 Expected a list of students.",
   "instructor, id is text": "400 Invalid classroom ID",
   "instructor, id is unknown": "404 Classroom not found",
   "nobody": "401 Authorization token required",
@@ -933,8 +933,8 @@ exports[`every route > 'POST' '/api/classrooms/join' 1`] = `
   "instructor": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
-  "outsider": "400 Classroom code is required",
-  "student": "400 Classroom code is required",
+  "outsider": "400 A classroom code is required.",
+  "student": "400 A classroom code is required.",
 }
 `;
 
@@ -954,11 +954,11 @@ exports[`every route > 'POST' '/api/collections/:collectionId/items' 1`] = `
   "admin": "403 Forbidden: insufficient permissions",
   "admin, id is text": "403 Forbidden: insufficient permissions",
   "admin, id is unknown": "403 Forbidden: insufficient permissions",
-  "instructor": "200 success",
+  "instructor": "400 Expected a list of problems.",
   "instructor, id is text": "400 Invalid collection ID",
-  "instructor, id is unknown": "404 Collection not found",
+  "instructor, id is unknown": "400 Expected a list of problems.",
   "nobody": "401 Authorization token required",
-  "other instructor": "404 Collection not found",
+  "other instructor": "400 Expected a list of problems.",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
   "student, id is text": "403 Forbidden: insufficient permissions",
@@ -1093,9 +1093,9 @@ exports[`every route > 'POST' '/api/groups/import-rosters' 1`] = `
 exports[`every route > 'POST' '/api/judge/preview-grade' 1`] = `
 {
   "admin": "403 Forbidden: insufficient permissions",
-  "instructor": "400 Missing required parameters",
+  "instructor": "400 Invalid assignment ID",
   "nobody": "401 Authorization token required",
-  "other instructor": "400 Missing required parameters",
+  "other instructor": "400 Invalid assignment ID",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
 }
@@ -1103,12 +1103,12 @@ exports[`every route > 'POST' '/api/judge/preview-grade' 1`] = `
 
 exports[`every route > 'POST' '/api/judge/run' 1`] = `
 {
-  "admin": "400 Missing required parameters",
-  "instructor": "400 Missing required parameters",
+  "admin": "400 Code is required.",
+  "instructor": "400 Code is required.",
   "nobody": "401 Authorization token required",
-  "other instructor": "400 Missing required parameters",
-  "outsider": "400 Missing required parameters",
-  "student": "400 Missing required parameters",
+  "other instructor": "400 Code is required.",
+  "outsider": "400 Code is required.",
+  "student": "400 Code is required.",
 }
 `;
 
@@ -1118,17 +1118,17 @@ exports[`every route > 'POST' '/api/judge/submit' 1`] = `
   "instructor": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
-  "outsider": "400 Missing required parameters",
-  "student": "400 Missing required parameters",
+  "outsider": "400 Invalid assignment ID",
+  "student": "400 Invalid assignment ID",
 }
 `;
 
 exports[`every route > 'POST' '/api/libraries' 1`] = `
 {
   "admin": "403 Forbidden: insufficient permissions",
-  "instructor": "500 Failed to create library",
+  "instructor": "400 A name is required.",
   "nobody": "401 Authorization token required",
-  "other instructor": "500 Failed to create library",
+  "other instructor": "400 A name is required.",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
 }
@@ -1137,9 +1137,9 @@ exports[`every route > 'POST' '/api/libraries' 1`] = `
 exports[`every route > 'POST' '/api/problems' 1`] = `
 {
   "admin": "403 Forbidden: insufficient permissions",
-  "instructor": "500 Failed to create problem",
+  "instructor": "400 A title is required.",
   "nobody": "401 Authorization token required",
-  "other instructor": "500 Failed to create problem",
+  "other instructor": "400 A title is required.",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
 }
@@ -1148,9 +1148,9 @@ exports[`every route > 'POST' '/api/problems' 1`] = `
 exports[`every route > 'POST' '/api/problems/ai/generate-problem' 1`] = `
 {
   "admin": "403 Forbidden: insufficient permissions",
-  "instructor": "400 Describe the problem you want so the AI has something to work from.",
+  "instructor": "400 A description of what you want is required.",
   "nobody": "401 Authorization token required",
-  "other instructor": "400 Describe the problem you want so the AI has something to work from.",
+  "other instructor": "400 A description of what you want is required.",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
 }
@@ -1159,9 +1159,9 @@ exports[`every route > 'POST' '/api/problems/ai/generate-problem' 1`] = `
 exports[`every route > 'POST' '/api/problems/ai/generate-problem-set' 1`] = `
 {
   "admin": "403 Forbidden: insufficient permissions",
-  "instructor": "400 Describe the set of problems you want so the AI has something to work from.",
+  "instructor": "400 A description of what you want is required.",
   "nobody": "401 Authorization token required",
-  "other instructor": "400 Describe the set of problems you want so the AI has something to work from.",
+  "other instructor": "400 A description of what you want is required.",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
 }
@@ -1170,9 +1170,9 @@ exports[`every route > 'POST' '/api/problems/ai/generate-problem-set' 1`] = `
 exports[`every route > 'POST' '/api/problems/ai/suggest-test-cases' 1`] = `
 {
   "admin": "403 Forbidden: insufficient permissions",
-  "instructor": "400 A problem title and description are required to suggest test cases.",
+  "instructor": "400 A title is required.",
   "nobody": "401 Authorization token required",
-  "other instructor": "400 A problem title and description are required to suggest test cases.",
+  "other instructor": "400 A title is required.",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
 }
@@ -1181,9 +1181,9 @@ exports[`every route > 'POST' '/api/problems/ai/suggest-test-cases' 1`] = `
 exports[`every route > 'POST' '/api/quizzes' 1`] = `
 {
   "admin": "403 Forbidden: insufficient permissions",
-  "instructor": "400 title, classroomId, and at least one problem are required.",
+  "instructor": "400 Invalid classroom ID",
   "nobody": "401 Authorization token required",
-  "other instructor": "400 title, classroomId, and at least one problem are required.",
+  "other instructor": "400 Invalid classroom ID",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
 }
@@ -1216,10 +1216,10 @@ exports[`every route > 'POST' '/api/quizzes/sessions/:sessionId/prob…' 1`] = `
   "instructor, id is unknown": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
-  "outsider": "400 code and languageId are required.",
-  "student": "400 code and languageId are required.",
+  "outsider": "400 Invalid language ID",
+  "student": "400 Invalid language ID",
   "student, id is text": "400 Invalid session ID",
-  "student, id is unknown": "400 code and languageId are required.",
+  "student, id is unknown": "400 Invalid language ID",
 }
 `;
 
@@ -1243,9 +1243,9 @@ exports[`every route > 'POST' '/api/quizzes/sessions/:sessionId/subm…' 1`] = `
 exports[`every route > 'POST' '/api/schema-libraries' 1`] = `
 {
   "admin": "403 Forbidden: insufficient permissions",
-  "instructor": "400 name and setupSql are required",
+  "instructor": "400 A name is required.",
   "nobody": "401 Authorization token required",
-  "other instructor": "400 name and setupSql are required",
+  "other instructor": "400 A name is required.",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
 }
@@ -1270,7 +1270,7 @@ exports[`every route > 'POST' '/api/submissions/:submissionId/grade' 1`] = `
 
 exports[`every route > 'PUT' '/api/admin/maintenance' 1`] = `
 {
-  "admin": "400 enabled must be a boolean",
+  "admin": "400 enabled must be true or false.",
   "instructor": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
@@ -1281,9 +1281,9 @@ exports[`every route > 'PUT' '/api/admin/maintenance' 1`] = `
 
 exports[`every route > 'PUT' '/api/admin/users/:id/password' 1`] = `
 {
-  "admin": "400 A new password is required",
+  "admin": "400 A new password is required.",
   "admin, id is text": "400 Invalid user ID",
-  "admin, id is unknown": "400 A new password is required",
+  "admin, id is unknown": "400 A new password is required.",
   "instructor": "403 Forbidden: insufficient permissions",
   "instructor, id is text": "403 Forbidden: insufficient permissions",
   "instructor, id is unknown": "403 Forbidden: insufficient permissions",
@@ -1301,7 +1301,7 @@ exports[`every route > 'PUT' '/api/attendance/sessions/:sessionId' 1`] = `
   "admin": "403 Forbidden: insufficient permissions",
   "admin, id is text": "403 Forbidden: insufficient permissions",
   "admin, id is unknown": "403 Forbidden: insufficient permissions",
-  "instructor": "200 Attendance saved successfully",
+  "instructor": "400 Expected a list of attendance records.",
   "instructor, id is text": "400 Invalid lab session ID",
   "instructor, id is unknown": "404 Lab session not found",
   "nobody": "401 Authorization token required",
@@ -1318,7 +1318,7 @@ exports[`every route > 'PUT' '/api/groups/:groupId' 1`] = `
   "admin": "403 Forbidden: insufficient permissions",
   "admin, id is text": "403 Forbidden: insufficient permissions",
   "admin, id is unknown": "403 Forbidden: insufficient permissions",
-  "instructor": "500 Failed to update group",
+  "instructor": "400 A group name is required.",
   "instructor, id is text": "400 Invalid group ID",
   "instructor, id is unknown": "404 Group not found",
   "nobody": "401 Authorization token required",
@@ -1335,7 +1335,7 @@ exports[`every route > 'PUT' '/api/groups/:groupId/roster' 1`] = `
   "admin": "403 Forbidden: insufficient permissions",
   "admin, id is text": "403 Forbidden: insufficient permissions",
   "admin, id is unknown": "403 Forbidden: insufficient permissions",
-  "instructor": "200 Roster updated successfully",
+  "instructor": "400 Expected a list of students.",
   "instructor, id is text": "400 Invalid group ID",
   "instructor, id is unknown": "404 Group not found",
   "nobody": "401 Authorization token required",
@@ -1352,7 +1352,7 @@ exports[`every route > 'PUT' '/api/libraries/:libraryId' 1`] = `
   "admin": "403 Forbidden: insufficient permissions",
   "admin, id is text": "403 Forbidden: insufficient permissions",
   "admin, id is unknown": "403 Forbidden: insufficient permissions",
-  "instructor": "500 Failed to update library",
+  "instructor": "400 A name is required.",
   "instructor, id is text": "400 Invalid library ID",
   "instructor, id is unknown": "404 Library not found",
   "nobody": "401 Authorization token required",
@@ -1369,7 +1369,7 @@ exports[`every route > 'PUT' '/api/problems/:problemId' 1`] = `
   "admin": "403 Forbidden: insufficient permissions",
   "admin, id is text": "403 Forbidden: insufficient permissions",
   "admin, id is unknown": "403 Forbidden: insufficient permissions",
-  "instructor": "400 A problem needs a title and a description.",
+  "instructor": "400 A title is required.",
   "instructor, id is text": "400 Invalid problem ID",
   "instructor, id is unknown": "404 Problem not found",
   "nobody": "401 Authorization token required",
@@ -1386,7 +1386,7 @@ exports[`every route > 'PUT' '/api/quizzes/:quizId' 1`] = `
   "admin": "403 Forbidden: insufficient permissions",
   "admin, id is text": "403 Forbidden: insufficient permissions",
   "admin, id is unknown": "403 Forbidden: insufficient permissions",
-  "instructor": "500 Failed to update quiz.",
+  "instructor": "400 A title is required.",
   "instructor, id is text": "400 Invalid quiz ID",
   "instructor, id is unknown": "404 Quiz not found",
   "nobody": "401 Authorization token required",
@@ -1403,7 +1403,7 @@ exports[`every route > 'PUT' '/api/schema-libraries/:schemaLibraryId' 1`] = `
   "admin": "403 Forbidden: insufficient permissions",
   "admin, id is text": "403 Forbidden: insufficient permissions",
   "admin, id is unknown": "403 Forbidden: insufficient permissions",
-  "instructor": "400 name and setupSql are required",
+  "instructor": "400 A name is required.",
   "instructor, id is text": "400 Invalid schema library ID",
   "instructor, id is unknown": "404 Schema library not found",
   "nobody": "401 Authorization token required",

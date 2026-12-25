@@ -1,25 +1,13 @@
 import logger from '../config/logger';
 import { createProblem, deleteProblem, getProblemById, getProblemsByInstructor, getProblemUses, updateProblem } from '../models/ProblemModel';
+import { newProblem, problemEdit, problemSetWish, problemWish, testCaseWish } from '../schemas/problem';
 import { generateProblemDraft, generateProblemSet, isAiConfigured, suggestTestCases } from '../services/ai/testCaseSuggester';
-import { badRequest, conflict, HttpError, notFound, orAnswer } from '../utils/errors';
+import { conflict, HttpError, notFound, orAnswer } from '../utils/errors';
 import { handler } from '../utils/handler';
+import { bodyOf } from '../utils/input';
 
 export const createProblemController = handler('Failed to create problem', async (req, res) => {
-  const { title, description, prerequisites, learning_outcomes, tags, testCases, outputType, runtime, buildCommand, entrypoint, files } = req.body;
-  const result = await createProblem({
-    instructorId: req.user!.role_id,
-    title,
-    description,
-    prerequisites,
-    learning_outcomes,
-    tags,
-    testCases,
-    outputType,
-    runtime,
-    buildCommand,
-    entrypoint,
-    files,
-  });
+  const result = await createProblem(req.user!.role_id, bodyOf(req, newProblem));
   logger.info({ fn: 'createProblem', problemId: result.problemId }, `Problem created with ID: ${result.problemId}`);
   res.status(201).json({ success: true, data: result });
 });
@@ -35,7 +23,7 @@ export const getProblemsController = handler('Failed to fetch problems', async (
 });
 
 export const updateProblemController = handler('Failed to update problem', async (req, res) => {
-  res.json({ success: true, data: await updateProblem(Number(req.params.problemId), req.body) });
+  res.json({ success: true, data: await updateProblem(Number(req.params.problemId), bodyOf(req, problemEdit)) });
 });
 
 export const deleteProblemController = handler('Failed to delete problem', async (req, res) => {
@@ -54,48 +42,26 @@ export const deleteProblemController = handler('Failed to delete problem', async
 // ── AI drafting ───────────────────────────────────────────────────────────────
 
 export const suggestTestCasesController = handler('Failed to suggest test cases', async (req, res) => {
-  const { title, description, outputType, count, existingInputs } = req.body;
-  if (!title?.trim() || !description?.trim()) {
-    throw badRequest('A problem title and description are required to suggest test cases.');
-  }
+  const wish = bodyOf(req, testCaseWish);
   const suggestions = await orAnswer(502, 'The AI provider could not generate suggestions right now. Please try again.', () =>
-    suggestTestCases({
-      title,
-      description,
-      outputType,
-      count,
-      existingInputs: Array.isArray(existingInputs) ? existingInputs : undefined,
-    })
+    suggestTestCases(wish)
   );
   res.json({ success: true, data: suggestions });
 });
 
 export const generateProblemController = handler('Failed to draft a problem', async (req, res) => {
-  const { brief, outputType, kind, includeTestCases, testCaseCount } = req.body;
-  if (!brief?.trim()) throw badRequest('Describe the problem you want so the AI has something to work from.');
+  const wish = bodyOf(req, problemWish);
   const draft = await orAnswer(502, 'The AI provider could not draft a problem right now. Please try again.', () =>
-    generateProblemDraft({
-      brief,
-      outputType,
-      kind: kind === 'systems' ? 'systems' : 'standard',
-      includeTestCases: includeTestCases === true,
-      testCaseCount: typeof testCaseCount === 'number' ? testCaseCount : undefined,
-    })
+    generateProblemDraft(wish)
   );
   if (!draft) throw new HttpError(502, "The AI didn't return a usable problem. Try again, or add detail to your description.");
   res.json({ success: true, data: draft });
 });
 
 export const generateProblemSetController = handler('Failed to draft a set', async (req, res) => {
-  const { brief, count, kind, outputType } = req.body;
-  if (!brief?.trim()) throw badRequest('Describe the set of problems you want so the AI has something to work from.');
+  const wish = bodyOf(req, problemSetWish);
   const problems = await orAnswer(502, 'The AI provider could not draft a set right now. Please try again.', () =>
-    generateProblemSet({
-      brief,
-      count: typeof count === 'number' ? count : undefined,
-      kind: kind === 'systems' ? 'systems' : 'standard',
-      outputType,
-    })
+    generateProblemSet(wish)
   );
   if (problems.length === 0) throw new HttpError(502, "The AI didn't return a usable set. Try again, or add detail to your description.");
   res.json({ success: true, data: { problems } });

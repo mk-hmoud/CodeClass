@@ -186,7 +186,7 @@ describe('sessions', () => {
     ]);
     const login = async (password: string) => call('POST', '/api/auth/login', undefined, { email, password });
     const works = async (token: string) => (await call('GET', '/api/classrooms/classrooms', token)).status;
-    return { f, email, login, works, token: (await login(PASSWORD)).json().token as string };
+    return { f, email, login, works, token: (await login(PASSWORD)).json().data.token as string };
   };
 
   it('end when an admin changes the password, which the holder must then replace', async () => {
@@ -201,8 +201,8 @@ describe('sessions', () => {
     expect((await call('GET', '/api/auth/validate-token', token)).status).toBe(401);
 
     const again = await login('New-passw0rd!');
-    expect(again.json().user.mustChangePassword).toBe(true);
-    expect(await works(again.json().token)).toBe(403);
+    expect(again.json().data.user.mustChangePassword).toBe(true);
+    expect(await works(again.json().data.token)).toBe(403);
   });
 
   it('end elsewhere when the holder changes it, while the new token works', async () => {
@@ -210,7 +210,7 @@ describe('sessions', () => {
     const res = await call('POST', '/api/auth/change-password', token, { currentPassword: PASSWORD, newPassword: 'New-passw0rd!' });
     expect(res.status, email).toBe(200);
     expect(await works(token)).toBe(401);
-    expect(await works(res.json().token)).toBe(200);
+    expect(await works(res.json().data.token)).toBe(200);
   });
 
   it('end when the account is deleted', async () => {
@@ -288,7 +288,7 @@ describe('small hardening', () => {
     expect(refused.status).toBe(429);
     expect(refused.json().message).toMatch(/in progress/);
     expect((await run(outsider)).status).toBe(202);
-    await fakeRedis.set(`judge:run:verdict:${first.json().job_id}`, '{}');
+    await fakeRedis.set(`judge:run:verdict:${first.json().data.jobId}`, '{}');
     expect((await run(student)).status).toBe(202);
   });
 

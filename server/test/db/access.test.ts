@@ -196,7 +196,7 @@ describe('grading by hand', () => {
     const list = await call('GET', `/api/assignments/${f.assignmentId}`, c.owner);
     expect(list.json().data.submissions[0]).toMatchObject(expected);
     const mine = await call('GET', `/api/assignments/${f.assignmentId}/my-submission`, c.student);
-    expect(mine.json().submission).toMatchObject(expected);
+    expect(mine.json().data).toMatchObject(expected);
   });
 
   it('averages with the system score for Hybrid, and hides it all until release', async () => {
@@ -212,7 +212,7 @@ describe('grading by hand', () => {
 
     const mine = await call('GET', `/api/assignments/${f.assignmentId}/my-submission`, c.student);
     expect(mine.text).not.toContain('SECRET_NOTE');
-    expect(mine.json().submission.finalScore).toBeNull();
+    expect(mine.json().data.finalScore).toBeNull();
   });
 
   it('explains a refused grade', async () => {
@@ -290,15 +290,15 @@ describe('private tests never reach a student', () => {
     const status = await call('GET', `/api/judge/status/submit/${submissionId}`, student);
     expect(status.status).toBe(200);
     expectNothingHidden(status.text);
-    expect(status.json().testResults.map((t: any) => t.testCaseId)).toEqual([pub1, pub2]);
-    expect(status.json().metrics).toMatchObject({
+    expect(status.json().data.testResults.map((t: any) => t.testCaseId)).toEqual([pub1, pub2]);
+    expect(status.json().data.metrics).toMatchObject({
       passedTests: 1, totalTests: 3, privatePassedTests: 0, privateTestsTotal: 1,
     });
 
     const mine = await call('GET', `/api/assignments/${f.assignmentId}/my-submission`, student);
     expect(mine.status).toBe(200);
     expectNothingHidden(mine.text);
-    expect(mine.json().submission.verdict.testResults).toHaveLength(2);
+    expect(mine.json().data.verdict.testResults).toHaveLength(2);
 
     // All three results are stored, and the score is 40% x 1/2 + 60% x 0/1 of 10.
     const stored = await one(`SELECT count(*)::int AS n FROM submission_results WHERE submission_id = $1`, [submissionId]);
@@ -341,6 +341,6 @@ describe('private tests never reach a student', () => {
     const res = await call('GET', `/api/quizzes/submissions/${id}/status`, student);
     expect(res.status).toBe(200);
     expectNothingHidden(res.text);
-    expect(res.json().metrics).toMatchObject({ passedTests: 1, totalTests: 3 });
+    expect(res.json().data.metrics).toMatchObject({ passedTests: 1, totalTests: 3 });
   });
 });

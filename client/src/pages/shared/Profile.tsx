@@ -11,6 +11,7 @@ import Navbar from "@/components/Navbar";
 import { getCurrentUser, changeOwnPassword } from "@/services/AuthService";
 import { PASSWORD_REQS, passwordMeetsAllRules } from "@/lib/passwordRules";
 import { toast } from "sonner";
+import { apiErrorMessage } from "@/lib/apiError";
 import { motion } from "framer-motion";
 
 const Profile = () => {
@@ -29,14 +30,13 @@ const Profile = () => {
     if (newPassword === currentPassword) { toast.error("New password must be different from the current one"); return; }
 
     setChangingPassword(true);
-    // Reports whatever the server says, including "Current password is
-    // incorrect" -- the previous version announced success unconditionally.
-    const result = await changeOwnPassword(currentPassword, newPassword);
-    setChangingPassword(false);
-
-    if (!result.success) {
-      toast.error(result.message);
+    try {
+      await changeOwnPassword(currentPassword, newPassword);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Could not reach the server. Please try again."));
       return;
+    } finally {
+      setChangingPassword(false);
     }
     toast.success("Password changed successfully");
     setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");

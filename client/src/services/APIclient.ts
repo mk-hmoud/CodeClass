@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { AxiosRequestConfig } from 'axios';
 
 /** Fired just before an ended session is cleared, while the user is still known:
  *  the last chance for an open editor to save its text. */
@@ -63,5 +63,24 @@ apiClient.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+/** The server's answers all have this form; `message` is for the user. */
+interface Reply<T> {
+  success: true;
+  data: T;
+  message?: string;
+}
+
+const call = async <T>(config: AxiosRequestConfig): Promise<T> => (await apiClient.request<Reply<T>>(config)).data.data;
+
+/** One function per HTTP method. Each gives the answer's data, or throws; pages
+ *  get the text for the user from the error with apiErrorMessage(). */
+export const api = {
+  get: <T>(url: string, params?: object) => call<T>({ method: 'get', url, params }),
+  post: <T = void>(url: string, data?: unknown) => call<T>({ method: 'post', url, data }),
+  put: <T = void>(url: string, data?: unknown) => call<T>({ method: 'put', url, data }),
+  patch: <T = void>(url: string, data?: unknown) => call<T>({ method: 'patch', url, data }),
+  delete: <T = void>(url: string, data?: unknown) => call<T>({ method: 'delete', url, data }),
+};
 
 export default apiClient;

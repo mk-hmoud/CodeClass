@@ -23,13 +23,13 @@ const rows = async (fx: AssignmentFixture) =>
 const attempts = async (fx: AssignmentFixture) =>
   (await one(`SELECT count(*)::int AS n FROM submission_attempts WHERE assignment_id = $1`, [fx.assignmentId])).n;
 const mine = async (fx: AssignmentFixture) =>
-  (await api('GET', `/api/assignments/${fx.assignmentId}/my-submission`, tokenFor('student', fx.student))).body.submission;
+  (await api('GET', `/api/assignments/${fx.assignmentId}/my-submission`, tokenFor('student', fx.student))).body.data;
 
 const graded = async (opts = {}) => {
   const fx = await createAssignment(opts);
   const res = await submit(fx, 'first');
   expect(res.status).toBe(202);
-  await finalizeAssignmentSubmission(res.body.submissionId, pass(fx));
+  await finalizeAssignmentSubmission(res.body.data.submissionId, pass(fx));
   return fx;
 };
 
@@ -39,7 +39,7 @@ describe('resubmitting graded work', () => {
       const fx = await graded();
       const res = await submit(fx, 'second');
       expect((await mine(fx)).code, 'while it is being graded').toBe('first');
-      await finalizeAssignmentSubmission(res.body.submissionId, JSON.stringify({ status: kind, error: { errorMessage: 'line 1: oops' } }));
+      await finalizeAssignmentSubmission(res.body.data.submissionId, JSON.stringify({ status: kind, error: { errorMessage: 'line 1: oops' } }));
 
       expect(await mine(fx)).toMatchObject({ code: 'first', finalScore: 10, verdict: { status: 'completed' } });
       expect(await attempts(fx)).toBe(1);
@@ -51,14 +51,14 @@ describe('resubmitting graded work', () => {
   it('replaces the earlier grade once the new one is graded, even a lower one', async () => {
     const fx = await graded();
     const res = await submit(fx, 'second');
-    await finalizeAssignmentSubmission(res.body.submissionId, fail(fx));
+    await finalizeAssignmentSubmission(res.body.data.submissionId, fail(fx));
     expect(await rows(fx)).toMatchObject([{ code: 'second', status: 'completed', final_score: '0.00' }]);
   });
 
   it('does not let an older submission graded late replace a newer one', async () => {
     const fx = await createAssignment();
-    const a = (await submit(fx, 'old')).body.submissionId;
-    const b = (await submit(fx, 'new')).body.submissionId;
+    const a = (await submit(fx, 'old')).body.data.submissionId;
+    const b = (await submit(fx, 'new')).body.data.submissionId;
     await finalizeAssignmentSubmission(b, pass(fx));
     await finalizeAssignmentSubmission(a, fail(fx));
     expect(await rows(fx)).toMatchObject([{ code: 'new', final_score: '10.00' }]);
@@ -90,16 +90,16 @@ describe('resubmitting graded work', () => {
 describe('a submission that was not graded', () => {
   it('still shows why after a reload', async () => {
     const fx = await createAssignment();
-    const id = (await submit(fx)).body.submissionId;
+    const id = (await submit(fx)).body.data.submissionId;
     await finalizeAssignmentSubmission(id, JSON.stringify({ status: 'compile_error', error: { errorMessage: 'line 1: oops' } }));
     expect((await mine(fx)).verdict).toMatchObject({ status: 'compile_error', error: { errorMessage: 'line 1: oops' } });
     const poll = await api('GET', `/api/judge/status/submit/${id}`, tokenFor('student', fx.student));
-    expect(poll.body).toMatchObject({ status: 'compile_error', error: { errorMessage: 'line 1: oops' } });
+    expect(poll.body.data).toMatchObject({ status: 'compile_error', error: { errorMessage: 'line 1: oops' } });
   });
 
   it('is not left "graded" without a score when scoring fails', async () => {
     const fx = await createAssignment();
-    const id = (await submit(fx)).body.submissionId;
+    const id = (await submit(fx)).body.data.submissionId;
     await pool.query(`ALTER TABLE submissions ADD CONSTRAINT no_score CHECK (submission_id <> ${id} OR auto_score IS NULL)`);
     await expect(finalizeAssignmentSubmission(id, pass(fx))).rejects.toThrow();
     expect(await rows(fx)).toMatchObject([{ status: 'queued' }]);

@@ -57,21 +57,6 @@ export interface Problem {
   collectionIds?: number[];
 }
 
-export interface ProblemCreationData {
-  instructorId: number;
-  title: string;
-  description: string;
-  prerequisites?: string;
-  learning_outcomes?: string;
-  tags?: string;
-  testCases: TestCase[];
-  outputType?: 'text' | 'image';
-  runtime?: 'standard' | 'systems';
-  buildCommand?: string;
-  entrypoint?: string;
-  files?: ProblemFileInput[];
-}
-
 export interface LibraryFile {
   languageId: number;
   content: string;
@@ -86,13 +71,6 @@ export interface Library {
   files: LibraryFile[];
 }
 
-export interface LibraryCreationData {
-  instructorId: number;
-  name: string;
-  description?: string;
-  files: LibraryFile[];
-}
-
 export interface SchemaLibrary {
   schemaLibraryId: number;
   instructorId: number;
@@ -100,13 +78,6 @@ export interface SchemaLibrary {
   description?: string;
   setupSql: string;
   created_at?: Date;
-}
-
-export interface SchemaLibraryCreationData {
-  instructorId: number;
-  name: string;
-  description?: string;
-  setupSql: string;
 }
 
 export interface LabGroup {
@@ -118,14 +89,6 @@ export interface LabGroup {
   endTime?: string | null;
   created_at?: Date;
   roster?: number[];
-}
-
-export interface LabGroupCreationData {
-  classroomId: number;
-  name: string;
-  dayOfWeek?: number;
-  startTime?: string;
-  endTime?: string;
 }
 
 export type AttendanceStatus = 'present' | 'absent' | 'excused';
@@ -146,11 +109,6 @@ export interface LabSession {
   endTime?: string | null;
   created_at?: Date;
   roster?: LabSessionRosterEntry[];
-}
-
-export interface LabAttendanceRecord {
-  studentId: number;
-  status: AttendanceStatus;
 }
 
 export interface AttendanceReportRow {
@@ -190,7 +148,7 @@ export interface Assignment {
   assigned_at: Date;
   publish_date?: Date;
   due_date?: Date;
-  status: ASsignmentStatus;
+  status: AssignmentStatus;
   languages?: AssignmentLanguage[];
   submissions?: number;
   avgScore?: number;
@@ -205,44 +163,6 @@ export interface Assignment {
   grades_released_at?: Date;
 }
 
-export interface AssignmentCreationData{
-  classroomId: number;
-  /** Primary problem. For a single-problem assignment this is the only one.
-   *  For multi-problem, it must equal problems[0].problemId. */
-  problemId: number;
-  /** The full ordered problem set. When omitted, the assignment has the single
-   *  problem given by `problemId` (with `points`/`languages` below). */
-  problems?: Array<{
-    problemId: number;
-    points?: number;
-    position?: number;
-    languages?: Array<{ languageId: number; initial_code?: string }>;
-    /** @deprecated single library — superseded by libraryIds. */
-    libraryId?: number | null;
-    /** Helper-code libraries linked to this problem, in link order. */
-    libraryIds?: number[];
-  }>;
-  title: string;
-  description: string;
-  points?: number;
-  grading_method: "Manual" | "Automatic" | "Hybrid";
-  max_submissions?: number;
-  publish_date?: Date;
-  due_date?: Date;
-  grade_release_mode?: "immediate" | "on_deadline" | "manual";
-  libraryId?: number;
-  groupId?: number;
-  testCaseOverrides?: Array<{
-    testCaseId: number;
-    input?: string;
-    expectedOutput?: string;
-  }>;
-  languages?: Array<{
-    languageId: number;
-    initial_code?: string;
-  }>;
-}
-
 export interface TestCase{
   testCaseId: number;
   input?: string;
@@ -255,12 +175,6 @@ export interface TestCase{
   compare?: 'exact' | 'unordered' | 'regex';
   signal?: string;
   signalAfterMs?: number;
-}
-
-export interface ProblemFileInput {
-  path: string;
-  content: string;
-  role: 'template' | 'readonly' | 'hidden';
 }
 
 export interface Language {
@@ -312,21 +226,6 @@ export interface JudgeVerdict {
   };
 }
 
-export interface SubmissionRecord {
-  submission_id: number;
-  assignment_id: number;
-  code: string;
-}
-
-export interface SubmissionResult {
-  testCaseId: number;
-  passed: boolean;
-  actualOutput: string | null;
-  executionTimeMs: number | null;
-  memoryUsageKb: number | null;
-  errorMessage: string | null;
-}
-
 export interface FullSubmission {
   submissionId: number;
   studentId: number;
@@ -350,7 +249,6 @@ export interface FullSubmission {
   finalScore?: number | null;
   gradesReleased?: boolean;
   verdict: JudgeVerdict;
-  studentName?: string;
   feedback?: string;
 }
 
@@ -374,33 +272,4 @@ export interface Quiz {
   isPublished: boolean;
   createdAt: Date;
   problems: QuizProblem[];
-}
-
-export interface QuizCreationData {
-  classroomId: number;
-  title: string;
-  description?: string | null;
-  time_limit_minutes: number;
-  startDate?: Date | null;
-  endDate?: Date | null;
-  shuffleProblems: boolean;
-  problems: Array<{
-    problemId: number;
-    points: number;
-    problemOrder: number;
-  }>;
-}
-
-export interface QuizUpdateData {
-  title: string;
-  description?: string | null;
-  time_limit_minutes: number;
-  startDate?: Date | null;
-  endDate?: Date | null;
-  shuffleProblems: boolean;
-  problems?: Array<{
-    problemId: number;
-    points: number;
-    problemOrder: number;
-  }>;
 }

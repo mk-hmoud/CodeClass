@@ -128,6 +128,6 @@ describe('requests the server cannot use', () => {
       expect(res.status).toBe(status);
       expect(res.body).toMatchObject({ success: false, message: expect.any(String) });
     }
-    expect((await api('POST', '/api/assignments', owner(fx), { x: 'x'.repeat(200_000) })).status).toBe(404);
+    expect((await api('POST', '/api/assignments', owner(fx), { x: 'x'.repeat(200_000) })).status).toBe(400);
   });
 });

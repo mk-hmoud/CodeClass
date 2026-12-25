@@ -1,6 +1,7 @@
 import pool, { withTransaction } from "../config/db";
 import logger from "../config/logger";
-import { LabGroup, LabGroupCreationData } from "../types";
+import { LabGroupInput, RosterBucket } from "../schemas/classroom";
+import { LabGroup } from "../types";
 
 export const getClassroomInstructorId = async (
   classroomId: number
@@ -13,7 +14,8 @@ export const getClassroomInstructorId = async (
 };
 
 export const createGroup = async (
-  data: LabGroupCreationData
+  classroomId: number,
+  data: LabGroupInput
 ): Promise<{ groupId: number }> => {
   const query = `
     INSERT INTO lab_groups (classroom_id, name, day_of_week, start_time, end_time)
@@ -21,7 +23,7 @@ export const createGroup = async (
     RETURNING group_id
   `;
   const { rows } = await pool.query(query, [
-    data.classroomId,
+    classroomId,
     data.name,
     data.dayOfWeek ?? null,
     data.startTime ?? null,
@@ -83,7 +85,7 @@ export const getGroupsByClassroom = async (
 
 export const updateGroup = async (
   groupId: number,
-  data: LabGroupCreationData
+  data: LabGroupInput
 ): Promise<void> => {
   await pool.query(
     `UPDATE lab_groups
@@ -134,7 +136,7 @@ const groupNumberOf = (name: string): number | null => {
  */
 export const importGroupRosters = async (
   classroomId: number,
-  buckets: { groupNumber: number; studentIds: number[] }[]
+  buckets: RosterBucket[]
 ): Promise<{ created: string[]; assignments: { name: string; count: number }[] }> => {
   const fn = "importGroupRosters";
   const result = await withTransaction(async (client) => {

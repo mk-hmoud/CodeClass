@@ -3,12 +3,6 @@ import { Classroom, Assignment } from "../types";
 import { getAssignmentsForClassroom, getAssignmentsForStudentClassroom, studentVisibleAssignmentSql, assignmentCompletedSql } from "./AssignmentModel";
 import { badRequest, conflict, forbidden, notFound } from "../utils/errors";
 
-export interface ClassroomCreationData {
-  instructor_id: number;
-  classroom_name: string;
-  classroom_code: string;
-}
-
 export const createClassroom = async (
   data: Omit<Classroom, 'id' | 'created_at'>
 ): Promise<Classroom> => {

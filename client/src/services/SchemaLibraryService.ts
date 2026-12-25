@@ -1,50 +1,10 @@
-import apiClient from './APIclient';
+import { api } from './APIclient';
 import { SchemaLibrary } from '../types/SchemaLibrary';
 
-export const createSchemaLibrary = async (data: {
-  name: string;
-  description?: string;
-  setupSql: string;
-}): Promise<SchemaLibrary> => {
-  try {
-    const response = await apiClient.post('/schema-libraries', data);
-    return response.data.data as SchemaLibrary;
-  } catch (error) {
-    console.error("Error creating schema library:", error);
-    throw error;
-  }
-};
-
-export const getSchemaLibraryById = async (schemaLibraryId: number): Promise<SchemaLibrary> => {
-  try {
-    const response = await apiClient.get(`/schema-libraries/${schemaLibraryId}`);
-    return response.data.data as SchemaLibrary;
-  } catch (error) {
-    console.error(`Error fetching schema library with ID ${schemaLibraryId}:`, error);
-    throw error;
-  }
-};
-
-export const getSchemaLibraries = async (): Promise<SchemaLibrary[]> => {
-  const response = await apiClient.get('/schema-libraries');
-  return response.data.data as SchemaLibrary[];
-};
-
-export const updateSchemaLibrary = async (schemaLibrary: SchemaLibrary): Promise<SchemaLibrary> => {
-  try {
-    const response = await apiClient.put(`/schema-libraries/${schemaLibrary.schemaLibraryId}`, schemaLibrary);
-    return response.data.data as SchemaLibrary;
-  } catch (error) {
-    console.error("Error updating schema library:", error);
-    throw error;
-  }
-};
-
-export const deleteSchemaLibrary = async (schemaLibraryId: number): Promise<void> => {
-  try {
-    await apiClient.delete(`/schema-libraries/${schemaLibraryId}`);
-  } catch (error) {
-    console.error(`Error deleting schema library with ID ${schemaLibraryId}:`, error);
-    throw error;
-  }
-};
+export const getSchemaLibraries = () => api.get<SchemaLibrary[]>('/schema-libraries');
+export const getSchemaLibraryById = (schemaLibraryId: number) => api.get<SchemaLibrary>(`/schema-libraries/${schemaLibraryId}`);
+export const createSchemaLibrary = (library: Pick<SchemaLibrary, 'name' | 'description' | 'setupSql'>) =>
+  api.post<SchemaLibrary>('/schema-libraries', library);
+export const updateSchemaLibrary = (library: SchemaLibrary) =>
+  api.put<SchemaLibrary>(`/schema-libraries/${library.schemaLibraryId}`, library);
+export const deleteSchemaLibrary = (schemaLibraryId: number) => api.delete(`/schema-libraries/${schemaLibraryId}`);

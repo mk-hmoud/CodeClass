@@ -1,6 +1,5 @@
 import pool from '../config/db';
 import redisClient from '../config/redis';
-import { parseId } from '../middleware/OwnershipMiddleware';
 import {
   checkQuizProblemSubmittable,
   getMySession,
@@ -17,11 +16,13 @@ import {
   getQuizSubmission,
   getSessionResults,
 } from '../models/QuizSubmissionModel';
+import { quizAnswer } from '../schemas/quiz';
 import { finalizeQuizSubmission, interpretSubmitVerdict, quizJobId, submitVerdictKey } from '../services/grading/Finalizer';
 import { assertJudgeReachable, enqueueJob } from '../services/grading/queue';
 import { JudgeVerdict } from '../types';
 import { badRequest, HttpError, notFound } from '../utils/errors';
 import { handler } from '../utils/handler';
+import { bodyOf, parseId } from '../utils/input';
 
 // ── Session management ────────────────────────────────────────────────────────
 
@@ -47,9 +48,7 @@ export const submitSessionController = handler('Failed to submit session.', asyn
 export const submitProblemController = handler('Failed to submit problem.', async (req, res) => {
   const sessionId = parseId(req.params.sessionId, 'session');
   const quizProblemId = parseId(req.params.quizProblemId, 'problem');
-  const { code, languageId } = req.body as { code?: string; languageId?: number };
-  if (!code || !languageId) throw badRequest('code and languageId are required.');
-  if (code.length > 10000) throw badRequest('Code too long.');
+  const { code, languageId } = bodyOf(req, quizAnswer);
 
   const check = await checkQuizProblemSubmittable(sessionId, req.user!.role_id, quizProblemId);
   if (!check.ok) throw new HttpError(check.status, check.message);
@@ -64,7 +63,7 @@ export const submitProblemController = handler('Failed to submit problem.', asyn
   await enqueueJob(quizJobId(submissionId), { code, language: rows[0].name, testCases, mode: 'submit' });
   res.status(202).json({
     success: true,
-    data: { submissionId, jobId: submissionId, statusUrl: `/api/quizzes/submissions/${submissionId}/status` },
+    data: { submissionId, jobId: submissionId },
   });
 });
 
@@ -83,7 +82,7 @@ export const getQuizSubmitStatusController = handler('Failed to fetch submit sta
   }
 
   if (submission.status === 'queued' || submission.status === 'running') {
-    res.json({ status: 'pending' } satisfies JudgeVerdict);
+    res.json({ success: true, data: { status: 'pending' } satisfies JudgeVerdict });
     return;
   }
 
@@ -94,7 +93,7 @@ export const getQuizSubmitStatusController = handler('Failed to fetch submit sta
       const { passedTests, totalTests, averageRuntime } = verdict.metrics;
       verdict.metrics = { passedTests, totalTests, averageRuntime };
     }
-    res.json(verdict);
+    res.json({ success: true, data: verdict });
     return;
   }
 
@@ -102,7 +101,7 @@ export const getQuizSubmitStatusController = handler('Failed to fetch submit sta
   const verdict: JudgeVerdict = submission.status === 'completed'
     ? { status: 'completed', testResults: [], metrics: { passedTests: submission.passed_tests ?? 0, totalTests: submission.total_tests ?? 0 } }
     : { status: 'system_error', error: { errorType: 'NOT_GRADED', errorMessage: message, fullError: message } };
-  res.json(verdict);
+  res.json({ success: true, data: verdict });
 });
 
 // ── Results ───────────────────────────────────────────────────────────────────

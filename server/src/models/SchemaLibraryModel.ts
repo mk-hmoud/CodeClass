@@ -1,5 +1,11 @@
 import pool from "../config/db";
-import { SchemaLibrary, SchemaLibraryCreationData } from "../types";
+import { SchemaLibraryInput } from "../schemas/library";
+import { SchemaLibrary } from "../types";
+import { conflict, isDuplicate } from "../utils/errors";
+
+const explainDuplicate = (name: string) => (error: unknown): never => {
+  throw isDuplicate(error) ? conflict(`You already have a schema library named "${name}".`) : error;
+};
 
 const mapRow = (row: any): SchemaLibrary => ({
   schemaLibraryId: row.schema_library_id,
@@ -11,7 +17,8 @@ const mapRow = (row: any): SchemaLibrary => ({
 });
 
 export const createSchemaLibrary = async (
-  data: SchemaLibraryCreationData
+  instructorId: number,
+  data: SchemaLibraryInput
 ): Promise<SchemaLibrary> => {
   const query = `
     INSERT INTO schema_libraries (instructor_id, name, description, setup_sql)
@@ -19,11 +26,11 @@ export const createSchemaLibrary = async (
     RETURNING *
   `;
   const { rows } = await pool.query(query, [
-    data.instructorId,
+    instructorId,
     data.name,
     data.description || null,
     data.setupSql,
-  ]);
+  ]).catch(explainDuplicate(data.name));
   return mapRow(rows[0]);
 };
 
@@ -50,7 +57,7 @@ export const getSchemaLibrariesByInstructor = async (
 
 export const updateSchemaLibrary = async (
   schemaLibraryId: number,
-  data: SchemaLibraryCreationData
+  data: SchemaLibraryInput
 ): Promise<SchemaLibrary> => {
   const query = `
     UPDATE schema_libraries
@@ -63,7 +70,7 @@ export const updateSchemaLibrary = async (
     data.description || null,
     data.setupSql,
     schemaLibraryId,
-  ]);
+  ]).catch(explainDuplicate(data.name));
   return mapRow(rows[0]);
 };
 

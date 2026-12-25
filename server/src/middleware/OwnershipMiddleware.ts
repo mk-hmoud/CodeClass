@@ -8,16 +8,8 @@ import { getProblemOwnerInstructorId } from '../models/ProblemModel';
 import { getQuizInstructorId } from '../models/QuizSessionModel';
 import { getSchemaLibraryOwnerInstructorId } from '../models/SchemaLibraryModel';
 import { getSubmissionOwnerInstructorId } from '../models/SubmissionModel';
-import { badRequest, forbidden, notFound } from '../utils/errors';
-
-const MAX_ID = 2147483647; // Postgres INT
-
-/** The id in a URL or body, or a 400 when it cannot be one. */
-export const parseId = (value: unknown, resource: string): number => {
-  const id = typeof value === 'string' && value.trim() ? Number(value) : value;
-  if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0 || id > MAX_ID) throw badRequest(`Invalid ${resource} ID`);
-  return id;
-};
+import { forbidden, notFound } from '../utils/errors';
+import { parseId } from '../utils/input';
 
 /** Finds the instructor something belongs to; null when it does not exist. */
 const OWNER_OF = {

@@ -1,4 +1,4 @@
-import apiClient from "./APIclient";
+import { api } from './APIclient';
 
 export interface ProblemCollection {
   collectionId: number;
@@ -7,34 +7,11 @@ export interface ProblemCollection {
   createdAt: string;
 }
 
-export const getCollections = async (): Promise<ProblemCollection[]> => {
-  const { data } = await apiClient.get("/collections");
-  return (data?.data ?? []) as ProblemCollection[];
-};
-
-export const createCollection = async (name: string): Promise<ProblemCollection> => {
-  const { data } = await apiClient.post("/collections", { name });
-  return data.data as ProblemCollection;
-};
-
-export const renameCollection = async (collectionId: number, name: string): Promise<void> => {
-  await apiClient.patch(`/collections/${collectionId}`, { name });
-};
-
-export const deleteCollection = async (collectionId: number): Promise<void> => {
-  await apiClient.delete(`/collections/${collectionId}`);
-};
-
-export const addProblemsToCollection = async (
-  collectionId: number,
-  problemIds: number[]
-): Promise<void> => {
-  await apiClient.post(`/collections/${collectionId}/items`, { problemIds });
-};
-
-export const removeProblemsFromCollection = async (
-  collectionId: number,
-  problemIds: number[]
-): Promise<void> => {
-  await apiClient.delete(`/collections/${collectionId}/items`, { data: { problemIds } });
-};
+export const getCollections = () => api.get<ProblemCollection[]>('/collections');
+export const createCollection = (name: string) => api.post<ProblemCollection>('/collections', { name });
+export const renameCollection = (collectionId: number, name: string) => api.patch(`/collections/${collectionId}`, { name });
+export const deleteCollection = (collectionId: number) => api.delete(`/collections/${collectionId}`);
+export const addProblemsToCollection = (collectionId: number, problemIds: number[]) =>
+  api.post(`/collections/${collectionId}/items`, { problemIds });
+export const removeProblemsFromCollection = (collectionId: number, problemIds: number[]) =>
+  api.delete(`/collections/${collectionId}/items`, { problemIds });

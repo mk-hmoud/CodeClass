@@ -1,86 +1,27 @@
-import apiClient from './APIclient';
+import { api } from './APIclient';
 import { QuizCreationData, QuizUpdateData } from '../types/Quiz';
 
-// ── Instructor: quiz CRUD ─────────────────────────────────────────────────────
+// Quizzes are hidden (lib/features.ts); their answers are not typed yet.
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
-export const createQuiz = async (quizData: QuizCreationData): Promise<any> => {
-  const response = await apiClient.post('/quizzes', quizData);
-  return response.data;
-};
+// ── Instructor ────────────────────────────────────────────────────────────────
 
-export const getQuizzesByClassroom = async (classroomId: number): Promise<any[]> => {
-  const response = await apiClient.get(`/quizzes/classroom/${classroomId}`);
-  return response.data.data;
-};
+export const createQuiz = (quiz: QuizCreationData) => api.post<{ quizId: number }>('/quizzes', quiz);
+export const getQuizzesByClassroom = (classroomId: number) => api.get<any[]>(`/quizzes/classroom/${classroomId}`);
+export const getQuizById = (quizId: number) => api.get<any>(`/quizzes/${quizId}`);
+export const updateQuiz = (quizId: number, quiz: QuizUpdateData) => api.put(`/quizzes/${quizId}`, quiz);
+export const togglePublishQuiz = (quizId: number) => api.patch<{ isPublished: boolean }>(`/quizzes/${quizId}/publish`);
+export const deleteQuiz = (quizId: number) => api.delete(`/quizzes/${quizId}`);
+export const getQuizResults = (quizId: number) => api.get<any[]>(`/quizzes/${quizId}/results`);
 
-export const getQuizById = async (quizId: number): Promise<any> => {
-  const response = await apiClient.get(`/quizzes/${quizId}`);
-  return response.data.data;
-};
+// ── Student ───────────────────────────────────────────────────────────────────
 
-export const updateQuiz = async (quizId: number, data: QuizUpdateData): Promise<any> => {
-  const response = await apiClient.put(`/quizzes/${quizId}`, data);
-  return response.data;
-};
+export const getMySession = (quizId: number) => api.get<any | null>(`/quizzes/${quizId}/my-session`);
+export const startSession = (quizId: number) => api.post<any>(`/quizzes/${quizId}/sessions`);
+export const getSession = (sessionId: number) => api.get<any>(`/quizzes/sessions/${sessionId}`);
+export const submitSession = (sessionId: number) => api.post(`/quizzes/sessions/${sessionId}/submit`);
+export const getSessionResults = (sessionId: number) => api.get<any>(`/quizzes/sessions/${sessionId}/results`);
 
-export const togglePublishQuiz = async (quizId: number): Promise<{ isPublished: boolean }> => {
-  const response = await apiClient.patch(`/quizzes/${quizId}/publish`);
-  return response.data.data;
-};
-
-export const deleteQuiz = async (quizId: number): Promise<any> => {
-  const response = await apiClient.delete(`/quizzes/${quizId}`);
-  return response.data;
-};
-
-// ── Instructor: results ───────────────────────────────────────────────────────
-
-export const getQuizResults = async (quizId: number): Promise<any[]> => {
-  const response = await apiClient.get(`/quizzes/${quizId}/results`);
-  return response.data.data;
-};
-
-// ── Student: sessions ─────────────────────────────────────────────────────────
-
-export const getMySession = async (quizId: number): Promise<any | null> => {
-  const response = await apiClient.get(`/quizzes/${quizId}/my-session`);
-  return response.data.data;
-};
-
-export const startSession = async (quizId: number): Promise<any> => {
-  const response = await apiClient.post(`/quizzes/${quizId}/sessions`);
-  return response.data.data;
-};
-
-export const getSession = async (sessionId: number): Promise<any> => {
-  const response = await apiClient.get(`/quizzes/sessions/${sessionId}`);
-  return response.data.data;
-};
-
-export const submitSession = async (sessionId: number): Promise<any> => {
-  const response = await apiClient.post(`/quizzes/sessions/${sessionId}/submit`);
-  return response.data;
-};
-
-export const submitProblemCode = async (
-  sessionId: number,
-  quizProblemId: number,
-  code: string,
-  languageId: number
-): Promise<{ submissionId: number; jobId: number }> => {
-  const response = await apiClient.post(
-    `/quizzes/sessions/${sessionId}/problems/${quizProblemId}/submit`,
-    { code, languageId }
-  );
-  return response.data.data;
-};
-
-export const getQuizSubmitStatus = async (submissionId: number): Promise<any> => {
-  const response = await apiClient.get(`/quizzes/submissions/${submissionId}/status`);
-  return response.data;
-};
-
-export const getSessionResults = async (sessionId: number): Promise<any> => {
-  const response = await apiClient.get(`/quizzes/sessions/${sessionId}/results`);
-  return response.data.data;
-};
+export const submitProblemCode = (sessionId: number, quizProblemId: number, code: string, languageId: number) =>
+  api.post<{ submissionId: number; jobId: number }>(`/quizzes/sessions/${sessionId}/problems/${quizProblemId}/submit`, { code, languageId });
+export const getQuizSubmitStatus = (submissionId: number) => api.get<any>(`/quizzes/submissions/${submissionId}/status`);

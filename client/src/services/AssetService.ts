@@ -1,4 +1,4 @@
-import apiClient from "./APIclient";
+import { api } from './APIclient';
 
 const readAsDataUrl = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -8,10 +8,7 @@ const readAsDataUrl = (file: File): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
-/** Upload an image and get back its relative URL (e.g. "/api/assets/<id>") to
- *  drop into a Markdown description. */
-export const uploadImage = async (file: File): Promise<string> => {
-  const dataUrl = await readAsDataUrl(file);
-  const { data } = await apiClient.post("/assets", { dataUrl });
-  return data.data.url as string;
-};
+/** Uploads an image and gives its address, such as "/api/assets/<id>", for use
+ *  in a Markdown description. */
+export const uploadImage = async (file: File): Promise<string> =>
+  (await api.post<{ url: string }>('/assets', { dataUrl: await readAsDataUrl(file) })).url;

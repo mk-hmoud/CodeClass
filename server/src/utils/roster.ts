@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import { RosterRow } from '../schemas/classroom';
 import { generateStudentPassword } from './password';
 import { studentEmail } from './studentEmail';
 
@@ -11,22 +12,16 @@ export interface RosterAccount {
   password: string;
 }
 
-interface RosterRow {
-  first_name?: unknown;
-  last_name?: unknown;
-  student_number?: unknown;
-}
-
 /** The usable rows of an uploaded list. Passwords are returned to the uploader
  *  once and never recoverable afterwards: only the hash is stored. */
-export const accountsFrom = (rows: unknown, { namesRequired }: { namesRequired: boolean }): RosterAccount[] =>
-  (Array.isArray(rows) ? (rows as (RosterRow | null)[]) : [])
-    .filter((s): s is RosterRow => Boolean(s?.student_number && (!namesRequired || (s.first_name && s.last_name))))
+export const accountsFrom = (rows: RosterRow[], { namesRequired }: { namesRequired: boolean }): RosterAccount[] =>
+  rows
+    .filter((s) => s.student_number && (!namesRequired || (s.first_name && s.last_name)))
     .map((s) => ({
-      email: studentEmail(s.student_number as string),
-      firstName: String(s.first_name ?? '').trim(),
-      lastName: String(s.last_name ?? '').trim(),
-      studentNumber: String(s.student_number).trim(),
+      email: studentEmail(s.student_number),
+      firstName: s.first_name,
+      lastName: s.last_name,
+      studentNumber: s.student_number,
       password: generateStudentPassword(),
     }));
 

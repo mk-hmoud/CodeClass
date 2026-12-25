@@ -73,13 +73,15 @@ def login(email):
     s, b = req("POST", "/auth/login", {"email": email, "password": args.password})
     if s != 200:
         sys.exit(f"login failed for {email}: {s} {b}")
-    return b["token"]
+    return b["data"]["token"]
 
 
 def poll(path, token):
     def done():
         s, b = req("GET", path, token=token)
-        return (s, b) if s != 200 or b.get("status") != "pending" else None
+        if s != 200:
+            return s, b
+        return (s, b["data"]) if b["data"]["status"] != "pending" else None
     return wait_for(done) or (None, None)
 
 
@@ -108,7 +110,7 @@ print("--- run")
 s, b = req("POST", "/judge/run", {"code": good, "language": "python", "assignmentId": aid, "problemId": pid,
                                    "testCases": [{"testCaseId": 1, "input": "9\n2 7 11 15", "expectedOutput": "0 1", "isPublic": True}]}, student)
 check("run accepted", s == 202, (s, b))
-job = b["job_id"]
+job = b["data"]["jobId"]
 s, b = poll(f"/judge/status/run/{job}", student)
 check("run passes its test", s == 200 and b.get("status") == "completed" and b["metrics"]["passedTests"] == 1, (s, b))
 check("someone else's run is hidden", req("GET", f"/judge/status/run/{job}", token=other)[0] == 404)
@@ -116,17 +118,17 @@ check("someone else's run is hidden", req("GET", f"/judge/status/run/{job}", tok
 print("--- submit is graded with nobody polling")
 s, b = req("POST", "/judge/submit", {"assignmentId": aid, "problemId": pid, "code": good, "language": "python"}, student)
 check("submit accepted", s == 202, (s, b))
-sid = b["submissionId"]
+sid = b["data"]["submissionId"]
 row = wait_for(lambda: (lambda r: r if r.split("|")[0] in ("completed", "error") and r.split("|")[3] else None)(
     sql(f"SELECT status, passed_tests, total_tests, coalesce(auto_score::text, '') FROM submissions WHERE submission_id = {sid}")))
 check("graded in the background", row and row.startswith("completed|3|3|"), row)
 s, b = req("GET", f"/judge/status/submit/{sid}", token=student)
-check("owner sees the completed verdict", s == 200 and b.get("status") == "completed", (s, b))
+check("owner sees the completed verdict", s == 200 and b["data"]["status"] == "completed", (s, b))
 check("other student gets 404", req("GET", f"/judge/status/submit/{sid}", token=other)[0] == 404)
 
 print("--- compile error")
 s, b = req("POST", "/judge/submit", {"assignmentId": aid, "problemId": pid, "code": "def broken(:\n  pass", "language": "python"}, student)
-sid2 = b["submissionId"]
+sid2 = b["data"]["submissionId"]
 s, b = poll(f"/judge/status/submit/{sid2}", student)
 check("compile_error with the real message", b and b.get("status") == "compile_error" and b["error"]["errorMessage"] != "Compilation failed", b)
 check("attempt given back", sql(f"SELECT count(*) FROM submission_attempts WHERE submission_id = {sid2}") == "0")

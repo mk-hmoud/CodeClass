@@ -1,5 +1,6 @@
 import pool, { withTransaction } from "../config/db";
-import { LabSession, LabAttendanceRecord, AttendanceReportRow } from "../types";
+import { AttendanceRecord } from "../schemas/classroom";
+import { LabSession, AttendanceReportRow } from "../types";
 
 export const findOrCreateSession = async (
   classroomId: number,
@@ -84,7 +85,7 @@ export const getSessionById = async (sessionId: number): Promise<LabSession | nu
 
 export const saveAttendance = async (
   sessionId: number,
-  records: LabAttendanceRecord[]
+  records: AttendanceRecord[]
 ): Promise<void> => {
   return withTransaction(async (client) => {
     const upsertQuery = `

@@ -3,12 +3,13 @@ import { randomBytes } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../config/jwt';
 import { findUserByEmail, findUserById, validateUserPassword, setOwnPassword, getSessionState, UserWithPassword } from '../models/AuthModel';
-import { passwordProblem } from '../utils/password';
+import { credentials, ownPasswordChange } from '../schemas/account';
 import bcrypt from 'bcrypt';
 import { getMaintenanceMode } from '../models/SystemSettingsModel';
 import { recordLoginFailure } from '../middleware/RateLimit';
 import { badRequest, HttpError, notFound } from '../utils/errors';
 import { handler } from '../utils/handler';
+import { bodyOf } from '../utils/input';
 
 const TOKEN_EXPIRY = '24h';
 
@@ -35,9 +36,7 @@ const NO_SUCH_USER_HASH = bcrypt.hashSync(randomBytes(16).toString('hex'), 10);
 
 export const login = handler('An error occurred during authentication', async (req, res) => {
   const fn = 'login';
-  const { email, password } = req.body;
-  if (!email || !password) throw badRequest('Email and password are required');
-  if (typeof email !== 'string' || typeof password !== 'string') throw badRequest('Email and password must be text');
+  const { email, password } = bodyOf(req, credentials);
 
   const user = await findUserByEmail(email);
   const correct = user ? await validateUserPassword(user, password) : await bcrypt.compare(password, NO_SUCH_USER_HASH);
@@ -58,16 +57,17 @@ export const login = handler('An error occurred during authentication', async (r
   logger.info({ fn, userId: user.user_id, role: user.role, ip: req.ip }, `Login successful for email: ${email}`);
   res.json({
     success: true,
-    message: 'Login successful',
-    token: issueToken(user),
-    user: {
-      id: user.user_id,
-      email: user.email,
-      name: `${user.first_name || ''} ${user.last_name || ''}`.trim(),
-      role: user.role,
-      roleId: user.role_id,
-      mustChangePassword: user.must_change_password,
-    }
+    data: {
+      token: issueToken(user),
+      user: {
+        id: user.user_id,
+        email: user.email,
+        name: `${user.first_name || ''} ${user.last_name || ''}`.trim(),
+        role: user.role,
+        roleId: user.role_id,
+        mustChangePassword: user.must_change_password,
+      },
+    },
   });
 });
 
@@ -91,7 +91,7 @@ export const validateToken = handler('Could not verify your session. Please try 
   }
   res.json({
     success: true,
-    user: { id: user.user_id, email: user.email, role: user.role, role_id: user.role_id }
+    data: { id: user.user_id, email: user.email, role: user.role, roleId: user.role_id }
   });
 });
 
@@ -104,8 +104,7 @@ export const validateToken = handler('Could not verify your session. Please try 
 export const changeOwnPassword = handler('An error occurred while changing your password', async (req, res) => {
   const fn = 'changeOwnPassword';
   const { id: userId, email } = req.user!;
-  const { currentPassword, newPassword } = req.body;
-  if (!currentPassword || !newPassword) throw badRequest('Current and new password are required');
+  const { currentPassword, newPassword } = bodyOf(req, ownPasswordChange);
 
   const user = await findUserByEmail(email);
   if (!user) throw notFound('User not found');
@@ -115,8 +114,6 @@ export const changeOwnPassword = handler('An error occurred while changing your 
     logger.warn({ fn, userId }, 'Password change rejected: current password incorrect');
     throw new HttpError(401, 'Current password is incorrect');
   }
-  const problem = passwordProblem(newPassword);
-  if (problem) throw badRequest(problem);
   if (newPassword === currentPassword) throw badRequest('New password must be different from the current one');
 
   const tokenVersion = await setOwnPassword(userId, await bcrypt.hash(newPassword, 10));
@@ -124,6 +121,6 @@ export const changeOwnPassword = handler('An error occurred while changing your 
   res.json({
     success: true,
     message: 'Password updated',
-    token: issueToken({ ...user, must_change_password: false, token_version: tokenVersion }),
+    data: { token: issueToken({ ...user, must_change_password: false, token_version: tokenVersion }) },
   });
 });

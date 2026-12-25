@@ -9,17 +9,10 @@ import {
   setGroupRoster,
   updateGroup,
 } from '../models/GroupModel';
-import { LabGroupCreationData } from '../types';
-import { badRequest, notFound } from '../utils/errors';
+import { labGroup, newLabGroup, roster, rosterImport } from '../schemas/classroom';
+import { notFound } from '../utils/errors';
 import { handler } from '../utils/handler';
-
-const groupFrom = (req: Request, classroomId: number): LabGroupCreationData => ({
-  classroomId,
-  name: req.body.name,
-  dayOfWeek: req.body.dayOfWeek,
-  startTime: req.body.startTime,
-  endTime: req.body.endTime,
-});
+import { bodyOf } from '../utils/input';
 
 const existingGroup = async (req: Request) => {
   const group = await getGroupById(Number(req.params.groupId));
@@ -28,8 +21,9 @@ const existingGroup = async (req: Request) => {
 };
 
 export const createGroupController = handler('Failed to create group', async (req, res) => {
-  const classroomId = await assertOwner(req, 'classroom', req.body.classroomId);
-  res.status(201).json({ success: true, data: await createGroup(groupFrom(req, classroomId)) });
+  const { classroomId, ...group } = bodyOf(req, newLabGroup);
+  await assertOwner(req, 'classroom', classroomId);
+  res.status(201).json({ success: true, data: await createGroup(classroomId, group) });
 });
 
 export const getGroupsController = handler('Failed to fetch groups', async (req, res) => {
@@ -38,8 +32,7 @@ export const getGroupsController = handler('Failed to fetch groups', async (req,
 });
 
 export const updateGroupController = handler('Failed to update group', async (req, res) => {
-  const { groupId, classroomId } = await existingGroup(req);
-  await updateGroup(groupId, groupFrom(req, classroomId));
+  await updateGroup(Number(req.params.groupId), bodyOf(req, labGroup));
   res.json({ success: true, message: 'Group updated successfully' });
 });
 
@@ -49,22 +42,14 @@ export const deleteGroupController = handler('Failed to delete group', async (re
 });
 
 export const setGroupRosterController = handler('Failed to set roster', async (req, res) => {
+  const { studentIds } = bodyOf(req, roster);
   const { groupId, classroomId } = await existingGroup(req);
-  const studentIds: number[] = Array.isArray(req.body.studentIds) ? req.body.studentIds.map(Number) : [];
   await setGroupRoster(groupId, classroomId, studentIds);
   res.json({ success: true, message: 'Roster updated successfully' });
 });
 
 export const importGroupRostersController = handler('Failed to import group rosters', async (req, res) => {
-  const classroomId = await assertOwner(req, 'classroom', req.body.classroomId);
-  // Entries without a positive whole group number are dropped.
-  const raw: { groupNumber?: unknown; studentIds?: unknown }[] = Array.isArray(req.body.buckets) ? req.body.buckets : [];
-  const buckets = raw
-    .map((b) => ({
-      groupNumber: Number(b?.groupNumber),
-      studentIds: Array.isArray(b?.studentIds) ? b.studentIds.map(Number).filter(Number.isFinite) : [],
-    }))
-    .filter((b) => Number.isInteger(b.groupNumber) && b.groupNumber > 0);
-  if (buckets.length === 0) throw badRequest('No valid groups to import');
+  const { classroomId, buckets } = bodyOf(req, rosterImport);
+  await assertOwner(req, 'classroom', classroomId);
   res.json({ success: true, data: await importGroupRosters(classroomId, buckets) });
 });

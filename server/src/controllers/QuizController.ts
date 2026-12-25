@@ -1,21 +1,19 @@
-import { assertOwner, parseId } from '../middleware/OwnershipMiddleware';
+import { assertOwner } from '../middleware/OwnershipMiddleware';
 import { getClassroomInstructorId } from '../models/GroupModel';
 import { isStudentInClassroom } from '../models/ClassroomModel';
 import { instructorOwnsProblems } from '../models/ProblemModel';
 import { createQuiz, deleteQuiz, getQuizById, getQuizzesByClassroom, togglePublish, updateQuiz } from '../models/QuizModel';
-import { QuizCreationData, QuizUpdateData } from '../types';
-import { badRequest, notFound } from '../utils/errors';
+import { newQuiz, quizEdit } from '../schemas/quiz';
+import { notFound } from '../utils/errors';
 import { handler } from '../utils/handler';
+import { bodyOf, parseId } from '../utils/input';
 
 export const createQuizController = handler('Failed to create quiz.', async (req, res) => {
   const instructorId = req.user!.role_id;
-  const quiz: QuizCreationData = req.body;
-  if (!quiz.title || !quiz.classroomId || !quiz.problems?.length) {
-    throw badRequest('title, classroomId, and at least one problem are required.');
-  }
-  await assertOwner(req, 'classroom', quiz.classroomId);
+  const { classroomId, ...quiz } = bodyOf(req, newQuiz);
+  await assertOwner(req, 'classroom', classroomId);
   if (!(await instructorOwnsProblems(instructorId, quiz.problems.map((p) => p.problemId)))) throw notFound('Problem not found');
-  res.status(201).json({ success: true, data: await createQuiz(quiz, instructorId) });
+  res.status(201).json({ success: true, data: await createQuiz(classroomId, instructorId, quiz) });
 });
 
 export const getQuizzesByClassroomController = handler('Failed to fetch quizzes.', async (req, res) => {
@@ -38,7 +36,7 @@ export const getQuizByIdController = handler('Failed to fetch quiz.', async (req
 });
 
 export const updateQuizController = handler('Failed to update quiz.', async (req, res) => {
-  const data: QuizUpdateData = req.body;
+  const data = bodyOf(req, quizEdit);
   if (data.problems && !(await instructorOwnsProblems(req.user!.role_id, data.problems.map((p) => p.problemId)))) {
     throw notFound('Problem not found');
   }

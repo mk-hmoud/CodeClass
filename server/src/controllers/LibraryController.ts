@@ -1,18 +1,11 @@
-import { Request } from 'express';
 import { createLibrary, deleteLibrary, getLibrariesByInstructor, getLibraryById, updateLibrary } from '../models/LibraryModel';
-import { LibraryCreationData } from '../types';
+import { library } from '../schemas/library';
 import { notFound } from '../utils/errors';
 import { handler } from '../utils/handler';
-
-const libraryFrom = (req: Request): LibraryCreationData => ({
-  instructorId: req.user!.role_id,
-  name: req.body.name,
-  description: req.body.description,
-  files: req.body.files || [],
-});
+import { bodyOf } from '../utils/input';
 
 export const createLibraryController = handler('Failed to create library', async (req, res) => {
-  res.status(201).json({ success: true, data: await createLibrary(libraryFrom(req)) });
+  res.status(201).json({ success: true, data: await createLibrary(req.user!.role_id, bodyOf(req, library)) });
 });
 
 export const getLibrariesController = handler('Failed to fetch libraries', async (req, res) => {
@@ -20,13 +13,13 @@ export const getLibrariesController = handler('Failed to fetch libraries', async
 });
 
 export const getLibraryByIdController = handler('Failed to fetch library', async (req, res) => {
-  const library = await getLibraryById(Number(req.params.libraryId));
-  if (!library) throw notFound('Library not found');
-  res.json({ success: true, data: library });
+  const found = await getLibraryById(Number(req.params.libraryId));
+  if (!found) throw notFound('Library not found');
+  res.json({ success: true, data: found });
 });
 
 export const updateLibraryController = handler('Failed to update library', async (req, res) => {
-  res.json({ success: true, data: await updateLibrary(Number(req.params.libraryId), libraryFrom(req)) });
+  res.json({ success: true, data: await updateLibrary(Number(req.params.libraryId), bodyOf(req, library)) });
 });
 
 export const deleteLibraryController = handler('Failed to delete library', async (req, res) => {

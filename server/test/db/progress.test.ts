@@ -74,7 +74,7 @@ it("shows the group's own input and answer in the results", async () => {
   await pool.query(`INSERT INTO group_test_case_overrides (test_case_id, group_id, input, expected_output) VALUES ($1, $2, 'group in', 'group out')`, [fx.testCaseIds[0], g.group_id]);
   await finalizeAssignmentSubmission(await submit(fx), verdictFor(fx.testCaseIds, [true, true, true], [true, true, false]));
   const { body } = await api('GET', `/api/assignments/${fx.assignmentId}/my-submission`, tokenFor('student', fx.student));
-  const first = body.submission.verdict.testResults.find((r: any) => r.testCaseId === fx.testCaseIds[0]);
+  const first = body.data.verdict.testResults.find((r: any) => r.testCaseId === fx.testCaseIds[0]);
   expect(first).toMatchObject({ input: ['group in'], expectedOutput: 'group out' });
 });
 
@@ -101,7 +101,7 @@ it('names the problem of each submission, its own points, and returns the files'
   expect(byProblem.size).toBe(2);
   expect(byProblem.get(second)).toMatchObject({ problemTitle: 'P2', problemPoints: 10, languageName: 'c' });
   const mine = await api('GET', `/api/assignments/${fx.assignmentId}/my-submission?problem=${second}`, tokenFor('student', fx.student));
-  expect(mine.body.submission.files).toEqual([files[1], files[0]]);
+  expect(mine.body.data.files).toEqual([files[1], files[0]]);
 });
 
 it('marks an ended session, but not a wrong current password', async () => {

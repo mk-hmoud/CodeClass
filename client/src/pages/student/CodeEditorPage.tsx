@@ -340,10 +340,10 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
     setRunVerdict({ ...emptyVerdict });
 
     try {
-      const { job_id } = isSystems
+      const { jobId } = isSystems
         ? await runSystems(assignment!.assignmentId, systemsPaneRef.current?.getFiles() ?? [], assignment?.problem?.problemId)
         : await runCode(getCode(), selectedLanguage, publicTestCases, assignment?.problem?.outputType, assignment?.assignmentId, assignment?.problem?.problemId);
-      const statusData = await waitForVerdict(getRunStatus, job_id, { signal: leaving.current.signal, onUpdate: setRunVerdict });
+      const statusData = await waitForVerdict(getRunStatus, jobId, { signal: leaving.current.signal, onUpdate: setRunVerdict });
 
       if (statusData.status === "pending") {
         toast.error("Still running. This is taking longer than usual; please try again in a moment.");
@@ -390,13 +390,13 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
       // Preview grades against ALL tests without recording anything, and reads
       // the verdict via the run-status path; a real submit records the attempt.
       const problemId = assignment?.problem?.problemId;
-      const { job_id } = await (preview ? previewGrade : submit)(
+      const { jobId } = await (preview ? previewGrade : submit)(
         assignment!.assignmentId, code, language, isSystems ? files : undefined, problemId
       );
       recorded = !preview;
       // Bounded: the judge can die or the queue can stall, and an endless wait
       // would leave the student on a spinner forever.
-      const statusData = await waitForVerdict(preview ? getRunStatus : getSubmitStatus, job_id, {
+      const statusData = await waitForVerdict(preview ? getRunStatus : getSubmitStatus, jobId, {
         signal: leaving.current.signal,
         onUpdate: setSubmitVerdict,
       });

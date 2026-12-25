@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { AxiosError, AxiosHeaders, InternalAxiosRequestConfig } from "axios";
-import apiClient, { SESSION_ENDED_KEY, SESSION_ENDING_EVENT } from "./APIclient";
+import apiClient, { api, SESSION_ENDED_KEY, SESSION_ENDING_EVENT } from "./APIclient";
 import { makeToken } from "@/test/token";
 
 const answer = (status: number, data: unknown) => {
@@ -49,4 +49,17 @@ describe("an ended session", () => {
     expect(localStorage.getItem("token")).not.toBeNull();
     expect(assign).not.toHaveBeenCalled();
   });
+});
+
+it("gives callers the data itself, not the envelope around it", async () => {
+  const sent: InternalAxiosRequestConfig[] = [];
+  apiClient.defaults.adapter = async (config) => {
+    sent.push(config);
+    return { status: 200, statusText: "", headers: {}, config, data: { success: true, data: [1, 2] } };
+  };
+  expect(await api.get("/x", { a: 1, b: undefined })).toEqual([1, 2]);
+  await api.delete("/y", { ids: [1] });
+  expect(sent.map((c) => [c.method, c.url, c.params, c.data])).toEqual([
+    ["get", "/x", { a: 1, b: undefined }, undefined], ["delete", "/y", undefined, '{"ids":[1]}'],
+  ]);
 });

@@ -1,6 +1,6 @@
 // Who may see or use an assignment, and which problem / runtime a request targets.
 import pool from "../../config/db";
-import { AssignmentCreationData } from "../../types";
+import { NewAssignment } from "../../schemas/assignment";
 import { instructorOwnsProblems } from "../ProblemModel";
 import { notFound } from "../../utils/errors";
 
@@ -157,9 +157,8 @@ export async function resolveAssignmentProblemId(
  * classroom, its lab group, the problems, the helper-code libraries, and the
  * test cases being overridden for the group.
  */
-export async function ownsAssignmentParts(instructorId: number, data: AssignmentCreationData): Promise<boolean> {
-  const classroomId = Number(data.classroomId);
-  if (!Number.isInteger(classroomId)) return false;
+export async function ownsAssignmentParts(instructorId: number, data: NewAssignment): Promise<boolean> {
+  const { classroomId } = data;
   const count = async (sql: string, params: unknown[]): Promise<number> =>
     (await pool.query(sql, params)).rows[0].n;
 
@@ -171,20 +170,19 @@ export async function ownsAssignmentParts(instructorId: number, data: Assignment
     return false;
   }
 
-  const problems = data.problems?.length ? data.problems : [{ problemId: data.problemId }];
+  const problems = data.problems?.length ? data.problems : [{ problemId: data.problemId! }];
   if (!(await instructorOwnsProblems(instructorId, problems.map((p) => p.problemId)))) return false;
 
   const libraryIds = [...new Set(
     [data.libraryId, ...(data.problems ?? []).flatMap((p) => [p.libraryId, ...(p.libraryIds ?? [])])]
       .filter((id) => id != null)
-      .map(Number)
   )];
   if (libraryIds.length > 0 &&
       (await count(`SELECT count(*)::int AS n FROM libraries WHERE instructor_id = $1 AND library_id = ANY($2::int[])`, [instructorId, libraryIds])) !== libraryIds.length) {
     return false;
   }
 
-  const overridden = [...new Set((data.testCaseOverrides ?? []).map((o) => Number(o.testCaseId)))];
+  const overridden = [...new Set((data.testCaseOverrides ?? []).map((o) => o.testCaseId))];
   return overridden.length === 0 ||
     (await count(
       `SELECT count(*)::int AS n FROM problem_test_cases tc JOIN problems p USING (problem_id)

@@ -40,8 +40,10 @@ describe('lab groups', () => {
     const rosters = async () =>
       Object.fromEntries((await api('GET', `/api/groups?classroomId=${fx.classroomId}`, token)).body.data.map((g: any) => [g.name, g.roster]));
 
-    const first = await send([{ groupNumber: 1, studentIds: [fx.student.roleId, second.roleId] }, { groupNumber: 'x', studentIds: [] }]);
+    const first = await send([{ groupNumber: 1, studentIds: [fx.student.roleId, second.roleId] }]);
     expect(first.body.data).toEqual({ created: ['Group-1'], assignments: [{ name: 'Group-1', count: 2 }] });
+
+    expect((await send([{ groupNumber: 'x', studentIds: [] }])).status).toBe(400);
 
     const next = await send([{ groupNumber: 1, studentIds: [fx.student.roleId] }, { groupNumber: 2, studentIds: [second.roleId] }]);
     expect(next.body.data.created).toEqual(['Group-2']);
@@ -101,13 +103,13 @@ describe('dashboards', () => {
     const token = tokenFor('admin', await createAdmin());
     const count = async (sql: string) => Number((await pool.query(sql)).rows[0].count);
     const classrooms = await count('SELECT count(*) FROM classrooms');
-    expect((await api('GET', '/api/admin/analytics', token)).body.analytics).toEqual({
+    expect((await api('GET', '/api/admin/analytics', token)).body.data).toEqual({
       totalUsers: await count('SELECT count(*) FROM users'),
       totalClassrooms: classrooms,
       activeClassrooms: await count(`SELECT count(*) FROM classrooms WHERE status = 'active'`),
       totalSubmissions: await count('SELECT count(*) FROM submissions'),
     });
-    expect((await api('GET', '/api/admin/classrooms', token)).body.classrooms).toHaveLength(classrooms);
+    expect((await api('GET', '/api/admin/classrooms', token)).body.data).toHaveLength(classrooms);
   });
 });
 

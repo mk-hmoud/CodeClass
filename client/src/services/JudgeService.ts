@@ -1,119 +1,34 @@
-import apiClient from "./APIclient";
-import { TestCase, TestResult, JudgeVerdict } from "@/types/TestCase";
+import { api } from './APIclient';
+import { JudgeVerdict, TestCase } from '@/types/TestCase';
 
-export interface JudgeResponse {
-  job_id: string;
+export interface CodeFile {
+  path: string;
+  content: string;
 }
 
-export const runCode = async (
+/** A queued job; its verdict comes from getRunStatus or getSubmitStatus. */
+export interface JudgeJob {
+  jobId: string;
+}
+
+export const runCode = (
   code: string,
   language: string,
   testCases: TestCase[],
-  outputType?: "text" | "image",
+  outputType?: 'text' | 'image',
   assignmentId?: number,
   problemId?: number
-): Promise<JudgeResponse> => {
-  try {
-    const { data } = await apiClient.post<JudgeResponse>(
-      "/judge/run",
-      { code, language, testCases, outputType, assignmentId, problemId }
-    );
-    return data;
-  } catch (error) {
-    console.error("Error running code:", error);
-    throw error;
-  }
-};
+) => api.post<JudgeJob>('/judge/run', { code, language, testCases, outputType, assignmentId, problemId });
 
-export interface SubmissionResult {
-  testReults: TestResult[];
-  passedTests: number;
-  totalTests: number;
-  score?: number;
+export const runSystems = (assignmentId: number, files: CodeFile[], problemId?: number) =>
+  api.post<JudgeJob>('/judge/run', { runtime: 'systems', assignmentId, files, problemId });
 
-  publicPassed?: number;
-  publicTotal?: number;
-  privatePassed?: number;
-  privateTotal?: number;
-}
+export const submit = (assignmentId: number, code: string, language: string, files?: CodeFile[], problemId?: number) =>
+  api.post<JudgeJob>('/judge/submit', { assignmentId, code, language, files, problemId });
 
-export interface StatusResponse {
-  job_id: string;
-  status: "queued" | "running" | "complete" | "error";
-  result?: SubmissionResult;
-}
+/** Instructor preview: grades against all tests and records nothing. */
+export const previewGrade = (assignmentId: number, code: string, language: string, files?: CodeFile[], problemId?: number) =>
+  api.post<JudgeJob>('/judge/preview-grade', { assignmentId, code, language, files, problemId });
 
-export const getRunStatus = async (
-  jobId: string
-): Promise<JudgeVerdict> => {
-  try {
-    const { data } = await apiClient.get<JudgeVerdict>(
-      `/judge/status/run/${jobId}`
-    );
-    return data;
-  } catch (error) {
-    console.error("Error fetching status:", error);
-    throw error;
-  }
-};
-
-export const submit = async (
-  assignmentId: number,
-  code: string,
-  language: string,
-  files?: { path: string; content: string }[],
-  problemId?: number,
-): Promise<JudgeResponse> => {
-  try {
-    const { data } = await apiClient.post<JudgeResponse>(
-      "/judge/submit",
-      { assignmentId, code, language, files, problemId }
-    );
-    return data;
-  } catch (error) {
-    console.error("Error running code:", error);
-    throw error;
-  }
-};
-
-export const runSystems = async (
-  assignmentId: number,
-  files: { path: string; content: string }[],
-  problemId?: number,
-): Promise<JudgeResponse> => {
-  const { data } = await apiClient.post<JudgeResponse>(
-    "/judge/run",
-    { runtime: "systems", assignmentId, files, language: "c", testCases: [], problemId }
-  );
-  return data;
-};
-
-/** Instructor preview-grade: grades against ALL tests without recording a
- *  submission/attempt. Uses the run-status path to read the verdict. */
-export const previewGrade = async (
-  assignmentId: number,
-  code: string,
-  language: string,
-  files?: { path: string; content: string }[],
-  problemId?: number,
-): Promise<JudgeResponse> => {
-  const { data } = await apiClient.post<JudgeResponse>(
-    "/judge/preview-grade",
-    { assignmentId, code, language, files, problemId }
-  );
-  return data;
-};
-
-export const getSubmitStatus = async (
-  jobId: string
-): Promise<JudgeVerdict> => {
-  try {
-    const { data } = await apiClient.get<JudgeVerdict>(
-      `/judge/status/submit/${jobId}`
-    );
-    return data;
-  } catch (error) {
-    console.error("Error fetching status:", error);
-    throw error;
-  }
-};
+export const getRunStatus = (jobId: string) => api.get<JudgeVerdict>(`/judge/status/run/${jobId}`);
+export const getSubmitStatus = (jobId: string) => api.get<JudgeVerdict>(`/judge/status/submit/${jobId}`);

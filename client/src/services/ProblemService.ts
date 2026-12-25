@@ -1,32 +1,14 @@
-import apiClient from './APIclient';
+import { api } from './APIclient';
 import { Problem } from '../types/Problem';
 
 export type NewProblem = Pick<Problem, 'title' | 'description'> & Partial<Omit<Problem, 'problemId'>>;
 
-export const createProblem = async (problemData: NewProblem): Promise<{ problemId: number }> => {
-  try {
-    const response = await apiClient.post('/problems', problemData);
-    return response.data.data;
-  } catch (error) {
-    console.error("Error creating problem:", error);
-    throw error;
-  }
-};
+export const getProblems = () => api.get<Problem[]>('/problems');
+export const createProblem = (problem: NewProblem) => api.post<{ problemId: number }>('/problems', problem);
+export const updateProblem = (problem: Problem) => api.put<Problem>(`/problems/${problem.problemId}`, problem);
+export const deleteProblem = (problemId: number) => api.delete(`/problems/${problemId}`);
 
-export const getProblems = async (): Promise<Problem[]> => {
-  const response = await apiClient.get('/problems');
-  return response.data.data as Problem[];
-};
-
-export const updateProblem = async (problem: Problem): Promise<Problem> => {
-  try {
-    const response = await apiClient.put(`/problems/${problem.problemId}`, problem);
-    return response.data.data as Problem;
-  } catch (error) {
-    console.error("Error updating problem:", error);
-    throw error;
-  }
-};
+// ── AI drafting: the caller reviews everything before it is saved. ───────────
 
 export interface SuggestedTestCase {
   input: string;
@@ -34,27 +16,6 @@ export interface SuggestedTestCase {
   isPublic: boolean;
   rationale?: string;
 }
-
-/** Whether the server has an AI provider configured (controls the AI button). */
-export const getAiStatus = async (): Promise<boolean> => {
-  try {
-    const response = await apiClient.get('/problems/ai/status');
-    return !!response.data?.data?.enabled;
-  } catch {
-    return false;
-  }
-};
-
-export const suggestTestCases = async (params: {
-  title: string;
-  description: string;
-  outputType?: string;
-  count?: number;
-  existingInputs?: string[];
-}): Promise<SuggestedTestCase[]> => {
-  const response = await apiClient.post('/problems/ai/suggest-test-cases', params);
-  return response.data.data as SuggestedTestCase[];
-};
 
 export interface SystemsFileDraft {
   path: string;
@@ -83,38 +44,38 @@ export interface GeneratedProblemDraft {
   };
 }
 
-/** Draft a full problem from a plain-language brief: title + structured
- *  description, plus (standard) matching test cases or (systems) the build
- *  command, entrypoint, files and tests. The caller reviews before saving. */
-export const generateProblemDraft = async (params: {
+/** Whether the server has an AI provider, which decides if the AI buttons show. */
+export const getAiStatus = async (): Promise<boolean> => {
+  try {
+    return (await api.get<{ enabled: boolean }>('/problems/ai/status')).enabled;
+  } catch {
+    return false;
+  }
+};
+
+export const suggestTestCases = (params: {
+  title: string;
+  description: string;
+  outputType?: string;
+  count?: number;
+  existingInputs?: string[];
+}) => api.post<SuggestedTestCase[]>('/problems/ai/suggest-test-cases', params);
+
+/** One problem from a plain-language brief: title and description, plus test
+ *  cases (standard) or the build command, files and tests (systems). */
+export const generateProblemDraft = (params: {
   brief: string;
   outputType?: string;
   kind?: 'standard' | 'systems';
   includeTestCases?: boolean;
   testCaseCount?: number;
-}): Promise<GeneratedProblemDraft> => {
-  const response = await apiClient.post('/problems/ai/generate-problem', params);
-  return response.data.data as GeneratedProblemDraft;
-};
+}) => api.post<GeneratedProblemDraft>('/problems/ai/generate-problem', params);
 
-/** Draft a coherent SET of N small problems from one brief (an escalating
- *  ladder). Each item has the same shape as a single generateProblemDraft;
- *  the caller reviews/edits them before saving. */
+/** A set of small problems, each a little harder, from one brief. */
 export const generateProblemSet = async (params: {
   brief: string;
   count?: number;
   kind?: 'standard' | 'systems';
   outputType?: string;
-}): Promise<GeneratedProblemDraft[]> => {
-  const response = await apiClient.post('/problems/ai/generate-problem-set', params);
-  return (response.data?.data?.problems ?? []) as GeneratedProblemDraft[];
-};
-
-export const deleteProblem = async (problemId: number): Promise<void> => {
-  try {
-    await apiClient.delete(`/problems/${problemId}`);
-  } catch (error) {
-    console.error(`Error deleting problem with ID ${problemId}:`, error);
-    throw error;
-  }
-};
+}): Promise<GeneratedProblemDraft[]> =>
+  (await api.post<{ problems: GeneratedProblemDraft[] }>('/problems/ai/generate-problem-set', params)).problems;

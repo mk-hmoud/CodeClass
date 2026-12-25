@@ -1,6 +1,6 @@
 import { Request } from 'express';
 import logger from '../config/logger';
-import { assertOwner, parseId } from '../middleware/OwnershipMiddleware';
+import { assertOwner } from '../middleware/OwnershipMiddleware';
 import {
   createAssignment,
   deleteAssignment,
@@ -15,22 +15,24 @@ import {
   releaseGrades,
 } from '../models/AssignmentModel';
 import { getSubmissionsByAssignment } from '../models/SubmissionModel';
+import { newAssignment } from '../schemas/assignment';
 import { toStudentVerdict } from '../services/grading/studentVerdict';
 import { badRequest, conflict, isDuplicate, notFound } from '../utils/errors';
 import { isGradeVisible } from '../utils/gradeVisibility';
 import { handler } from '../utils/handler';
-import { assignmentProblem } from '../utils/validateAssignment';
+import { bodyOf, parseId } from '../utils/input';
+
+const MAX_DEADLINE_HOURS = 24 * 366;
 
 const assignmentIdFrom = (req: Request): number => parseId(req.params.assignmentId, 'assignment');
 
 export const createAssignmentController = handler('Failed to create assignment', async (req, res) => {
-  if (!(await ownsAssignmentParts(req.user!.role_id, req.body))) {
+  const assignment = bodyOf(req, newAssignment);
+  if (!(await ownsAssignmentParts(req.user!.role_id, assignment))) {
     throw notFound('Classroom, group, problem or library not found');
   }
-  const problem = assignmentProblem(req.body);
-  if (problem) throw badRequest(problem);
 
-  const result = await createAssignment(req.body).catch((error) => {
+  const result = await createAssignment(assignment).catch((error) => {
     // For example the same language listed twice for one problem.
     throw isDuplicate(error)
       ? conflict('This assignment contains a duplicate entry. Please check for a repeated problem or language and try again.')
@@ -82,19 +84,18 @@ export const getMySubmissionController = handler('Could not fetch submission', a
   // Scoped to one problem of a multi-problem assignment when asked, so the
   // editor loads the submission for the problem being opened -- not whichever
   // problem the student last submitted.
-  const problem = Number(req.query.problem);
-  const problemId = Number.isInteger(problem) && problem > 0 ? problem : undefined;
+  const problemId = req.query.problem ? parseId(req.query.problem, 'problem') : undefined;
 
   const [submission] = await getSubmissionsByAssignment(assignmentId, req.user!.role_id, problemId);
   if (!submission) {
-    res.json({ success: true, submission: null });
+    res.json({ success: true, data: null });
     return;
   }
   const releaseInfo = await getAssignmentReleaseInfo(assignmentId);
   const gradesReleased = releaseInfo ? isGradeVisible(releaseInfo) : true;
   res.json({
     success: true,
-    submission: {
+    data: {
       ...submission,
       verdict: toStudentVerdict(submission.verdict),
       gradesReleased,
@@ -138,7 +139,7 @@ export const getMyProgressController = handler('Could not fetch progress', async
       remainingAttempts: r.maxSubmissions === null ? null : Math.max(0, r.maxSubmissions - r.attemptsUsed),
     };
   });
-  res.json({ success: true, progress });
+  res.json({ success: true, data: progress });
 });
 
 export const releaseGradesController = handler('Failed to release grades', async (req, res) => {
@@ -150,6 +151,6 @@ export const releaseGradesController = handler('Failed to release grades', async
 });
 
 export const getUpcomingDeadlinesController = handler('Failed to fetch upcoming deadlines', async (req, res) => {
-  const hours = Number.parseInt(String(req.query.hours), 10) || 24;
+  const hours = Math.min(Number.parseInt(String(req.query.hours), 10) || 24, MAX_DEADLINE_HOURS);
   res.json({ success: true, data: await getUpcomingDeadlines(req.user!.role_id, hours) });
 });

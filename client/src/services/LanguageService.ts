@@ -1,7 +1,4 @@
-import apiClient from "./APIclient";
-import { Language } from "../types/Language";
+import { api } from './APIclient';
+import { Language } from '../types/Language';
 
-export const getLanguages = async (): Promise<Language[]> => {
-  const response = await apiClient.get("/language/languages");
-  return response.data.data as Language[];
-};
+export const getLanguages = () => api.get<Language[]>('/language/languages');

@@ -1,10 +1,12 @@
 import pool, { withTransaction } from "../config/db";
-import { Problem, ProblemCreationData } from "../types";
+import { NewProblem, ProblemEdit } from "../schemas/problem";
+import { Problem } from "../types";
 import { TestCase } from "../types";
 import { badRequest } from "../utils/errors";
 
 export const createProblem = async (
-  data: ProblemCreationData
+  instructorId: number,
+  data: NewProblem
 ): Promise<{ problemId: number }> => {
   return withTransaction(async (client) => {
     const insertProblemQuery = `
@@ -13,7 +15,7 @@ export const createProblem = async (
       RETURNING problem_id
     `;
     const result = await client.query(insertProblemQuery, [
-      data.instructorId,
+      instructorId,
       data.title,
       data.description,
       data.prerequisites || null,
@@ -45,7 +47,7 @@ export const createProblem = async (
           problemId,
           tc.input || null,
           tc.expectedOutput ?? null,
-          tc.isPublic !== undefined ? tc.isPublic : false,
+          tc.isPublic === true,
           tc.schemaLibraryId ?? null,
           tc.stdin ?? null,
           tc.env ? JSON.stringify(tc.env) : null,
@@ -160,12 +162,8 @@ export const getProblemsByInstructor = async (
  */
 export const updateProblem = async (
   problemId: number,
-  data: Partial<ProblemCreationData>
+  data: ProblemEdit
 ): Promise<Problem> => {
-  if (!data.title?.trim() || !data.description?.trim()) {
-    throw badRequest("A problem needs a title and a description.");
-  }
-
   await withTransaction(async (client) => {
     const { rows: [problem] } = await client.query(
       `UPDATE problems
@@ -176,7 +174,7 @@ export const updateProblem = async (
       [data.title, data.description, data.prerequisites ?? null, data.learning_outcomes ?? null, data.tags ?? null, data.outputType ?? null, problemId]
     );
 
-    if (Array.isArray(data.testCases)) {
+    if (data.testCases) {
       const { rows } = await client.query(`SELECT test_case_id FROM problem_test_cases WHERE problem_id = $1`, [problemId]);
       const existing = new Set<number>(rows.map((r) => r.test_case_id));
       if (existing.size > 0 && data.testCases.length === 0) {
@@ -285,9 +283,8 @@ export const getProblemOwnerInstructorId = async (problemId: number): Promise<nu
 };
 
 /** Whether every one of these problems exists and belongs to this instructor. */
-export const instructorOwnsProblems = async (instructorId: number, problemIds: unknown[]): Promise<boolean> => {
-  const ids = [...new Set(problemIds.map(Number))];
-  if (ids.some((id) => !Number.isInteger(id))) return false;
+export const instructorOwnsProblems = async (instructorId: number, problemIds: number[]): Promise<boolean> => {
+  const ids = [...new Set(problemIds)];
   const { rows } = await pool.query(
     `SELECT count(*)::int AS n FROM problems WHERE instructor_id = $1 AND problem_id = ANY($2::int[])`,
     [instructorId, ids]

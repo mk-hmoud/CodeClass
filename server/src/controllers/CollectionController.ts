@@ -1,5 +1,4 @@
 import { Request } from 'express';
-import { parseId } from '../middleware/OwnershipMiddleware';
 import {
   addProblemsToCollection,
   createCollection,
@@ -8,19 +7,14 @@ import {
   removeProblemsFromCollection,
   renameCollection,
 } from '../models/CollectionModel';
-import { badRequest, notFound } from '../utils/errors';
+import { collection, collectionProblems } from '../schemas/library';
+import { notFound } from '../utils/errors';
 import { handler } from '../utils/handler';
+import { bodyOf, parseId } from '../utils/input';
 
-const problemIdsFrom = (req: Request): number[] => {
-  const ids: unknown = req.body.problemIds;
-  return Array.isArray(ids) ? ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
-};
+const problemIdsFrom = (req: Request): number[] => bodyOf(req, collectionProblems).problemIds;
 
-const nameFrom = (req: Request): string => {
-  const name = String(req.body.name ?? '').trim();
-  if (!name) throw badRequest('A collection name is required.');
-  return name;
-};
+const nameFrom = (req: Request): string => bodyOf(req, collection).name;
 
 const collectionId = (req: Request): number => parseId(req.params.collectionId, 'collection');
 

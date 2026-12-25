@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { adminCreateUser } from "@/services/AdminService";
+import { apiErrorMessage } from "@/lib/apiError";
 import { generatePassword, PASSWORD_REQS } from "@/lib/passwordRules";
 
 const AdminCreateUser: React.FC = () => {
@@ -65,16 +66,11 @@ const AdminCreateUser: React.FC = () => {
 
     setIsLoading(true);
     try {
-      const result = await adminCreateUser({ name, email, password, role });
-      if (result.success) {
-        toast.success(result.message || "User created successfully!");
-        navigate("/admin/dashboard");
-      } else {
-        setError(result.message);
-        triggerShake();
-      }
-    } catch {
-      setError("An unexpected error occurred. Please try again.");
+      await adminCreateUser({ name, email, password, role });
+      toast.success("User created successfully");
+      navigate("/admin/dashboard");
+    } catch (err) {
+      setError(apiErrorMessage(err, "Could not reach the server. Please try again."));
       triggerShake();
     } finally {
       setIsLoading(false);

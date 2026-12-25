@@ -49,9 +49,9 @@ export const getSubmissionsToExport = async (assignmentId: number): Promise<{ ti
 /** The rows with the names the files use: every field, or the chosen ones in
  *  their order. The problem is always there; without it, the rows of a
  *  multi-problem assignment look alike. */
-export const exportRows = (submissions: Submission[], includeFields: unknown): ExportRow[] => {
+export const exportRows = (submissions: Submission[], includeFields?: string[] | null): ExportRow[] => {
   const rows = submissions.map((s) => Object.fromEntries(Object.entries(s).map(([key, value]) => [FILE_NAMES[key] ?? key, value])));
-  if (!Array.isArray(includeFields) || includeFields.length === 0) return rows;
-  const chosen = [...new Set(['problem', ...includeFields.map(String)])];
+  if (!includeFields?.length) return rows;
+  const chosen = [...new Set(['problem', ...includeFields])];
   return rows.map((row) => Object.fromEntries(chosen.filter((field) => field in row).map((field) => [field, row[field]])));
 };

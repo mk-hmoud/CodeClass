@@ -4,5 +4,5 @@
  */
 const STUDENT_EMAIL_DOMAIN = 'eul.edu.tr';
 
-export const studentEmail = (studentNumber: unknown): string =>
-  `${String(studentNumber).trim()}@${STUDENT_EMAIL_DOMAIN}`;
+export const studentEmail = (studentNumber: string): string =>
+  `${studentNumber}@${STUDENT_EMAIL_DOMAIN}`;

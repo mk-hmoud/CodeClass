@@ -27,9 +27,8 @@ const fillAndSubmit = (email: string, password: string) => {
 
 describe("Login", () => {
   it("shows the server's message when login is throttled", async () => {
-    loginUser.mockResolvedValueOnce({
-      success: false,
-      message: "Too many failed login attempts. Try again in 12 minute(s).",
+    loginUser.mockRejectedValueOnce({
+      response: { data: { message: "Too many failed login attempts. Try again in 12 minute(s)." } },
     });
     renderLogin();
     fillAndSubmit("student@uni.edu", "wrong");
@@ -37,7 +36,7 @@ describe("Login", () => {
   });
 
   it("goes to the dashboard for the user's role", async () => {
-    loginUser.mockResolvedValueOnce({ success: true, user: { role: "student" } });
+    loginUser.mockResolvedValueOnce({ role: "student" });
     renderLogin();
     fillAndSubmit("student@uni.edu", "right");
     await waitFor(() => expect(screen.getByText("student dashboard")).toBeInTheDocument());

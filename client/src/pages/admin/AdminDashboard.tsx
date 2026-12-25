@@ -90,12 +90,12 @@ const AdminDashboard: React.FC = () => {
 
   const handleToggleMaintenance = async () => {
     setMaintenanceUpdating(true);
-    const response = await setMaintenanceStatus(!maintenance);
-    if (response.success && response.maintenance_mode !== undefined) {
-      setMaintenance(response.maintenance_mode);
-      toast.success(response.message);
-    } else {
-      toast.error(response.message);
+    try {
+      const enabled = await setMaintenanceStatus(!maintenance);
+      setMaintenance(enabled);
+      toast.success(`Maintenance mode ${enabled ? "enabled" : "disabled"}`);
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Failed to change maintenance mode"));
     }
     setMaintenanceUpdating(false);
   };
@@ -127,15 +127,11 @@ const AdminDashboard: React.FC = () => {
   const handleChangePassword = async (id: number, email: string) => {
     const newPassword = window.prompt(`Enter a new password for ${email}:\n(Note: You cannot view their current password because it is securely hashed)`);
     if (newPassword) {
-      if (newPassword.length < 6) {
-        toast.error("Password must be at least 6 characters long.");
-        return;
-      }
-      const response = await adminChangeUserPassword(id, newPassword);
-      if (response.success) {
+      try {
+        await adminChangeUserPassword(id, newPassword);
         toast.success(`Password for ${email} has been changed.`);
-      } else {
-        toast.error(response.message);
+      } catch (error) {
+        toast.error(apiErrorMessage(error, "Failed to change the password"));
       }
     }
   };
@@ -161,16 +157,13 @@ const AdminDashboard: React.FC = () => {
         }
 
         setIsLoading(true);
-        const response = await adminBulkCreateUsers(students);
-        if (response.success) {
-          toast.success(response.message);
-          deliverCredentials(response.credentials ?? [], "imported");
-          loadData();
-        } else {
-          toast.error(response.message);
-        }
+        const { credentials, skipped } = await adminBulkCreateUsers(students);
+        toast.success(`Imported ${credentials.length} student${credentials.length === 1 ? "" : "s"}` +
+          (skipped.length > 0 ? `; ${skipped.length} already had an account.` : "."));
+        deliverCredentials(credentials, "imported");
+        loadData();
       } catch (error) {
-        toast.error("Failed to parse CSV file");
+        toast.error(apiErrorMessage(error, "Failed to import the CSV file"));
       } finally {
         if (fileInputRef.current) fileInputRef.current.value = '';
         setIsLoading(false);
@@ -218,15 +211,11 @@ const AdminDashboard: React.FC = () => {
         }
 
         setIsLoading(true);
-        const response = await adminResetStudentPasswords(rows);
-        if (response.success) {
-          toast.success(response.message);
-          deliverCredentials(response.credentials ?? [], "reset");
-        } else {
-          toast.error(response.message);
-        }
-      } catch {
-        toast.error("Failed to parse CSV file");
+        const { credentials, notFound } = await adminResetStudentPasswords(rows);
+        if (notFound.length > 0) toast.warning(`${notFound.length} student${notFound.length === 1 ? " has" : "s have"} no account.`);
+        deliverCredentials(credentials, "reset");
+      } catch (error) {
+        toast.error(apiErrorMessage(error, "Failed to reset the passwords"));
       } finally {
         if (resetInputRef.current) resetInputRef.current.value = '';
         setIsLoading(false);
@@ -296,13 +285,14 @@ const AdminDashboard: React.FC = () => {
     
     setIsLoading(true);
     const emails = Array.from(selectedStudents);
-    const response = await adminBulkEnrollStudents(selectedClassroomForEnroll, emails);
-    if (response.success) {
-      toast.success(response.message);
+    try {
+      const { enrolled } = await adminBulkEnrollStudents(selectedClassroomForEnroll, emails);
+      const already = emails.length - enrolled;
+      toast.success(`Enrolled ${enrolled} student${enrolled === 1 ? "" : "s"}` + (already > 0 ? `; ${already} already in the class.` : "."));
       setEnrollModalOpen(false);
       loadData();
-    } else {
-      toast.error(response.message);
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Failed to enroll the students"));
     }
     setIsLoading(false);
   };

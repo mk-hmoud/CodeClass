@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Eye, EyeOff, LogIn, Sun, Moon, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
+import { apiErrorMessage } from "@/lib/apiError";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import Logo from "@/components/Logo";
@@ -46,16 +47,11 @@ const Login = () => {
 
     setIsLoading(true);
     try {
-      const result = await loginUser({ email, password });
-      if (result.success) {
-        toast.success("Welcome back!");
-        navigate(dashboardPathForRole(result.user.role));
-      } else {
-        setError(result.message);
-        triggerShake();
-      }
-    } catch {
-      setError("An unexpected error occurred. Please try again.");
+      const user = await loginUser({ email, password });
+      toast.success("Welcome back!");
+      navigate(dashboardPathForRole(user.role));
+    } catch (err) {
+      setError(apiErrorMessage(err, "Could not reach the server. Please try again."));
       triggerShake();
     } finally {
       setIsLoading(false);

@@ -1,52 +1,14 @@
-import apiClient from './APIclient';
-import { LabSession, AttendanceReportRow, AttendanceStatus } from '../types/Attendance';
+import { api } from './APIclient';
+import { AttendanceReportRow, AttendanceStatus, LabSession } from '../types/Attendance';
 
-export const findOrCreateSession = async (
-  classroomId: number,
-  sessionDate: string,
-  groupId?: number | null
-): Promise<LabSession> => {
-  try {
-    const response = await apiClient.post('/attendance/sessions', {
-      classroomId,
-      groupId: groupId ?? null,
-      sessionDate,
-    });
-    return response.data.data as LabSession;
-  } catch (error) {
-    console.error("Error loading session:", error);
-    throw error;
-  }
-};
+export const findOrCreateSession = (classroomId: number, sessionDate: string, groupId: number | null) =>
+  api.post<LabSession>('/attendance/sessions', { classroomId, groupId, sessionDate });
 
-export const saveAttendance = async (
-  sessionId: number,
-  records: Array<{ studentId: number; status: AttendanceStatus }>
-): Promise<void> => {
-  try {
-    await apiClient.put(`/attendance/sessions/${sessionId}`, { records });
-  } catch (error) {
-    console.error("Error saving attendance:", error);
-    throw error;
-  }
-};
+export const saveAttendance = (sessionId: number, records: { studentId: number; status: AttendanceStatus }[]) =>
+  api.put(`/attendance/sessions/${sessionId}`, { records });
 
-export const listSessions = async (
-  classroomId: number,
-  groupId?: number
-): Promise<LabSession[]> => {
-  const response = await apiClient.get(`/attendance/classrooms/${classroomId}/sessions`, {
-    params: groupId ? { groupId } : undefined,
-  });
-  return response.data.data as LabSession[];
-};
+export const listSessions = (classroomId: number, groupId?: number) =>
+  api.get<LabSession[]>(`/attendance/classrooms/${classroomId}/sessions`, { groupId });
 
-export const getAttendanceReport = async (
-  assignmentId: number,
-  sessionId: number
-): Promise<AttendanceReportRow[]> => {
-  const response = await apiClient.get(`/attendance/report/${assignmentId}`, {
-    params: { sessionId },
-  });
-  return response.data.data as AttendanceReportRow[];
-};
+export const getAttendanceReport = (assignmentId: number, sessionId: number) =>
+  api.get<AttendanceReportRow[]>(`/attendance/report/${assignmentId}`, { sessionId });

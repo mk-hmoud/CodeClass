@@ -29,7 +29,8 @@
     "pdfkit": "^0.17.1",
     "pg": "^8.14.1",
     "pino": "^10.1.0",
-    "redis": "^4.7.0"
+    "redis": "^4.7.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/bcrypt": "^5.0.2",

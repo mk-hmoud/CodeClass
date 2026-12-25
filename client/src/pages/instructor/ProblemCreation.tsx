@@ -155,11 +155,11 @@ const ProblemCreation = () => {
 
     setGeneratingIdx(index);
     try {
-      const { job_id } = await runCode(refQuery, "sql", [
+      const { jobId } = await runCode(refQuery, "sql", [
         { testCaseId: 1, input: setupSql, expectedOutput: "", isPublic: true },
       ]);
 
-      const statusData = await waitForVerdict(getRunStatus, job_id, { signal: leaving.current.signal });
+      const statusData = await waitForVerdict(getRunStatus, jobId, { signal: leaving.current.signal });
 
       if (statusData.status === "pending") {
         toast.error("The query is taking longer than usual. Please try again in a moment.");

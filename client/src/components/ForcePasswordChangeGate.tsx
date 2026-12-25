@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Check, Eye, EyeOff, KeyRound, X } from "lucide-react";
 import { toast } from "sonner";
+import { apiErrorMessage } from "@/lib/apiError";
 import { cn } from "@/lib/utils";
 import { PASSWORD_REQS, passwordMeetsAllRules } from "@/lib/passwordRules";
 import {
@@ -68,10 +69,14 @@ const ForcePasswordChangeGate: React.FC = () => {
     if (newPassword === currentPassword) { setError("New password must be different from the current one"); return; }
 
     setSaving(true);
-    const result = await changeOwnPassword(currentPassword, newPassword);
-    setSaving(false);
-
-    if (!result.success) { setError(result.message); return; }
+    try {
+      await changeOwnPassword(currentPassword, newPassword);
+    } catch (err) {
+      setError(apiErrorMessage(err, "Could not reach the server. Please try again."));
+      return;
+    } finally {
+      setSaving(false);
+    }
 
     toast.success("Password updated");
     setOpen(false);

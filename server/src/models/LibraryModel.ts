@@ -1,9 +1,11 @@
 import pool, { withTransaction } from "../config/db";
 import { notFound } from "../utils/errors";
-import { Library, LibraryCreationData } from "../types";
+import { LibraryInput } from "../schemas/library";
+import { Library } from "../types";
 
 export const createLibrary = async (
-  data: LibraryCreationData
+  instructorId: number,
+  data: LibraryInput
 ): Promise<{ libraryId: number }> => {
   return withTransaction(async (client) => {
     const insertLibraryQuery = `
@@ -12,7 +14,7 @@ export const createLibrary = async (
       RETURNING library_id
     `;
     const result = await client.query(insertLibraryQuery, [
-      data.instructorId,
+      instructorId,
       data.name,
       data.description || null,
     ]);
@@ -85,7 +87,7 @@ export const getLibrariesByInstructor = async (
 
 export const updateLibrary = async (
   libraryId: number,
-  data: LibraryCreationData
+  data: LibraryInput
 ): Promise<Library> => {
   await withTransaction(async (client) => {
     const updateQuery = `

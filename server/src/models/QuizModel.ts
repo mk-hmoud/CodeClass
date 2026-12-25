@@ -1,10 +1,11 @@
 import pool, { withTransaction } from "../config/db";
 import { notFound } from "../utils/errors";
-import { QuizCreationData, QuizUpdateData } from "../types";
+import { NewQuiz, QuizEdit } from "../schemas/quiz";
 
 export const createQuiz = async (
-  quizData: QuizCreationData,
-  instructorId: number
+  classroomId: number,
+  instructorId: number,
+  quizData: Omit<NewQuiz, 'classroomId'>
 ): Promise<{ quizId: number }> => {
   return withTransaction(async (client) => {
     const insertQuizSql = `
@@ -22,7 +23,7 @@ export const createQuiz = async (
       RETURNING quiz_id;
     `;
     const quizResult = await client.query(insertQuizSql, [
-      quizData.classroomId,
+      classroomId,
       instructorId,
       quizData.title,
       quizData.description,
@@ -117,7 +118,7 @@ export const getQuizById = async (quizId: number) => {
 
 export const updateQuiz = async (
   quizId: number,
-  data: QuizUpdateData
+  data: QuizEdit
 ): Promise<void> => {
   await withTransaction(async (client) => {
     await client.query(

@@ -1,7 +1,6 @@
 // Graded submissions and their verdicts.
 import logger from '../../config/logger';
 import redisClient from '../../config/redis';
-import { parseId } from '../../middleware/OwnershipMiddleware';
 import {
   canStudentAccessAssignment,
   getAssignmentRuntime,
@@ -12,27 +11,19 @@ import {
 import { getLibraryCodeForAssignment } from '../../models/LibraryModel';
 import { getAssignmentTestCases, getProblemOutputTypeForAssignment } from '../../models/ProblemModel';
 import { createSubmission, discardSubmission, getSubmissionOutcome, getSubmissionStudentId, NOT_GRADED_MESSAGE } from '../../models/SubmissionModel';
+import { Answer, answer } from '../../schemas/judge';
 import { finalizeAssignmentSubmission, interpretSubmitVerdict, submitVerdictKey } from '../../services/grading/Finalizer';
 import { assertJudgeReachable, enqueueJob } from '../../services/grading/queue';
-import { areValidStudentFiles, assembleSystemsJob, RunnerFile } from '../../services/systems/runnerJob';
+import { assembleSystemsJob } from '../../services/systems/runnerJob';
 import { JudgeVerdict } from '../../types';
-import { badRequest, forbidden, HttpError, notFound, orAnswer } from '../../utils/errors';
+import { forbidden, HttpError, notFound, orAnswer } from '../../utils/errors';
 import { handler } from '../../utils/handler';
+import { bodyOf, parseId } from '../../utils/input';
 
 const GRADING_DOWN = 'Grading is unavailable right now. Please try again in a minute.';
 
-interface SubmitRequest {
-  assignmentId: number;
-  /** Which problem in the assignment; the first one when left out. */
-  problemId?: number;
-  code?: string;
-  language: string;
-  /** Systems problems submit files. */
-  files?: RunnerFile[] | null;
-}
-
 /** Everything the judge needs to grade a submission. */
-const gradingJob = async (assignmentId: number, problemId: number, { code, language, files }: SubmitRequest): Promise<object> => {
+const gradingJob = async (assignmentId: number, problemId: number, { code, language, files }: Answer): Promise<object> => {
   const testCases = await getAssignmentTestCases(assignmentId, problemId);
   if (testCases.length === 0) throw new Error('No test cases found for assignment');
 
@@ -55,13 +46,9 @@ const gradingJob = async (assignmentId: number, problemId: number, { code, langu
 export const submitHandler = handler('Could not save your submission. Please try again.', async (req, res) => {
   const fn = 'submit';
   const studentId = req.user!.role_id;
-  const body = req.body as SubmitRequest;
+  const body = bodyOf(req, answer);
   const { assignmentId, code, language } = body;
   const files = body.files ?? [];
-  if (body.files && !areValidStudentFiles(body.files)) {
-    throw badRequest('Invalid file name. Use plain names such as main.c or src/util.c.');
-  }
-  if ((!code && files.length === 0) || !language || !assignmentId) throw badRequest('Missing required parameters');
 
   if (!(await canStudentAccessAssignment(assignmentId, studentId))) throw notFound('Assignment not found');
   if (await isAssignmentArchived(assignmentId)) throw forbidden('This class is archived and no longer accepts submissions.');
@@ -98,7 +85,7 @@ export const submitHandler = handler('Could not save your submission. Please try
     logger.error({ fn, submissionId, err }, 'Could not count the attempts');
     return 0;
   });
-  res.status(202).json({ submissionId, job_id: submissionId, attemptCount });
+  res.status(202).json({ success: true, data: { submissionId, jobId: submissionId, attemptCount } });
 });
 
 export const getSubmitStatusHandler = handler('Failed to fetch submit status', async (req, res) => {
@@ -120,11 +107,11 @@ export const getSubmitStatusHandler = handler('Failed to fetch submit status', a
   }
 
   if (!outcome || outcome.status === 'queued' || outcome.status === 'running') {
-    res.json({ status: 'pending' } satisfies JudgeVerdict);
+    res.json({ success: true, data: { status: 'pending' } satisfies JudgeVerdict });
     return;
   }
   if (raw !== null) {
-    res.json(interpretSubmitVerdict(raw).verdict);
+    res.json({ success: true, data: interpretSubmitVerdict(raw).verdict });
     return;
   }
 
@@ -134,5 +121,5 @@ export const getSubmitStatusHandler = handler('Failed to fetch submit status', a
   const verdict: JudgeVerdict = outcome.status === 'completed'
     ? { status: 'completed', testResults: [], metrics: { passedTests: outcome.passedTests ?? 0, totalTests: outcome.totalTests ?? 0 } }
     : { status: outcome.errorKind ?? 'system_error', error: { errorType: 'NOT_GRADED', errorMessage: message, fullError: message } };
-  res.json(verdict);
+  res.json({ success: true, data: verdict });
 });

@@ -1,10 +1,11 @@
 // Creating, loading, listing and deleting assignments (instructor side).
 import pool, { withTransaction } from "../../config/db";
-import { Assignment, AssignmentCreationData, AssignmentProblem, TestCase, AssignmentLanguage } from "../../types";
+import { NewAssignment } from "../../schemas/assignment";
+import { Assignment, AssignmentProblem, TestCase, AssignmentLanguage } from "../../types";
 import { notFound } from "../../utils/errors";
 
 export const createAssignment = async (
-  assignment: AssignmentCreationData
+  assignment: NewAssignment
 ): Promise<{ assignmentId: number }> => {
   return withTransaction(async (client) => {
     // Normalise to a problem set. A legacy single-problem payload (just
@@ -21,7 +22,7 @@ export const createAssignment = async (
           libraryIds: p.libraryIds ?? (p.libraryId != null ? [p.libraryId] : []),
         }))
       : [{
-          problemId: assignment.problemId,
+          problemId: assignment.problemId!, // newAssignment needs one or the other
           points: assignment.points ?? 100,
           position: 0,
           languages: assignment.languages,

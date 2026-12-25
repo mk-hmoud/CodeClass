@@ -1,7 +1,7 @@
 import { randomInt } from 'crypto';
 import logger from '../config/logger';
 import bcrypt from 'bcrypt';
-import { assertOwner, parseId } from '../middleware/OwnershipMiddleware';
+import { assertOwner } from '../middleware/OwnershipMiddleware';
 import { bulkCreateStudents, bulkEnrollToClassroom, resetStudentPasswords } from '../models/AdminModel';
 import {
   createClassroom,
@@ -16,8 +16,10 @@ import {
   toggleClassroomStatus,
   wasAccountCreatedByInstructor,
 } from '../models/ClassroomModel';
+import { joinCode, newClassroom, studentList, studentToReset } from '../schemas/classroom';
 import { badRequest, forbidden, notFound } from '../utils/errors';
 import { handler } from '../utils/handler';
+import { bodyOf, parseId } from '../utils/input';
 import { generateStudentPassword } from '../utils/password';
 import { accountsFrom, credentialsFor, withHashes } from '../utils/roster';
 
@@ -26,8 +28,7 @@ const generateClassroomCode = (): string =>
   Array.from({ length: 6 }, () => CODE_CHARACTERS[randomInt(CODE_CHARACTERS.length)]).join('');
 
 export const createClassroomController = handler('Failed to create classroom', async (req, res) => {
-  const { name } = req.body;
-  if (!name) throw badRequest('Classroom name is required');
+  const { name } = bodyOf(req, newClassroom);
   const classroom = await createClassroom({
     name,
     code: generateClassroomCode(),
@@ -70,10 +71,9 @@ export const deleteClassroomController = handler('Failed to delete classroom', a
 });
 
 export const joinClassroomController = handler('Failed to join classroom', async (req, res) => {
-  const { code } = req.body;
-  if (typeof code !== 'string' || !code.trim()) throw badRequest('Classroom code is required');
+  const { code } = bodyOf(req, joinCode);
   const studentId = req.user!.role_id;
-  await joinClassroom(studentId, code.trim().toUpperCase());
+  await joinClassroom(studentId, code);
   logger.info({ fn: 'joinClassroom', studentId, code }, `Student ${studentId} joined classroom with code ${code}.`);
   res.status(201).json({ success: true, message: 'Enrolled successfully' });
 });
@@ -92,7 +92,7 @@ export const importClassroomStudentsController = handler('Failed to import stude
   const instructorId = req.user!.role_id;
 
   // The first of several rows for the same student counts.
-  const byEmail = new Map(accountsFrom(req.body.students, { namesRequired: true }).reverse().map((a) => [a.email, a]));
+  const byEmail = new Map(accountsFrom(bodyOf(req, studentList).students, { namesRequired: true }).reverse().map((a) => [a.email, a]));
   const accounts = [...byEmail.values()].reverse();
   if (accounts.length === 0) {
     throw badRequest('No valid students to import. Each row needs first_name, last_name and student_number.');
@@ -131,8 +131,7 @@ export const resetClassroomStudentPasswordController = handler('Failed to reset 
   const fn = 'resetClassroomStudentPassword';
   const classroomId = Number(req.params.classroomId);
   const instructorId = req.user!.role_id;
-  const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
-  if (!email) throw badRequest('A student email is required.');
+  const { email } = bodyOf(req, studentToReset);
   if (!(await isStudentEnrolledInClassroom(classroomId, email))) {
     throw notFound('That student is not enrolled in this classroom.');
   }

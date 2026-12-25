@@ -97,7 +97,7 @@ export const runCodeHandler = async (req: Request, res: Response): Promise<void>
         [RUN_OWNER_FIELD]: String(user.id),
       });
       await redisClient.lPush("judge:queue", jobId);
-      res.status(202).json({ job_id: jobId, status_url: `/api/judge/status/${jobId}` });
+      res.status(202).json({ job_id: jobId });
     } catch (err) {
       logger.error({ fn: "runCode", error: err }, `Systems run failed: ${err}`);
       res.status(500).json({ error: "Failed to queue run" });
@@ -105,7 +105,7 @@ export const runCodeHandler = async (req: Request, res: Response): Promise<void>
     return;
   }
 
-  logger.info(
+  logger.debug(
     { fn: 'runCode', language, codeLen: code?.length, testCount: testCases?.length },
     `Submission received – lang=${language}, codeLen=${code?.length}, tests=${testCases?.length}`
   );
@@ -171,14 +171,13 @@ export const runCodeHandler = async (req: Request, res: Response): Promise<void>
     await redisClient.lPush('judge:queue', jobId);
 
     const duration = Date.now() - startTime;
-    logger.info(
+    logger.debug(
       { fn: 'runCode', jobId, durationMs: duration },
       `Job ${jobId} enqueued in ${duration}ms`
     );
 
     res.status(202).json({
       job_id: jobId,
-      status_url: `/api/judge/status/${jobId}`,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -269,8 +268,8 @@ export const previewGradeHandler = async (req: Request, res: Response): Promise<
     }
     await redisClient.hSet(`judge:${jobId}`, { data, createdAt: Date.now().toString(), [RUN_OWNER_FIELD]: String(req.user.id) });
     await redisClient.lPush("judge:queue", jobId);
-    logger.info({ fn, assignmentId, problemId, jobId }, `Queued preview grade ${jobId}`);
-    res.status(202).json({ job_id: jobId, status_url: `/api/judge/status/run/${jobId}` });
+    logger.debug({ fn, assignmentId, problemId, jobId }, `Queued preview grade ${jobId}`);
+    res.status(202).json({ job_id: jobId });
   } catch (err) {
     logger.error({ fn, assignmentId, error: err }, `Preview grade failed: ${err}`);
     res.status(500).json({ error: "Failed to queue preview grade" });
@@ -279,7 +278,7 @@ export const previewGradeHandler = async (req: Request, res: Response): Promise<
 
 export const getRunStatusHandler = async (req: Request, res: Response): Promise<void> => {
   const { jobId } = req.params;
-  logger.info(
+  logger.debug(
     { fn: 'getRunStatus', jobId },
     `Checking status for job ${jobId}`
   );
@@ -313,10 +312,6 @@ export const getRunStatusHandler = async (req: Request, res: Response): Promise<
     const parsedData = JSON.parse(raw);
     
     if (parsedData.status === 'compile_error') {
-      logger.warn(
-        { fn: 'getRunStatus', jobId, raw: JSON.stringify(parsedData) },
-        `No valid test results found in data: ${JSON.stringify(parsedData)}`
-      );
       const verdict: JudgeVerdict = {
         status: 'compile_error',
         error: {
@@ -344,7 +339,7 @@ export const getRunStatusHandler = async (req: Request, res: Response): Promise<
       testResults = [];
       logger.warn(
         { fn: 'getRunStatus', jobId, rawSnippet: JSON.stringify(parsedData).substring(0, 200) },
-        `No valid test results found in data: ${JSON.stringify(parsedData).substring(0, 200)}`
+        'Verdict has no test results'
       );
     }
         

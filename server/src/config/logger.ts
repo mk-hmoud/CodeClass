@@ -2,9 +2,10 @@ import { config } from 'dotenv';
 config({ path: `${__dirname}/../../../.env` });
 import pino from 'pino';
 import { maskEmails } from '../utils/maskEmails';
+import { requestContext } from '../utils/requestContext';
+import { serializeError } from '../utils/serializeError';
 
 const isDevelopment = process.env.NODE_ENV === 'development';
-console.log('Current ENV:', process.env.NODE_ENV || '(not set)');
 /**
  * PINO CONFIGURATION
  */
@@ -14,6 +15,11 @@ const logger = pino(
     
     // Logs are kept and copied around, so no line may carry a full address.
     hooks: { streamWrite: maskEmails },
+
+    // Pino only writes out errors named `err`; under any other name they become {}.
+    serializers: { err: serializeError, error: serializeError },
+
+    mixin: () => ({ ...requestContext.getStore() }),
 
     formatters: {
       level: (label) => {

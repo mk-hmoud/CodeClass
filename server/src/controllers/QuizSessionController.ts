@@ -46,7 +46,7 @@ export const startSessionController = async (req: Request, res: Response): Promi
     if (isNaN(quizId)) { res.status(400).json({ success: false, message: "Invalid quiz ID." }); return; }
 
     const studentId = req.user!.role_id;
-    logger.info({ fn, quizId, studentId }, "Starting session");
+    logger.debug({ fn, quizId, studentId }, "Starting session");
 
     const session = await startSession(quizId, studentId);
     res.status(200).json({ success: true, data: session });
@@ -161,7 +161,7 @@ export const submitProblemController = async (req: Request, res: Response): Prom
     });
     await redisClient.lPush("judge:queue", jobId);
 
-    logger.info({ fn, submissionId, sessionId, quizProblemId }, "Quiz problem enqueued");
+    logger.debug({ fn, submissionId, sessionId, quizProblemId }, "Quiz problem enqueued");
     res.status(202).json({
       success: true,
       data: {

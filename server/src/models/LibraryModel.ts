@@ -8,7 +8,7 @@ export const createLibrary = async (
   const fn = "createLibrary";
   const client = await pool.connect();
   try {
-    logger.info({ fn }, "Beginning transaction for library creation.");
+    logger.debug({ fn }, "Beginning transaction for library creation.");
     await client.query("BEGIN");
 
     const insertLibraryQuery = `
@@ -22,7 +22,7 @@ export const createLibrary = async (
       data.description || null,
     ]);
     const libraryId: number = result.rows[0].library_id;
-    logger.info({ fn, libraryId }, `Inserted library with ID: ${libraryId}`);
+    logger.debug({ fn, libraryId }, `Inserted library with ID: ${libraryId}`);
 
     if (data.files && data.files.length > 0) {
       const insertFileQuery = `
@@ -36,7 +36,7 @@ export const createLibrary = async (
           file.content,
         ]);
       }
-      logger.info(
+      logger.debug(
         { fn, libraryId, fileCount: data.files.length },
         `Inserted ${data.files.length} file(s) for library ID: ${libraryId}`
       );
@@ -85,7 +85,7 @@ export const getLibraryById = async (
       })),
     };
 
-    logger.info({ fn, libraryId }, `Fetched library with ID: ${libraryId}`);
+    logger.debug({ fn, libraryId }, `Fetched library with ID: ${libraryId}`);
     return library;
   } catch (error) {
     logger.error({ fn, libraryId, error }, `Error fetching library: ${error}`);
@@ -105,7 +105,7 @@ export const getLibrariesByInstructor = async (
       ORDER BY created_at DESC
     `;
     const result = await pool.query(query, [instructorId]);
-    logger.info(
+    logger.debug(
       { fn, instructorId, count: result.rows.length },
       `Fetched ${result.rows.length} libraries for instructor ID: ${instructorId}`
     );
@@ -164,7 +164,7 @@ export const updateLibrary = async (
     }
 
     await client.query("COMMIT");
-    logger.info({ fn, libraryId }, `Updated library with ID: ${libraryId}`);
+    logger.debug({ fn, libraryId }, `Updated library with ID: ${libraryId}`);
   } catch (error) {
     await client.query("ROLLBACK");
     logger.error({ fn, libraryId, error }, `Error updating library: ${error}`);
@@ -185,7 +185,7 @@ export const deleteLibrary = async (libraryId: number): Promise<void> => {
   try {
     const query = `DELETE FROM libraries WHERE library_id = $1`;
     await pool.query(query, [libraryId]);
-    logger.info({ fn, libraryId }, `Deleted library with ID: ${libraryId}`);
+    logger.debug({ fn, libraryId }, `Deleted library with ID: ${libraryId}`);
   } catch (error) {
     logger.error({ fn, libraryId, error }, `Error deleting library: ${error}`);
     throw error;

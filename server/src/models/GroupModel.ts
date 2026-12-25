@@ -30,7 +30,7 @@ export const createGroup = async (
       data.endTime ?? null,
     ]);
     const groupId: number = rows[0].group_id;
-    logger.info({ fn, groupId }, `Created lab group with ID: ${groupId}`);
+    logger.debug({ fn, groupId }, `Created lab group with ID: ${groupId}`);
     return { groupId };
   } catch (error) {
     logger.error({ fn, error }, `Error creating group: ${error}`);
@@ -116,7 +116,7 @@ export const deleteGroup = async (groupId: number): Promise<void> => {
   const fn = "deleteGroup";
   try {
     await pool.query(`DELETE FROM lab_groups WHERE group_id = $1`, [groupId]);
-    logger.info({ fn, groupId }, `Deleted group with ID: ${groupId}`);
+    logger.debug({ fn, groupId }, `Deleted group with ID: ${groupId}`);
   } catch (error) {
     logger.error({ fn, groupId, error }, `Error deleting group: ${error}`);
     throw error;
@@ -146,7 +146,7 @@ export const setGroupRoster = async (
     }
 
     await client.query("COMMIT");
-    logger.info(
+    logger.debug(
       { fn, groupId, classroomId, rosterSize: studentIds.length },
       `Set roster for group ${groupId}`
     );
@@ -243,15 +243,4 @@ export const importGroupRosters = async (
   } finally {
     client.release();
   }
-};
-
-export const getStudentGroupInClassroom = async (
-  classroomId: number,
-  studentId: number
-): Promise<number | null> => {
-  const { rows } = await pool.query(
-    `SELECT group_id FROM lab_group_enrollments WHERE classroom_id = $1 AND student_id = $2`,
-    [classroomId, studentId]
-  );
-  return rows[0]?.group_id ?? null;
 };

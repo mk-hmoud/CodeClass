@@ -32,7 +32,7 @@ export const getAssignmentForStudent = async (
 ): Promise<Assignment> => {
   const fn = "getAssignmentForStudent";
   try {
-    logger.info({ fn, assignmentId, studentId }, `Loading assignment ${assignmentId} for student view`);
+    logger.debug({ fn, assignmentId, studentId }, `Loading assignment ${assignmentId} for student view`);
 
     // Enforced here rather than only in the controller so a future caller
     // cannot reach an assignment belonging to another group or classroom.
@@ -42,7 +42,7 @@ export const getAssignmentForStudent = async (
     }
 
     const a = toStudentProjection(await getAssignmentById(assignmentId));
-    logger.info({ fn, assignmentId }, `Returning assignment ${assignmentId} to student`);
+    logger.debug({ fn, assignmentId }, `Returning assignment ${assignmentId} to student`);
     return a;
   } catch (err) {
     logger.error({ fn, assignmentId, err }, 'Error in getAssignmentForStudent');
@@ -73,7 +73,7 @@ export async function getAssignmentsForStudentClassroom(
 ): Promise<Assignment[]> {
   const fn = "getAssignmentsForStudentClassroom";
   try {
-    logger.info({ fn, classroomId, studentId }, `Fetching assignments for student ${studentId} in classroom ${classroomId}`);
+    logger.debug({ fn, classroomId, studentId }, `Fetching assignments for student ${studentId} in classroom ${classroomId}`);
 
     const query = `
       SELECT 
@@ -177,7 +177,7 @@ export async function getAssignmentsForStudentClassroom(
 
     logger.debug({ fn, classroomId, studentId }, `Executing assignments query for classroom ${classroomId}`);
     const result = await pool.query(query, [classroomId, studentId]);
-    logger.info(
+    logger.debug(
       { fn, classroomId, studentId, count: result.rowCount },
       `Found ${result.rowCount} assignments for student ${studentId}`
     );
@@ -195,7 +195,7 @@ export async function getAssignmentsForStudentClassroom(
       };
     }) as Assignment[];
   } catch (error) {
-    console.error("Error fetching assignments:", error);
+    logger.error({ fn: "getAssignmentsForStudentClassroom", error }, "Error fetching assignments");
     throw error;
   }
 }
@@ -227,7 +227,7 @@ export async function getStudentAssignmentProgress(
   studentId: number
 ): Promise<StudentProblemProgressRow[]> {
   const fn = "getStudentAssignmentProgress";
-  logger.info({ fn, assignmentId, studentId }, `Fetching per-problem progress for student ${studentId}`);
+  logger.debug({ fn, assignmentId, studentId }, `Fetching per-problem progress for student ${studentId}`);
 
   const primaryPidSql = `(
     SELECT ap2.problem_id FROM assignment_problems ap2
@@ -289,7 +289,7 @@ export const getUpcomingDeadlines = async (
 ): Promise<any[]> => {
   const fn = "getUpcomingDeadlines";
   try {
-    logger.info(
+    logger.debug(
       { fn, studentId, hours },
       `Getting assignments with deadlines within ${hours}h for student ${studentId}`
     )
@@ -337,7 +337,7 @@ export const getUpcomingDeadlines = async (
       points:     row.points,
     }));
 
-    logger.info(
+    logger.debug(
       { fn, studentId, hours, count: upcoming.length },
       `Found ${upcoming.length} upcoming assignments`
     );

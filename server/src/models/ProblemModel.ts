@@ -10,7 +10,7 @@ export const createProblem = async (
   const functionName = "createProblem";
   const client = await pool.connect();
   try {
-    logger.info({ functionName }, "Beginning transaction for problem creation.");
+    logger.debug({ fn: functionName }, "Beginning transaction for problem creation.");
     await client.query("BEGIN");
 
     const insertProblemQuery = `
@@ -31,7 +31,7 @@ export const createProblem = async (
       data.entrypoint || null,
     ]);
     const problemId: number = result.rows[0].problem_id;
-    logger.info({ functionName, problemId }, `Inserted problem with ID: ${problemId}`);
+    logger.debug({ fn: functionName, problemId }, `Inserted problem with ID: ${problemId}`);
 
     if (data.files && data.files.length > 0) {
       for (const f of data.files) {
@@ -40,7 +40,7 @@ export const createProblem = async (
           [problemId, f.path, f.content ?? '', f.role || 'template']
         );
       }
-      logger.info({ functionName, problemId, fileCount: data.files.length }, `Inserted ${data.files.length} problem file(s)`);
+      logger.debug({ fn: functionName, problemId, fileCount: data.files.length }, `Inserted ${data.files.length} problem file(s)`);
     }
 
     if (data.testCases && data.testCases.length > 0) {
@@ -60,8 +60,8 @@ export const createProblem = async (
           tc.compare || 'exact',
         ]);
       }
-      logger.info(
-        { functionName, problemId, testCaseCount: data.testCases.length },
+      logger.debug(
+        { fn: functionName, problemId, testCaseCount: data.testCases.length },
         `Inserted ${data.testCases.length} test case(s) for problem ID: ${problemId}`
       );
     }
@@ -71,7 +71,7 @@ export const createProblem = async (
   } catch (error) {
     await client.query("ROLLBACK");
     logger.error(
-      { functionName, error },
+      { fn: functionName, error },
       `Transaction rolled back due to error: ${error}`
     );
     throw error;
@@ -128,10 +128,10 @@ export const getProblemById = async (
     );
     problem.files = filesResult.rows;
 
-    logger.info({ functionName, problemId }, `Fetched problem with ID: ${problemId}`);
+    logger.debug({ fn: functionName, problemId }, `Fetched problem with ID: ${problemId}`);
     return problem;
   } catch (error) {
-    logger.error({ functionName, problemId, error }, `Error fetching problem: ${error}`);
+    logger.error({ fn: functionName, problemId, error }, `Error fetching problem: ${error}`);
     throw error;
   }
 };
@@ -168,8 +168,8 @@ export const getProblemsByInstructor = async (
       ORDER BY p.created_at DESC
     `;
     const result = await pool.query(query, [instructorId]);
-    logger.info(
-      { functionName, instructorId, count: result.rows.length },
+    logger.debug(
+      { fn: functionName, instructorId, count: result.rows.length },
       `Fetched ${result.rows.length} problems for instructor ID: ${instructorId}`
     );
     return result.rows.map((row: any) => ({
@@ -187,7 +187,7 @@ export const getProblemsByInstructor = async (
       collectionIds: row.collection_ids ?? [],
     }));
   } catch (error) {
-    logger.error({ functionName, instructorId, error }, `Error fetching problems: ${error}`);
+    logger.error({ fn: functionName, instructorId, error }, `Error fetching problems: ${error}`);
     throw error;
   }
 };
@@ -286,9 +286,9 @@ export const deleteProblem = async (problemId: number): Promise<void> => {
   try {
     const query = `DELETE FROM problems WHERE problem_id = $1`;
     await pool.query(query, [problemId]);
-    logger.info({ functionName, problemId }, `Deleted problem with ID: ${problemId}`);
+    logger.debug({ fn: functionName, problemId }, `Deleted problem with ID: ${problemId}`);
   } catch (error) {
-    logger.error({ functionName, problemId, error }, `Error deleting problem: ${error}`);
+    logger.error({ fn: functionName, problemId, error }, `Error deleting problem: ${error}`);
     throw error;
   }
 };

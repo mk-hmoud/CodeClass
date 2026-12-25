@@ -18,12 +18,15 @@ import JudgeRoutes from './routes/JudgeRoutes';
 import SubmissionRoutes from './routes/SubmissionRoutes';
 import ExportRoutes from './routes/ExportRoutes';
 import cors from 'cors';
+import { requestLog } from './middleware/RequestLog';
 
 /** The Express app without any startup side effects, so tests can mount it. */
 const app = express();
 // The bundled nginx is the only way in (the server port is not published), so
 // trust exactly one hop for the client address in req.ip.
 app.set('trust proxy', 1);
+
+app.use(requestLog);
 
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',

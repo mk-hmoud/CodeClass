@@ -11,7 +11,7 @@ import { toStudentVerdict } from '../services/grading/studentVerdict';
 export const createAssignmentController = async (req: Request, res: Response): Promise<void> => {
   const functionName = 'createAssignmentController';
   try {
-    logger.info({ fn: functionName }, 'Received request to create assignment.');
+    logger.debug({ fn: functionName }, 'Received request to create assignment.');
 
     if (req.user?.role !== "instructor") {
       logger.warn(
@@ -41,7 +41,7 @@ export const createAssignmentController = async (req: Request, res: Response): P
     // gone; a remaining 23505 means a genuine duplicate (e.g. the same language
     // listed twice for one problem). Surface it as a 409 rather than a 500.
     if (typeof error === 'object' && error !== null && (error as { code?: string }).code === '23505') {
-      logger.info({ fn: functionName }, 'Duplicate key creating assignment');
+      logger.debug({ fn: functionName }, 'Duplicate key creating assignment');
       res.status(409).json({
         success: false,
         message: 'This assignment contains a duplicate entry. Please check for a repeated problem or language and try again.',
@@ -58,7 +58,7 @@ export const getAssignmentByIdController = async (req: Request, res: Response): 
   
   try {
     const assignmentId = Number(req.params.assignmentId);
-    logger.info({ fn: functionName, assignmentId }, `Received request to fetch assignment ID: ${assignmentId}`);
+    logger.debug({ fn: functionName, assignmentId }, `Received request to fetch assignment ID: ${assignmentId}`);
     
     let assignment;
     let submissions = null;
@@ -81,7 +81,7 @@ export const getAssignmentByIdController = async (req: Request, res: Response): 
       }
     }
     
-    logger.info({ fn: functionName, assignmentId }, `Fetched assignment ID: ${assignmentId}`);
+    logger.debug({ fn: functionName, assignmentId }, `Fetched assignment ID: ${assignmentId}`);
     
     res.status(200).json({
       success: true,
@@ -138,7 +138,7 @@ export const deleteAssignmentController = async (req: Request, res: Response): P
   const functionName = 'deleteAssignmentController';
   try {
     const assignmentId = Number(req.params.assignmentId);
-    logger.info({ fn: functionName, assignmentId }, `Received request to delete assignment ID: ${assignmentId}`);
+    logger.debug({ fn: functionName, assignmentId }, `Received request to delete assignment ID: ${assignmentId}`);
     await deleteAssignment(assignmentId);
     logger.info({ fn: functionName, assignmentId }, `Deleted assignment ID: ${assignmentId}`);
     res.status(200).json({ success: true, message: 'Assignment deleted successfully' });
@@ -154,7 +154,7 @@ export const getRemainingAttemptsController = async (
   res: Response
 ): Promise<void> => {
   const fn = "getRemainingAttemptsController";
-  logger.info({ fn }, 'Received request to get remaining attempts.');
+  logger.debug({ fn }, 'Received request to get remaining attempts.');
 
   try {
     if (!req.user) {
@@ -180,7 +180,7 @@ export const getRemainingAttemptsController = async (
     const assignmentId = Number(req.params.assignmentId);
     const studentId = req.user.role_id as number;
     
-    logger.info(
+    logger.debug(
       { fn, assignmentId, studentId },
       `Getting remaining attempts for assignment ${assignmentId} and student ${studentId}.`
     );
@@ -203,7 +203,7 @@ export const getRemainingAttemptsController = async (
 
     logger.debug({ fn }, 'Calling getRemainingAttempts model function.');
     const remaining = await getRemainingAttempts(assignmentId, studentId, problemId);
-    logger.info(
+    logger.debug(
       { fn, assignmentId, studentId, remaining },
       `Remaining attempts fetched: ${remaining} for assignment ${assignmentId}, student ${studentId}.`
     );
@@ -229,7 +229,7 @@ export const getMySubmissionController = async (
   res: Response
 ): Promise<void> => {
   const fn = "getMySubmissionController";
-  logger.info({ fn }, 'Received request to get my submission.');
+  logger.debug({ fn }, 'Received request to get my submission.');
 
   try {
     if (!req.user) {
@@ -260,7 +260,7 @@ export const getMySubmissionController = async (
       return;
     }
 
-    logger.info(
+    logger.debug(
       { fn, assignmentId, studentId, problemId },
       `Getting submission for assignment ${assignmentId} and student ${studentId}.`
     );
@@ -403,7 +403,7 @@ export const releaseGradesController = async (
 export const getUpcomingDeadlinesController = async (req: Request, res: Response): Promise<void> => {
   const functionName = 'getUpcomingDeadlinesController';
   try {
-    logger.info({ fn: functionName }, 'Received request to get upcoming deadlines.');
+    logger.debug({ fn: functionName }, 'Received request to get upcoming deadlines.');
     
     const hours = req.query.hours ? parseInt(req.query.hours as string) : 24;
     
@@ -420,7 +420,7 @@ export const getUpcomingDeadlinesController = async (req: Request, res: Response
 
     const assignments = await getUpcomingDeadlines(req.user.role_id, hours);
     
-    logger.info(
+    logger.debug(
       { fn: functionName, userId: req.user.role_id, hours, count: assignments.length },
       `Found ${assignments.length} upcoming assignments within ${hours} hours`
     );

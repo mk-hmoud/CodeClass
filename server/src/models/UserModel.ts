@@ -24,13 +24,13 @@ export const countClassesTaught = async (userId: number): Promise<number> => {
 export const deleteUser = async (userId: number): Promise<void> => {
   const functionName = "deleteUser";
   try {
-    logger.info({ functionName, userId }, `Deleting user with ID: ${userId}.`);
+    logger.debug({ fn: functionName, userId }, `Deleting user with ID: ${userId}.`);
     const query = `DELETE FROM users WHERE user_id = $1`;
     await pool.query(query, [userId]);
-    logger.info({ functionName, userId }, "User deleted successfully.");
+    logger.debug({ fn: functionName, userId }, "User deleted successfully.");
   } catch (error) {
     logger.error(
-      { functionName, userId, error },
+      { fn: functionName, userId, error },
       `Error deleting user: ${error}`
     );
     throw error;

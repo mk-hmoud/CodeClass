@@ -6,13 +6,7 @@ import { countClassesTaught, deleteUser as deleteUserModel } from '../models/Use
 import { getMaintenanceMode, setMaintenanceMode } from '../models/SystemSettingsModel';
 import bcrypt from 'bcrypt';
 import { generateStudentPassword, passwordProblem } from '../utils/password';
-
-/**
- * Institutional email convention for student accounts: the student number is
- * the local part. The client derives the same address when matching a roster
- * row back to an account.
- */
-const STUDENT_EMAIL_DOMAIN = 'eul.edu.tr';
+import { studentEmail } from '../utils/studentEmail';
 
 export const createUser: RequestHandler = async (req, res) => {
   const functionName = "createUser(Admin)";
@@ -92,6 +86,7 @@ export const deleteUser: RequestHandler = async (req, res) => {
       return;
     }
     await deleteUserModel(userId);
+    logger.info({ fn: 'deleteUser', targetUserId: userId }, `Deleted user ${userId}`);
     res.status(200).json({ success: true, message: 'User deleted successfully' });
   } catch (error) {
     logger.error({ fn: 'deleteUser', error }, `Delete user error: ${error}`);
@@ -180,7 +175,7 @@ export const changeUserPassword: RequestHandler = async (req, res) => {
     const { updateUserPassword } = await import('../models/AdminModel');
     // Someone else's password is a temporary one: they must replace it.
     await updateUserPassword(userId, passwordHash, userId !== req.user?.id);
-    
+    logger.info({ fn: 'changeUserPassword', targetUserId: userId }, `Password set for user ${userId}`);
     res.status(200).json({ success: true, message: 'Password updated successfully' });
   } catch (error) {
     logger.error({ fn: 'changeUserPassword', error }, `Change password error: ${error}`);
@@ -215,7 +210,7 @@ export const bulkCreateUsers: RequestHandler = async (req, res) => {
     const candidates = students
       .filter((s: any) => s.first_name && s.last_name && s.student_number)
       .map((s: any) => ({
-        email: `${s.student_number}@${STUDENT_EMAIL_DOMAIN}`,
+        email: studentEmail(s.student_number),
         firstName: s.first_name,
         lastName: s.last_name,
         studentNumber: String(s.student_number),
@@ -237,6 +232,11 @@ export const bulkCreateUsers: RequestHandler = async (req, res) => {
         firstName: c.firstName,
         lastName: c.lastName,
       }))
+    );
+
+    logger.info(
+      { fn: 'bulkCreateUsers', imported: result.imported.length, skipped: result.skipped.length },
+      `Imported ${result.imported.length} student accounts`
     );
 
     const createdEmails = new Set(result.imported);
@@ -279,7 +279,7 @@ export const resetStudentPasswordsController: RequestHandler = async (req, res) 
     const candidates = students
       .filter((s: any) => s.student_number)
       .map((s: any) => ({
-        email: `${s.student_number}@${STUDENT_EMAIL_DOMAIN}`,
+        email: studentEmail(s.student_number),
         firstName: s.first_name ?? '',
         lastName: s.last_name ?? '',
         studentNumber: String(s.student_number),
@@ -331,7 +331,8 @@ export const bulkEnrollStudents: RequestHandler = async (req, res) => {
 
     const { bulkEnrollToClassroom } = await import('../models/AdminModel');
     const result = await bulkEnrollToClassroom(classroomId, emails);
-    
+    logger.info({ fn: 'bulkEnrollStudents', classroomId, enrolled: result.enrolled }, `Enrolled ${result.enrolled} students in classroom ${classroomId}`);
+
     res.status(200).json({ 
       success: true, 
       message: `Enrollment complete. Enrolled: ${result.enrolled}. Skipped/Not Found: ${result.notFound}` 

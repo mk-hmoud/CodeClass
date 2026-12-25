@@ -9,7 +9,7 @@ export async function getRemainingAttempts(
   problemId?: number
 ): Promise<number | null> {
   const functionName = "getRemainingAttempts";
-  logger.info(
+  logger.debug(
     { fn: functionName, assignmentId, studentId },
     `Checking remaining attempts for assignment ${assignmentId} and student ${studentId}`
   );
@@ -31,7 +31,7 @@ export async function getRemainingAttempts(
     }
 
     const maxAttempts = assignRes.rows[0].max_submissions;
-    logger.info(
+    logger.debug(
       { fn: functionName, assignmentId, maxAttempts },
       `Max attempts for assignment ${assignmentId}: ${maxAttempts === null ? 'Unlimited' : maxAttempts}`
     );
@@ -61,13 +61,13 @@ export async function getRemainingAttempts(
     );
 
     const used = parseInt(countRes.rows[0].cnt, 10);
-    logger.info(
+    logger.debug(
       { fn: functionName, assignmentId, studentId, used },
       `Used attempts for assignment ${assignmentId} by student ${studentId}: ${used}`
     );
 
     const remaining = Math.max(0, maxAttempts - used);
-    logger.info(
+    logger.debug(
       { fn: functionName, assignmentId, studentId, remaining },
       `Remaining attempts calculated: ${remaining}`
     );
@@ -88,7 +88,7 @@ export async function getSubmissionAttemptCount(
   problemId?: number
 ): Promise<number> {
   const functionName = "getSubmissionAttemptCount";
-  logger.info(
+  logger.debug(
     { fn: functionName, assignmentId, studentId, problemId },
     `Getting submission attempt count for assignment ${assignmentId} and student ${studentId}`
   );
@@ -104,7 +104,7 @@ export async function getSubmissionAttemptCount(
     );
     
     const count = parseInt(result.rows[0].cnt, 10);
-    logger.info(
+    logger.debug(
       { fn: functionName, assignmentId, studentId, count },
       `Found ${count} submission attempts`
     );

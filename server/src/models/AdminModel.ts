@@ -12,7 +12,7 @@ export interface UserSummary {
 
 export async function getAllUsers(): Promise<UserSummary[]> {
   const functionName = 'getAllUsers';
-  logger.info({ fn: functionName }, `Fetching all users for admin`);
+  logger.debug({ fn: functionName }, `Fetching all users for admin`);
   try {
     const query = `
       SELECT 

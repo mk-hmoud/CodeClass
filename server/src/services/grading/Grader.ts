@@ -22,7 +22,7 @@ export const calculateGrade = async (
   gradingStatus: 'system graded' | 'graded' | 'pending';
 }> => {
   const fn = 'calculateGrade';
-  logger.info({ fn, submissionId }, "Start grading submission");
+  logger.debug({ fn, submissionId }, "Start grading submission");
   logger.debug({ fn, metrics }, "Grading inputs");
 
   try {
@@ -101,7 +101,7 @@ export const calculateGrade = async (
     let finalScore = (percentageScore / 100) * maxPoints;
     finalScore = Math.round(finalScore * 100) / 100; 
     
-    logger.info(
+    logger.debug(
       { fn, percentageScore, maxPoints, finalScore },
       "Final auto score calculated"
     );
@@ -113,7 +113,7 @@ export const calculateGrade = async (
       gradingStatus = 'system graded';
     }
 
-    logger.info(
+    logger.debug(
       { fn, submissionId, gradingStatus },
       "Grading status determined"
     );
@@ -126,7 +126,7 @@ export const calculateGrade = async (
         WHERE submission_id = $4`,
       [finalScore, gradingStatus, gradingMethod === 'Automatic', submissionId]
     );
-    logger.info(
+    logger.debug(
       { fn, submissionId, finalScore, gradingStatus },
       "Submission score updated"
     );
@@ -172,7 +172,7 @@ export async function updateManualGrade({
   feedback,
 }: UpdateManualGradeParams): Promise<ManualGradeResult> {
   const fn = "updateManualGrade";
-  logger.info(
+  logger.debug(
     { fn, submissionId, manualScore, feedbackPreview: feedback?.substring(0, 50) },
     "Starting manual grade update"
   );
@@ -265,7 +265,7 @@ export async function updateManualGrade({
     `, [manualScore, finalScore, feedback ?? null, submissionId]);
 
     await client.query('COMMIT');
-    logger.info(
+    logger.debug(
       { fn, submissionId, finalScore },
       "Manual grade updated successfully"
     );

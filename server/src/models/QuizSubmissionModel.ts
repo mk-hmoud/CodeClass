@@ -27,7 +27,7 @@ export const createQuizSubmission = async (
   code: string
 ): Promise<number> => {
   const fn = "createQuizSubmission";
-  logger.info({ fn, sessionId, quizProblemId }, "Creating quiz submission");
+  logger.debug({ fn, sessionId, quizProblemId }, "Creating quiz submission");
 
   const { rows } = await pool.query(
     `INSERT INTO quiz_submissions (session_id, quiz_problem_id, language_id, code, status)
@@ -36,7 +36,7 @@ export const createQuizSubmission = async (
     [sessionId, quizProblemId, languageId, code]
   );
   const submissionId = rows[0].submission_id;
-  logger.info({ fn, submissionId }, "Quiz submission created");
+  logger.debug({ fn, submissionId }, "Quiz submission created");
   return submissionId;
 };
 
@@ -52,7 +52,7 @@ export const saveQuizSubmissionResults = async (
   testResults: TestResult[]
 ): Promise<boolean> => {
   const fn = "saveQuizSubmissionResults";
-  logger.info({ fn, submissionId, testResultCount: testResults.length }, "Saving quiz submission results");
+  logger.debug({ fn, submissionId, testResultCount: testResults.length }, "Saving quiz submission results");
 
   const client = await pool.connect();
   try {
@@ -105,7 +105,7 @@ export const saveQuizSubmissionResults = async (
       [passed, total, Math.round(autoScore * 100) / 100, submissionId]
     );
 
-    logger.info({ fn, submissionId, passed, total, autoScore }, "Quiz submission updated");
+    logger.debug({ fn, submissionId, passed, total, autoScore }, "Quiz submission updated");
 
     // Recalculate session final_score: sum the best (latest) auto_score per problem
     await client.query(

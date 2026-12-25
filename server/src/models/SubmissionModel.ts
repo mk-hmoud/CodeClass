@@ -41,8 +41,8 @@ export const createSubmission = async ({
     files = [],
   }: CreateSubmissionArgs): Promise<number> => {
     const functionName = "createSubmission";
-    logger.info(
-      { functionName, studentId, assignmentId, language },
+    logger.debug(
+      { fn: functionName, studentId, assignmentId, language },
       `Attempting to create submission for student ${studentId}, assignment ${assignmentId}, language ${language}.`
     );
     const client = await pool.connect();
@@ -116,8 +116,8 @@ export const createSubmission = async ({
       }
 
       await client.query("COMMIT");
-      logger.info(
-        { functionName, submissionId, studentId, assignmentId },
+      logger.debug(
+        { fn: functionName, submissionId, studentId, assignmentId },
         `New submission ${submissionId} created with attempt recorded`
       );
       return submissionId;
@@ -125,7 +125,7 @@ export const createSubmission = async ({
       await client.query("ROLLBACK");
       if (!(error instanceof AttemptLimitReachedError)) {
         logger.error(
-          { functionName, studentId, assignmentId, error },
+          { fn: functionName, studentId, assignmentId, error },
           `Error creating submission for student ${studentId}, assignment ${assignmentId}: ${error}`
         );
       }
@@ -150,10 +150,10 @@ export const uncountAttemptForSubmission = async (submissionId: number): Promise
       [submissionId]
     );
     if ((res.rowCount ?? 0) > 0) {
-      logger.info({ functionName, submissionId }, `Un-counted attempt for compile-error submission ${submissionId}`);
+      logger.debug({ fn: functionName, submissionId }, `Un-counted attempt for compile-error submission ${submissionId}`);
     }
   } catch (error) {
-    logger.error({ functionName, submissionId, error }, `Error un-counting attempt for submission ${submissionId}`);
+    logger.error({ fn: functionName, submissionId, error }, `Error un-counting attempt for submission ${submissionId}`);
   }
 };
 
@@ -202,7 +202,7 @@ export async function getSubmissionsByAssignment(
   problemId?: number
 ): Promise<FullSubmission[]> {
   const fn = "getSubmissionsByAssignment";
-  logger.info(
+  logger.debug(
     { fn, assignmentId, studentId, problemId },
     `Fetching submissions for assignment ${assignmentId}`
   );

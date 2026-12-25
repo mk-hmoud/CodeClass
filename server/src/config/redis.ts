@@ -1,32 +1,16 @@
 import { createClient } from 'redis';
-
-const logMessage = (functionName: string, message: string): void => {
-  const timestamp = new Date().toISOString();
-  console.log(`[${timestamp}] [Redis] [${functionName}] ${message}`);
-};
+import logger from './logger';
 
 const REDIS_URL = `redis://${process.env.REDIS_HOST}:${process.env.REDIS_PORT}`;
 const redisClient = createClient({
     url: REDIS_URL
 });
 
-redisClient.on('error', (err) => 
-    logMessage('RedisError', `Client error: ${err.message}`));
-redisClient.on('connect', () => 
-    logMessage('Redis', 'Connecting to Redis...'));
-redisClient.on('ready', () => 
-    logMessage('Redis', 'Redis client ready'));
-redisClient.on('reconnecting', () => 
-    logMessage('Redis', 'Reconnecting to Redis...'));
+redisClient.on('error', (err) => logger.error({ fn: 'redis', err }, `Redis error: ${err.message}`));
+redisClient.on('ready', () => logger.info({ fn: 'redis' }, 'Redis ready'));
+redisClient.on('reconnecting', () => logger.warn({ fn: 'redis' }, 'Reconnecting to Redis'));
 
-(async () => {
-    try {
-        await redisClient.connect();
-        logMessage('Redis', 'Successfully connected to Redis server');
-    } catch (err) {
-        logMessage('Redis', `Connection failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
-        //process.exit(1);
-    }
-})();
+// The client keeps retrying by itself; routes check isReady before using it.
+redisClient.connect().catch((err) => logger.error({ fn: 'redis', err }, 'Could not connect to Redis'));
 
 export default redisClient;

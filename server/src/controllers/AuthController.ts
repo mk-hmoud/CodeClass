@@ -34,7 +34,7 @@ const NO_SUCH_USER_HASH = bcrypt.hashSync(randomBytes(16).toString('hex'), 10);
 
 export const login: RequestHandler = async (req, res, next) => {
   const functionName = "login";
-  logger.info(
+  logger.debug(
     { fn: functionName, email: req.body.email, role: req.body.role },
     `Login request received: ${JSON.stringify({ email: req.body.email, role: req.body.role })}`
   );
@@ -120,7 +120,7 @@ export const login: RequestHandler = async (req, res, next) => {
 
 export const validateToken: RequestHandler = async (req, res, next) => {
   const functionName = "validateToken";
-  logger.info({ fn: functionName }, 'Token validation request received.');
+  logger.debug({ fn: functionName }, 'Token validation request received.');
   try {
     const token = req.headers.authorization?.split(' ')[1];
     if (!token) {
@@ -146,7 +146,7 @@ export const validateToken: RequestHandler = async (req, res, next) => {
       });
       return;
     }
-    logger.info(
+    logger.debug(
       { fn: functionName, user_id: user.user_id, email: user.email },
       `Token validated successfully for user: ${JSON.stringify({ user_id: user.user_id, email: user.email })}`
     );

@@ -26,7 +26,7 @@ export const createProblemController = async (
 ): Promise<void> => {
   const functionName = "createProblemController";
   try {
-    logger.info(
+    logger.debug(
       { fn: functionName },
       "Received request to create problem."
     );
@@ -79,7 +79,7 @@ export const getProblemByIdController = async (
   const functionName = "getProblemByIdController";
   try {
     const problemId = Number(req.params.problemId);
-    logger.info(
+    logger.debug(
       { fn: functionName, problemId },
       `Received request to fetch problem ID: ${problemId}`
     );
@@ -89,7 +89,7 @@ export const getProblemByIdController = async (
       return;
     }
     
-    logger.info(
+    logger.debug(
       { fn: functionName, problemId },
       `Fetched problem ID: ${problemId}`
     );
@@ -111,7 +111,7 @@ export const getProblemsController = async (
 ): Promise<void> => {
   const functionName = "getProblemsController";
   try {
-    logger.info(
+    logger.debug(
       { fn: functionName },
       "Received request to fetch problems."
     );
@@ -125,7 +125,7 @@ export const getProblemsController = async (
     }
     const instructorId = req.user.role_id;
     const problems = await getProblemsByInstructor(instructorId);
-    logger.info(
+    logger.debug(
       { fn: functionName, instructorId, count: problems.length },
       `Fetched ${problems.length} problems for instructor ID: ${instructorId}`
     );
@@ -151,12 +151,12 @@ export const updateProblemController = async (
   try {
     const problemId = Number(req.params.problemId);
     const problemData: ProblemCreationData = req.body;
-    logger.info(
+    logger.debug(
       { fn: functionName, problemId },
       `Received request to update problem ID: ${problemId}`
     );
     const updatedProblem = await updateProblem(problemId, problemData);
-    logger.info(
+    logger.debug(
       { fn: functionName, problemId },
       `Updated problem ID: ${problemId}`
     );
@@ -201,7 +201,7 @@ export const suggestTestCasesController = async (
       return;
     }
 
-    logger.info({ fn: functionName }, "Received request to suggest test cases.");
+    logger.debug({ fn: functionName }, "Received request to suggest test cases.");
 
     const suggestions = await suggestTestCases({
       title,
@@ -253,7 +253,7 @@ export const generateProblemController = async (
       return;
     }
 
-    logger.info({ fn: functionName }, "Received request to draft a problem from a brief.");
+    logger.debug({ fn: functionName }, "Received request to draft a problem from a brief.");
 
     const draft = await generateProblemDraft({
       brief,
@@ -308,7 +308,7 @@ export const generateProblemSetController = async (
       return;
     }
 
-    logger.info({ fn: functionName }, "Received request to draft a problem set from a brief.");
+    logger.debug({ fn: functionName }, "Received request to draft a problem set from a brief.");
 
     const problems = await generateProblemSet({
       brief,
@@ -357,7 +357,7 @@ export const deleteProblemController = async (
   const functionName = "deleteProblemController";
   try {
     const problemId = Number(req.params.problemId);
-    logger.info(
+    logger.debug(
       { fn: functionName, problemId },
       `Received request to delete problem ID: ${problemId}`
     );

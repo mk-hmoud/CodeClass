@@ -1,6 +1,6 @@
 import pool from "../config/db";
 import logger from "../config/logger";
-import { Classroom, ClassroomStudent, Assignment } from "../types";
+import { Classroom, Assignment } from "../types";
 import { getAssignmentsForClassroom, getAssignmentsForStudentClassroom, studentVisibleAssignmentSql, assignmentCompletedSql } from "./AssignmentModel";
 
 
@@ -15,7 +15,7 @@ export const createClassroom = async (
 ): Promise<Classroom> => {
   const functionName = "createClassroom";
   try {
-    logger.info({ functionName }, "Starting classroom creation.");
+    logger.debug({ fn: functionName }, "Starting classroom creation.");
     const insertQuery = `
       INSERT INTO classrooms (instructor_id, classroom_name, classroom_code)
       VALUES ($1, $2, $3)
@@ -38,10 +38,10 @@ export const createClassroom = async (
       completion: 0,
       created_at: row.created_at,
     };
-    logger.info({ functionName, classroomId: classroom.id }, `Classroom created with ID: ${classroom.id}.`);
+    logger.debug({ fn: functionName, classroomId: classroom.id }, `Classroom created with ID: ${classroom.id}.`);
     return classroom;
   } catch (error) {
-    logger.error({ functionName, error }, `Error creating classroom: ${error}`);
+    logger.error({ fn: functionName, error }, `Error creating classroom: ${error}`);
     throw error;
   }
 };
@@ -49,7 +49,7 @@ export const createClassroom = async (
 export const getInstructorClassroomById = async (classroomId: number): Promise<Classroom> => {
   const fn = "getInstructorClassroomById";
   try {
-    logger.info({ fn, classroomId }, `Fetching instructor classroom with ID: ${classroomId}`);
+    logger.debug({ fn, classroomId }, `Fetching instructor classroom with ID: ${classroomId}`);
     const classroomRes = await pool.query(
       `SELECT classroom_id AS id, classroom_name AS name, classroom_code AS code, created_at 
        FROM classrooms 
@@ -66,9 +66,8 @@ export const getInstructorClassroomById = async (classroomId: number): Promise<C
        WHERE ce.classroom_id = $1`,
       [classroomId]
     );
-    const students: ClassroomStudent[] = studentsRes.rows;
 
-    logger.info({ fn, classroomId }, `Fetching assignments for classroom ${classroomId}`);
+    logger.debug({ fn, classroomId }, `Fetching assignments for classroom ${classroomId}`);
     const assignments: Assignment[] = await getAssignmentsForClassroom(classroomId);
     logger.debug({ fn, classroomId, assignmentCount: assignments.length }, `Found ${assignments.length} assignments in classroom ${classroomId}`);
 
@@ -78,7 +77,7 @@ export const getInstructorClassroomById = async (classroomId: number): Promise<C
       assignments,
     };
 
-    logger.info({ fn, classroomId }, `Successfully fetched instructor classroom ${classroomId}`);
+    logger.debug({ fn, classroomId }, `Successfully fetched instructor classroom ${classroomId}`);
     return instructorClassroom;
   } catch (error) {
     logger.error({ fn, classroomId, error }, `Error: ${error}`);
@@ -92,7 +91,7 @@ export const getStudentClassroomById = async (
 ): Promise<Classroom> => {
   const fn = "getStudentClassroomById";
   try {
-    logger.info({ fn, classroomId, studentId }, `Fetching classroom ${classroomId} for student ${studentId}`);
+    logger.debug({ fn, classroomId, studentId }, `Fetching classroom ${classroomId} for student ${studentId}`);
     
     logger.debug({ fn, classroomId, studentId }, `Executing main classroom query`);
     const classroomRes = await pool.query(
@@ -120,7 +119,7 @@ export const getStudentClassroomById = async (
       throw new Error("Classroom not found");
     }
     
-    logger.info({ fn, classroomId, studentId }, `Found classroom ${classroomId}, fetching assignments`);
+    logger.debug({ fn, classroomId, studentId }, `Found classroom ${classroomId}, fetching assignments`);
     const classroomData = classroomRes.rows[0];
     const assignments = await getAssignmentsForStudentClassroom(classroomId, studentId);
     
@@ -144,15 +143,15 @@ export const getStudentClassroomById = async (
 export const deleteClassroom = async (classroomId: number): Promise<void> => {
   const functionName = "deleteClassroom";
   try {
-    logger.info({ functionName, classroomId }, `Attempting to delete classroom with ID: ${classroomId}.`);
+    logger.debug({ fn: functionName, classroomId }, `Attempting to delete classroom with ID: ${classroomId}.`);
     const deleteQuery = `
       DELETE FROM classrooms
       WHERE classroom_id = $1
     `;
     await pool.query(deleteQuery, [classroomId]);
-    logger.info({ functionName, classroomId }, `Classroom with ID: ${classroomId} deleted successfully.`);
+    logger.debug({ fn: functionName, classroomId }, `Classroom with ID: ${classroomId} deleted successfully.`);
   } catch (error) {
-    logger.error({ functionName, classroomId, error }, `Error deleting classroom: ${error}`);
+    logger.error({ fn: functionName, classroomId, error }, `Error deleting classroom: ${error}`);
     throw error;
   }
 };
@@ -162,8 +161,8 @@ export const getInstructorClassrooms = async (
 ): Promise<Classroom[]> => {
   const functionName = "getInstructorClassrooms";
   try {
-    logger.info(
-      { functionName, instructorId },
+    logger.debug(
+      { fn: functionName, instructorId },
       `Fetching instructor classrooms for instructorId ${instructorId}.`
     );
     const query = `
@@ -188,15 +187,15 @@ export const getInstructorClassrooms = async (
       WHERE c.instructor_id = $1;
     `;
     const result = await pool.query(query, [instructorId]);
-    logger.info(
-      { functionName, instructorId, count: result.rows.length },
+    logger.debug(
+      { fn: functionName, instructorId, count: result.rows.length },
       `Fetched ${result.rows.length} instructor classrooms.`
     )
     return result.rows as Classroom[];
   } catch (error) {
     
     logger.error(
-      { functionName, instructorId, error },
+      { fn: functionName, instructorId, error },
       `Failed to fetch instructor classrooms for instructorId ${instructorId}: ${error}`
     );
     throw error;
@@ -210,7 +209,7 @@ export const getStudentClassrooms = async (
 ): Promise<Classroom[]> => {
   const fn = "getStudentClassrooms";
   try {
-    logger.info(
+    logger.debug(
       { fn, studentId },
       `Fetching student classrooms for studentId ${studentId}.`
     );
@@ -251,7 +250,7 @@ export const getStudentClassrooms = async (
     `;
 
     const result = await pool.query(query, [studentId]);
-    logger.info(
+    logger.debug(
       { fn, studentId, count: result.rows.length },
       `Fetched ${result.rows.length} student classrooms.`
     );
@@ -273,8 +272,8 @@ export const getStudentClassrooms = async (
 export const joinClassroom = async (studentId: number, code: string): Promise<void> => {
   const functionName = 'joinClassroom';
   try {
-    logger.info(
-      { functionName, studentId, code },
+    logger.debug(
+      { fn: functionName, studentId, code },
       `Student ${studentId} attempting to join with code ${code}.`
     );
 
@@ -300,11 +299,11 @@ export const joinClassroom = async (studentId: number, code: string): Promise<vo
     if (enrolled.rowCount === 0) {
       throw new Error('ALREADY_ENROLLED');
     }
-    logger.info({ fn: functionName, studentId, classroomId }, `Student ${studentId} enrolled in classroom ${classroomId}.`);
+    logger.debug({ fn: functionName, studentId, classroomId }, `Student ${studentId} enrolled in classroom ${classroomId}.`);
 
   } catch (error) {
     logger.error(
-      { functionName, studentId, code, error },
+      { fn: functionName, studentId, code, error },
       `Error in joinClassroom: ${error}`
     );
     throw error;

@@ -18,26 +18,17 @@ const pool = new Pool({
 // unhandled entirely.
 pool.on('error', (err) => {
   logger.error(
-    { fn: 'pool.error', error: err.message, stack: err.stack },
+    { fn: 'pool', err },
     `Unexpected error on idle Postgres client: ${err.message}`
   );
 });
 
-// Diagnostic: periodically log the pool's own view of its connection state.
-// totalCount/idleCount/waitingCount are built into node-postgres's Pool.
-// If waitingCount grows and stays high while idleCount is 0, the pool
-// itself is the bottleneck; if idleCount is high but requests still hang,
-// the issue is elsewhere.
+// Requests waiting while every connection is busy mean the pool is the
+// bottleneck. Silent otherwise.
 setInterval(() => {
-  logger.info(
-    {
-      fn: 'pool.diagnostics',
-      totalCount: pool.totalCount,
-      idleCount: pool.idleCount,
-      waitingCount: pool.waitingCount,
-    },
-    `Pool state: total=${pool.totalCount} idle=${pool.idleCount} waiting=${pool.waitingCount}`
-  );
+  if (pool.waitingCount === 0) return;
+  const { totalCount, idleCount, waitingCount } = pool;
+  logger.warn({ fn: 'pool', totalCount, idleCount, waitingCount }, `${waitingCount} request(s) waiting for a database connection`);
 }, 10000).unref();
 
 export default pool;

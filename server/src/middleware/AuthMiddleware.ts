@@ -1,4 +1,5 @@
 import logger from '../config/logger';
+import { requestContext } from '../utils/requestContext';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../config/jwt';
@@ -67,7 +68,10 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
       token_version?: number;
     };
     
-    logger.info({ fn, userId: decoded.id, role: decoded.role, role_id: decoded.role_id }, "Token verified successfully");    req.user = decoded;
+    logger.debug({ fn, userId: decoded.id, role: decoded.role, role_id: decoded.role_id }, "Token verified successfully");
+    req.user = decoded;
+    const context = requestContext.getStore();
+    if (context) Object.assign(context, { userId: decoded.id, role: decoded.role });
 
     // One lookup per request, so deleting an account or changing its password
     // ends its sessions now rather than when the token runs out. Tokens from
@@ -148,7 +152,7 @@ export const requireRole = (roles: string[]) => {
       return;
     }
     
-    logger.info({ fn, userId: req.user.id, role: req.user.role }, "User role authorized");
+    logger.debug({ fn, userId: req.user.id, role: req.user.role }, "User role authorized");
     next();
   };
 };

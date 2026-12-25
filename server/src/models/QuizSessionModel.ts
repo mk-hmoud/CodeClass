@@ -24,7 +24,7 @@ export const getMySession = async (quizId: number, studentId: number) => {
 
 export const startSession = async (quizId: number, studentId: number) => {
   const fn = "startSession";
-  logger.info({ fn, quizId, studentId }, "Starting or resuming quiz session");
+  logger.debug({ fn, quizId, studentId }, "Starting or resuming quiz session");
 
   // Check the student is in the class, and the quiz is published and open
   const quizResult = await pool.query(
@@ -66,11 +66,11 @@ export const startSession = async (quizId: number, studentId: number) => {
         );
         session.status = "submitted";
         session.end_time = now.toISOString();
-        logger.info({ fn, sessionId: session.session_id }, "Session auto-expired on resume");
+        logger.debug({ fn, sessionId: session.session_id }, "Session auto-expired on resume");
       }
     }
 
-    logger.info({ fn, sessionId: session.session_id }, "Resuming existing session");
+    logger.debug({ fn, sessionId: session.session_id }, "Resuming existing session");
     const problems = await getSessionProblems(quizId, session.session_id, quiz.shuffle_problems);
     return { ...session, timeLimitMinutes: quiz.time_limit_minutes, problems };
   }
@@ -83,7 +83,7 @@ export const startSession = async (quizId: number, studentId: number) => {
     [quizId, studentId]
   );
   const session = insertResult.rows[0];
-  logger.info({ fn, sessionId: session.session_id }, "New session created");
+  logger.debug({ fn, sessionId: session.session_id }, "New session created");
 
   const problems = await getSessionProblems(quizId, session.session_id, quiz.shuffle_problems);
   return { ...session, timeLimitMinutes: quiz.time_limit_minutes, problems };
@@ -156,7 +156,7 @@ export const getSession = async (sessionId: number, studentId: number) => {
 
 export const submitSession = async (sessionId: number, studentId: number) => {
   const fn = "submitSession";
-  logger.info({ fn, sessionId, studentId }, "Submitting session");
+  logger.debug({ fn, sessionId, studentId }, "Submitting session");
 
   const check = await pool.query(
     "SELECT status FROM quiz_sessions WHERE session_id = $1 AND student_id = $2",
@@ -171,7 +171,7 @@ export const submitSession = async (sessionId: number, studentId: number) => {
      WHERE session_id = $1`,
     [sessionId]
   );
-  logger.info({ fn, sessionId }, "Session marked as submitted");
+  logger.debug({ fn, sessionId }, "Session marked as submitted");
 };
 
 /** Seconds of slack after the time limit / quiz end, so a submit fired as the

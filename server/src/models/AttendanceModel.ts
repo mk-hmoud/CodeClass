@@ -28,7 +28,7 @@ export const findOrCreateSession = async (
         [classroomId, groupId, sessionDate]
       );
       sessionRow = inserted.rows[0];
-      logger.info({ fn, sessionId: sessionRow.session_id }, "Created new lab session");
+      logger.debug({ fn, sessionId: sessionRow.session_id }, "Created new lab session");
     }
 
     const rosterQuery = groupId
@@ -108,7 +108,7 @@ export const saveAttendance = async (
       await client.query(upsertQuery, [sessionId, record.studentId, record.status]);
     }
     await client.query("COMMIT");
-    logger.info({ fn, sessionId, count: records.length }, "Saved attendance records");
+    logger.debug({ fn, sessionId, count: records.length }, "Saved attendance records");
   } catch (error) {
     await client.query("ROLLBACK");
     logger.error({ fn, sessionId, error }, `Error saving attendance: ${error}`);

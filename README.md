@@ -60,16 +60,21 @@ Needs Node 20, Docker, Redis, `g++` and `cmake`.
 | `JWT_SECRET` | server | **Required.** The server refuses to start without it, or if it is still the example placeholder. |
 | `DB_HOST` `DB_PORT` `DB_USER` `DB_PASSWORD` `DB_NAME` | server | Postgres |
 | `REDIS_HOST` `REDIS_PORT` | server, judge | |
-| `PORT`, `FRONTEND_URL`, `NODE_ENV`, `LOG_LEVEL` | server | `FRONTEND_URL` is the allowed CORS origin |
+| `PORT`, `FRONTEND_URL`, `NODE_ENV`, `LOG_LEVEL` | server | `FRONTEND_URL` is the allowed CORS origin. `LOG_LEVEL` is `info` unless set; `debug` shows every step of a request |
 | `AI_BASE_URL` `AI_API_KEY` `AI_MODEL` | server | Optional. Any OpenAI-compatible endpoint for AI problem drafting. |
 | `RATE_LIMIT_RUN_PER_MIN` (30), `RATE_LIMIT_SUBMIT_PER_MIN` (10), `RATE_LIMIT_PREVIEW_PER_MIN` (30), `RATE_LIMIT_QUIZ_SUBMIT_PER_MIN` (10), `RATE_LIMIT_AI_PER_MIN` (10), `RATE_LIMIT_JOIN_PER_MIN` (10) | server | Per-user limits |
 | `JUDGE_MAX_ACTIVE_RUNS_PER_USER` (3) | server | Practice runs one user may have in progress |
 | `JUDGE_RUN_QUEUE_LIMIT` (100) | server | Above this many waiting jobs, Run is refused; Submit still works |
+| `JUDGE_LOG_LEVEL` (`info`) | judge | `debug` adds lines for every job |
 | `JUDGE_THREADS` (4 × cores) | judge | Concurrent sandboxes |
 | `JUDGE_CONTAINER_TIMEOUT_SECONDS` (300) | judge | Hard cap on one sandbox run; practice runs stop after 90 s at most |
 | `JUDGE_SANDBOX_RUNTIME` | judge | `runsc` runs the sandboxes under gVisor (install it once with `sudo ops/gvisor/install.sh`); empty uses Docker's default |
 | `BACKUP_KEEP_DAYS` (30), `BACKUP_UID`/`BACKUP_GID` (1000) | backup | Retention, and the owner of the dump files |
 | `VITE_API_URL` | client (build time) | `/api` behind the bundled nginx |
+
+## Logs
+
+The server writes one line per request with the address, status, duration and user, plus a line for anything that changes grades, accounts or classes. Every line of a request has the same `requestId`. When the server fails, the user's error message shows that id as "error code": `docker compose logs server | grep <code>` finds what happened.
 
 ## Health and backups
 

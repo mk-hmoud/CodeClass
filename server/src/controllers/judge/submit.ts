@@ -43,7 +43,7 @@ export const submitHandler = async (req: Request, res: Response): Promise<void> 
 
   const studentId = req.user.role_id as number;
 
-  logger.info(
+  logger.debug(
     { fn: functionName, studentId, assignmentId },
     `Student ${studentId} submitting assignment ${assignmentId}`
   );

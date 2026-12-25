@@ -37,7 +37,7 @@ export const releaseGrades = async (
       [assignmentId]
     );
     if (rows.length === 0) return null;
-    logger.info({ fn, assignmentId }, `Released grades for assignment ${assignmentId}`);
+    logger.debug({ fn, assignmentId }, `Released grades for assignment ${assignmentId}`);
     return { assignmentId: rows[0].assignment_id, grades_released_at: rows[0].grades_released_at };
   } catch (error) {
     logger.error({ fn, assignmentId, error }, `Error releasing grades: ${error}`);

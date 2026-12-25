@@ -67,7 +67,7 @@ export const createAssignment = async (
     ]);
 
     const assignmentId: number = inserted.assignment_id;
-    logger.info({ fn, assignmentId }, `Inserted assignment ${assignmentId}`);
+    logger.debug({ fn, assignmentId }, `Inserted assignment ${assignmentId}`);
 
     if (!inserted.title || !inserted.description) {
       const { rows: problemRows } = await client.query(
@@ -148,7 +148,7 @@ export const createAssignment = async (
     }
 
     await client.query("COMMIT");
-    logger.info({ fn, assignmentId }, 'Transaction committed');
+    logger.debug({ fn, assignmentId }, 'Transaction committed');
     return { assignmentId };
   } catch (err) {
     await client.query("ROLLBACK");
@@ -223,7 +223,7 @@ export const getAssignmentById = async (
 ): Promise<Assignment> => {
   const fn = "getAssignmentById";
   try {
-    logger.info({ fn, assignmentId }, `Fetching assignment ${assignmentId}`);
+    logger.debug({ fn, assignmentId }, `Fetching assignment ${assignmentId}`);
     const assignmentQuery = `
       SELECT
        a.assignment_id,
@@ -408,7 +408,7 @@ export const getAssignmentById = async (
       }
     };
 
-    logger.info({ fn, assignmentId }, `Fetched assignment ${assignmentId} successfully`);
+    logger.debug({ fn, assignmentId }, `Fetched assignment ${assignmentId} successfully`);
     return assignment;
   } catch (err) {
     logger.error({ fn, assignmentId, err }, 'Error fetching assignment by id');
@@ -419,13 +419,13 @@ export const getAssignmentById = async (
 export const deleteAssignment = async (assignmentId: number): Promise<void> => {
   const functionName = "deleteAssignment";
   try {
-    logger.info({ fn: functionName, assignmentId }, `Deleting assignment with ID: ${assignmentId}.`);
+    logger.debug({ fn: functionName, assignmentId }, `Deleting assignment with ID: ${assignmentId}.`);
     const deleteQuery = `
       DELETE FROM assignments
       WHERE assignment_id = $1
     `;
     await pool.query(deleteQuery, [assignmentId]);
-    logger.info({ fn: functionName, assignmentId }, 'Assignment deleted successfully.');
+    logger.debug({ fn: functionName, assignmentId }, 'Assignment deleted successfully.');
   } catch (error) {
     logger.error({ fn: functionName, assignmentId, error }, 'Error deleting assignment');
     throw error;
@@ -501,7 +501,7 @@ export async function getAssignmentsForClassroom(classroomId: number): Promise<A
     const result = await pool.query(query, [classroomId]);
     return result.rows as Assignment[];
   } catch (error) {
-    console.error("Error fetching assignments for classroom:", error);
+    logger.error({ fn: "getAssignmentsForClassroom", error }, "Error fetching assignments for classroom");
     throw error;
   }
 }

@@ -17,20 +17,16 @@ import { Classroom } from "../types";
 import { randomInt } from 'crypto';
 import bcrypt from 'bcrypt';
 import { generateStudentPassword } from '../utils/password';
+import { studentEmail } from '../utils/studentEmail';
 import { bulkCreateStudents, bulkEnrollToClassroom, resetStudentPasswords } from '../models/AdminModel';
 import { getClassroomInstructorId } from '../models/GroupModel';
 import { isStudentEnrolledInClassroom, wasAccountCreatedByInstructor } from '../models/ClassroomModel';
-
-// Student logins are always <student_number>@<domain>; instructors never set an
-// arbitrary email, so account creation here can only ever mint student accounts
-// in this one namespace.
-const STUDENT_EMAIL_DOMAIN = 'eul.edu.tr';
 
 
 export const createClassroomController = async (req: Request, res: Response): Promise<void> => {
   const functionName = 'createClassroomController';
   try {
-    logger.info({ fn: functionName }, 'Received request to create classroom.');
+    logger.debug({ fn: functionName }, 'Received request to create classroom.');
 
     if (!req.user) {
       logger.warn({ fn: functionName }, 'No user information found in request.');
@@ -87,7 +83,7 @@ export const getClassroomByIdController = async (req: Request, res: Response): P
   const functionName = "getClassroomByIdController";
   try {
     const classroomId = Number(req.params.classroomId);
-    logger.info({ fn: functionName, classroomId }, `Received request for classroom ID: ${classroomId}`);
+    logger.debug({ fn: functionName, classroomId }, `Received request for classroom ID: ${classroomId}`);
 
     if (!req.user) {
       logger.warn({ fn: functionName }, 'No user information found in request.');
@@ -120,7 +116,7 @@ export const getClassroomByIdController = async (req: Request, res: Response): P
     } else {
       throw new Error("Invalid user role");
     }
-    logger.info({ fn: functionName, classroomId }, `Fetched classroom ID: ${classroomId} successfully`);
+    logger.debug({ fn: functionName, classroomId }, `Fetched classroom ID: ${classroomId} successfully`);
     res.status(200).json({ success: true, data: classroom });
   } catch (error) {
     logger.error({ fn: functionName, error }, `Error fetching classroom: ${error}`);
@@ -131,7 +127,7 @@ export const getClassroomByIdController = async (req: Request, res: Response): P
 export const getClassroomsController = async (req: Request, res: Response): Promise<void> => {
   const functionName = 'getClassroomsController';
   try {
-    logger.info({ fn: functionName }, 'Received request to fetch classrooms');
+    logger.debug({ fn: functionName }, 'Received request to fetch classrooms');
 
     if (!req.user) {
       logger.warn({ fn: functionName }, 'No user information found in request.');
@@ -149,13 +145,13 @@ export const getClassroomsController = async (req: Request, res: Response): Prom
 
     if (role === "instructor") {
       classrooms = await getInstructorClassrooms(req.user.role_id!);
-      logger.info(
+      logger.debug(
         { fn: functionName, role: 'instructor', role_id: req.user.role_id, count: classrooms.length },
         `Fetched ${classrooms.length} instructor classrooms`
       );
     } else if (role === "student") {
       classrooms = await getStudentClassrooms(req.user.role_id!);
-      logger.info(
+      logger.debug(
         { fn: functionName, role: 'student', role_id: req.user.role_id, count: classrooms.length },
         `Fetched ${classrooms.length} student classrooms`
       );
@@ -180,7 +176,7 @@ export const deleteClassroomController = async (req: Request, res: Response): Pr
   const functionName = 'deleteClassroomController';
   try {
     const classroomId = Number(req.params.classroomId);
-    logger.info(
+    logger.debug(
       { fn: functionName, classroomId },
       `Received request to delete classroom ID: ${classroomId}`
     );
@@ -219,7 +215,7 @@ export const deleteClassroomController = async (req: Request, res: Response): Pr
 export const joinClassroomController = async (req: Request, res: Response): Promise<void> => {
   const functionName = 'joinClassroomController';
   try {
-    logger.info({ fn: functionName }, 'Received request to join classroom.');
+    logger.debug({ fn: functionName }, 'Received request to join classroom.');
 
     if (!req.user) {
       logger.warn({ fn: functionName }, 'No user in request.');
@@ -297,7 +293,7 @@ export const importClassroomStudentsController = async (req: Request, res: Respo
     const candidates = rows
       .filter((s: any) => s?.first_name && s?.last_name && s?.student_number)
       .map((s: any) => ({
-        email: `${String(s.student_number).trim()}@${STUDENT_EMAIL_DOMAIN}`,
+        email: studentEmail(s.student_number),
         firstName: String(s.first_name).trim(),
         lastName: String(s.last_name).trim(),
         studentNumber: String(s.student_number).trim(),
@@ -422,7 +418,7 @@ export const toggleClassroomStatusController = async (req: Request, res: Respons
   const fn = 'toggleClassroomStatus';
   try {
     const classroomId = Number(req.params.classroomId);
-    logger.info({ fn, classroomId }, `Toggling status for classroom ${classroomId}`);
+    logger.debug({ fn, classroomId }, `Toggling status for classroom ${classroomId}`);
     const newStatus = await toggleClassroomStatus(classroomId);
     logger.info({ fn, classroomId, newStatus }, `Classroom ${classroomId} is now ${newStatus}`);
     res.json({ success: true, data: { classroomId, status: newStatus } });

@@ -25,7 +25,7 @@ const handleExport = async (req: Request, res: Response, format: string): Promis
       throw new Error('Missing assignment ID');
     }
 
-    logger.info(
+    logger.debug(
       { fn, assignmentId, includeFields: includeFields ?? 'all' },
       "Processing export request"
     );
@@ -72,7 +72,7 @@ const handleExport = async (req: Request, res: Response, format: string): Promis
       ORDER BY name, u.email, s.problem_id
     `, [assignmentId]);
 
-    logger.info(
+    logger.debug(
       { fn, assignmentId, count: submissionsRes.rowCount },
       "Fetched submissions for export"
     );
@@ -145,7 +145,7 @@ const handleExport = async (req: Request, res: Response, format: string): Promis
       'Content-Disposition': `attachment; filename="${filename}"`
     }).send(fileData);
 
-    logger.info({ fn, assignmentId, filename }, "Export completed successfully");
+    logger.debug({ fn, assignmentId, filename }, "Export completed successfully");
 
   } catch (error) {
     // `error` alone serialises a pg error without its message, leaving only a
@@ -187,7 +187,7 @@ export const csvSafe = (value: unknown): unknown =>
 
 const generateCSV = async (data: any[]): Promise<string> => {
   const fn = "generateCSV";
-  logger.info({ fn, rows: data.length }, "Starting CSV generation");
+  logger.debug({ fn, rows: data.length }, "Starting CSV generation");
   if (data.length > 0) {
     logger.debug({ fn, sample: data[0] }, "CSV data sample (first row)");
   }
@@ -198,7 +198,7 @@ const generateCSV = async (data: any[]): Promise<string> => {
     
     csvStream.on('data', chunk => csvData += chunk);
     csvStream.on('end', () => {
-      logger.info({ fn }, "CSV generation completed");
+      logger.debug({ fn }, "CSV generation completed");
       resolve(csvData);
     });
     
@@ -211,13 +211,13 @@ const generateCSV = async (data: any[]): Promise<string> => {
 
 const generateJSON = (data: any[]): string => {
   const fn = "generateJSON";
-  logger.info({ fn, rows: data.length }, "Generating JSON export");
+  logger.debug({ fn, rows: data.length }, "Generating JSON export");
   return JSON.stringify(data, null, 2);
 };
 
 const generateXML = (data: any[]): string => {
   const fn = "generateXML";
-  logger.info({ fn, rows: data.length }, "Generating XML export");
+  logger.debug({ fn, rows: data.length }, "Generating XML export");
   const builder = new XMLBuilder({
     arrayNodeName: "Submission",
     format: true
@@ -286,7 +286,7 @@ const generateExcel = async (
   assignmentTitle: string
 ): Promise<Buffer> => {
   const fn = "generateExcel";
-  logger.info({ fn, rows: data.length }, "Starting Excel generation");
+  logger.debug({ fn, rows: data.length }, "Starting Excel generation");
 
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet(sheetName(assignmentTitle));
@@ -310,7 +310,7 @@ const generateExcel = async (
     });
   }
 
-  logger.info({ fn, rows: data.length }, "Excel workbook created");
+  logger.debug({ fn, rows: data.length }, "Excel workbook created");
 
   const arrayBuffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(arrayBuffer);
@@ -318,7 +318,7 @@ const generateExcel = async (
 
 const generatePDF = async (data: any[], assignmentTitle: string): Promise<Buffer> => {
   const fn = "generatePDF";
-  logger.info({ fn, rows: data.length }, "Starting PDF generation");
+  logger.debug({ fn, rows: data.length }, "Starting PDF generation");
   
   return new Promise((resolve) => {
     const chunks: any[] = [];
@@ -331,7 +331,7 @@ const generatePDF = async (data: any[], assignmentTitle: string): Promise<Buffer
     doc.on('data', chunk => chunks.push(chunk));
     doc.on('end', () => {
       const result = Buffer.concat(chunks);
-      logger.info({ fn }, "PDF generation completed");
+      logger.debug({ fn }, "PDF generation completed");
       resolve(result);
     });
     

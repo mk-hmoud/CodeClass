@@ -9,7 +9,7 @@ export const createQuiz = async (
   const fn = "createQuiz";
   const client = await pool.connect();
   try {
-    logger.info({ fn, instructorId }, "Beginning transaction");
+    logger.debug({ fn, instructorId }, "Beginning transaction");
     await client.query("BEGIN");
 
     const insertQuizSql = `
@@ -39,7 +39,7 @@ export const createQuiz = async (
     ]);
 
     const quizId = quizResult.rows[0].quiz_id;
-    logger.info({ fn, quizId }, "Quiz row inserted");
+    logger.debug({ fn, quizId }, "Quiz row inserted");
 
     if (!quizData.problems || quizData.problems.length === 0) {
       throw new Error("Cannot create a quiz with no problems.");
@@ -57,10 +57,10 @@ export const createQuiz = async (
         problem.problemOrder,
       ]);
     }
-    logger.info({ fn, quizId, count: quizData.problems.length }, "Problems inserted");
+    logger.debug({ fn, quizId, count: quizData.problems.length }, "Problems inserted");
 
     await client.query("COMMIT");
-    logger.info({ fn, quizId }, "Transaction committed");
+    logger.debug({ fn, quizId }, "Transaction committed");
     return { quizId };
   } catch (err) {
     await client.query("ROLLBACK");
@@ -152,7 +152,7 @@ export const updateQuiz = async (
   const fn = "updateQuiz";
   const client = await pool.connect();
   try {
-    logger.info({ fn, quizId, instructorId }, "Beginning update transaction");
+    logger.debug({ fn, quizId, instructorId }, "Beginning update transaction");
     await client.query("BEGIN");
 
     const checkResult = await client.query(
@@ -192,11 +192,11 @@ export const updateQuiz = async (
       for (const p of data.problems) {
         await client.query(insertSql, [quizId, p.problemId, p.points, p.problemOrder]);
       }
-      logger.info({ fn, quizId, count: data.problems.length }, "Problems replaced");
+      logger.debug({ fn, quizId, count: data.problems.length }, "Problems replaced");
     }
 
     await client.query("COMMIT");
-    logger.info({ fn, quizId }, "Update committed");
+    logger.debug({ fn, quizId }, "Update committed");
   } catch (err) {
     await client.query("ROLLBACK");
     logger.error({ fn, quizId, err }, "Update rolled back");
@@ -211,7 +211,7 @@ export const togglePublish = async (
   instructorId: number
 ): Promise<{ isPublished: boolean }> => {
   const fn = "togglePublish";
-  logger.info({ fn, quizId, instructorId }, "Toggling publish status");
+  logger.debug({ fn, quizId, instructorId }, "Toggling publish status");
 
   const check = await pool.query(
     "SELECT instructor_id, is_published FROM quizzes WHERE quiz_id = $1",
@@ -226,7 +226,7 @@ export const togglePublish = async (
     newStatus,
     quizId,
   ]);
-  logger.info({ fn, quizId, isPublished: newStatus }, "Publish status updated");
+  logger.debug({ fn, quizId, isPublished: newStatus }, "Publish status updated");
   return { isPublished: newStatus };
 };
 
@@ -235,7 +235,7 @@ export const deleteQuiz = async (
   instructorId: number
 ): Promise<{ success: boolean }> => {
   const fn = "deleteQuiz";
-  logger.info({ fn, quizId, instructorId }, "Attempting to delete quiz");
+  logger.debug({ fn, quizId, instructorId }, "Attempting to delete quiz");
 
   const result = await pool.query(
     "DELETE FROM quizzes WHERE quiz_id = $1 AND instructor_id = $2",
@@ -254,6 +254,6 @@ export const deleteQuiz = async (
     }
   }
 
-  logger.info({ fn, quizId }, "Quiz deleted");
+  logger.debug({ fn, quizId }, "Quiz deleted");
   return { success: true };
 };

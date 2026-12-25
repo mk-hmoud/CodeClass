@@ -7,12 +7,12 @@ import { getLanguages } from '../models/LanguageModel';
 export const getLanguagesController = async (req: Request, res: Response): Promise<void> => {
   const functionName = 'getLanguagesController';
   try {
-    logger.info(
+    logger.debug(
       { fn: functionName },
       "Received request to get all languages."
     );
     const languages = await getLanguages();
-    logger.info(
+    logger.debug(
       { fn: functionName, count: languages.length },
       `Successfully retrieved ${languages.length} languages.`
     );

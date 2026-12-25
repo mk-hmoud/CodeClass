@@ -50,7 +50,7 @@ export async function setOwnPassword(userId: number, passwordHash: string): Prom
         RETURNING token_version`,
       [userId, passwordHash]
     );
-    logger.info({ fn: functionName, userId }, `Password set by holder for user ${userId}`);
+    logger.debug({ fn: functionName, userId }, `Password set by holder for user ${userId}`);
     return rows[0].token_version;
   } catch (error: any) {
     logger.error({ fn: functionName, userId, error }, `Error setting own password: ${error.message}`);
@@ -67,7 +67,7 @@ export async function createUser(userData: {
 }): Promise<User> {
   const functionName = 'createUser';
   const { first_name, last_name, email, password, role } = userData;
-  logger.info(
+  logger.debug(
     { fn: functionName, email, role },
     `Creating user in database: email=${email}, role=${role}`
   );
@@ -85,7 +85,7 @@ export async function createUser(userData: {
     logger.debug({ fn: functionName, email }, `Executing user insert query for: ${email}`);
     const userResult = await client.query(userQuery, [first_name, last_name || null, email, password_hash]);
     const newUser = userResult.rows[0];
-    logger.info(
+    logger.debug(
       { fn: functionName, userId: newUser.user_id, email: newUser.email },
       `User inserted: user_id=${newUser.user_id}, email=${newUser.email}`
     );
@@ -114,7 +114,7 @@ export async function createUser(userData: {
     }
 
     await client.query('COMMIT');
-    logger.info({ fn: functionName, email }, `Transaction committed for user: ${email}`);
+    logger.debug({ fn: functionName, email }, `Transaction committed for user: ${email}`);
 
     return {
       user_id: newUser.user_id,
@@ -127,7 +127,6 @@ export async function createUser(userData: {
   } catch (error: any) {
     await client.query('ROLLBACK');
     logger.error({ fn: functionName, email, error }, `Error creating user: ${error.message}`);
-    console.error(error);
     throw error;
   } finally {
     client.release();
@@ -137,7 +136,7 @@ export async function createUser(userData: {
 
 export async function findUserByEmail(email: string): Promise<UserWithPassword | null> {
   const functionName = 'findUserByEmail';
-  logger.info({ fn: functionName, email }, `Searching for user by email: ${email}`);
+  logger.debug({ fn: functionName, email }, `Searching for user by email: ${email}`);
   try {
     const userQuery = `SELECT * FROM users WHERE email = $1`;
     const userResult = await pool.query(userQuery, [email]);
@@ -179,21 +178,20 @@ export async function findUserByEmail(email: string): Promise<UserWithPassword |
       return null;
     }
 
-    logger.info(
+    logger.debug(
       { fn: functionName, email, userId: result.rows[0].user_id },
       `User found for email: ${email}, user_id=${result.rows[0].user_id}`
     );
     return result.rows[0] as UserWithPassword;
   } catch (error: any) {
     logger.error({ fn: functionName, email, error }, `Error finding user by email: ${error.message}`);
-    console.error(error);
     throw error;
   }
 }
 
 export async function findUserById(userId: number): Promise<User | null> {
   const functionName = 'findUserById';
-  logger.info({ fn: functionName, userId }, `Searching for user by ID: ${userId}`);
+  logger.debug({ fn: functionName, userId }, `Searching for user by ID: ${userId}`);
   try {
     const query = `
       SELECT 
@@ -225,11 +223,10 @@ export async function findUserById(userId: number): Promise<User | null> {
       return null;
     }
 
-    logger.info({ fn: functionName, userId }, `User found with ID: ${userId}`);
+    logger.debug({ fn: functionName, userId }, `User found with ID: ${userId}`);
     return result.rows[0] as User;
   } catch (error: any) {
     logger.error({ fn: functionName, userId, error }, `Error finding user by ID: ${error.message}`);
-    console.error(error);
     throw error;
   }
 }
@@ -254,7 +251,6 @@ export async function validateUserPassword(user: UserWithPassword, password: str
       { fn: functionName, email: user.email, error },
       `Error validating password for user: ${user.email}, error=${error.message}`
     );
-    console.error(error);
     throw error;
   }
 }

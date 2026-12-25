@@ -32,7 +32,7 @@ export const createLibraryController = async (
     };
 
     const result = await createLibrary(libraryData);
-    logger.info(
+    logger.debug(
       { fn, libraryId: result.libraryId },
       `Library created with ID: ${result.libraryId}`
     );

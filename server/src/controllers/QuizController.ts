@@ -17,7 +17,7 @@ import logger from "../config/logger";
 export const createQuizController = async (req: Request, res: Response): Promise<void> => {
   const fn = "createQuizController";
   try {
-    logger.info({ fn }, "Received request to create a new quiz");
+    logger.debug({ fn }, "Received request to create a new quiz");
     const instructorId = req.user!.role_id;
     const quizData: QuizCreationData = req.body;
 
@@ -35,7 +35,7 @@ export const createQuizController = async (req: Request, res: Response): Promise
     }
 
     const result = await createQuiz(quizData, instructorId);
-    logger.info({ fn, quizId: result.quizId }, "Quiz created");
+    logger.debug({ fn, quizId: result.quizId }, "Quiz created");
     res.status(201).json({ success: true, data: result });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
@@ -110,7 +110,7 @@ export const updateQuizController = async (req: Request, res: Response): Promise
     }
     const instructorId = req.user!.role_id;
     const data: QuizUpdateData = req.body;
-    logger.info({ fn, quizId, instructorId }, "Updating quiz");
+    logger.debug({ fn, quizId, instructorId }, "Updating quiz");
     if (data.problems && !(await instructorOwnsProblems(instructorId, data.problems.map((p) => p.problemId)))) {
       res.status(404).json({ success: false, message: "Problem not found." });
       return;
@@ -139,7 +139,7 @@ export const togglePublishController = async (req: Request, res: Response): Prom
       return;
     }
     const instructorId = req.user!.role_id;
-    logger.info({ fn, quizId, instructorId }, "Toggling publish status");
+    logger.debug({ fn, quizId, instructorId }, "Toggling publish status");
     const result = await togglePublish(quizId, instructorId);
     res.status(200).json({ success: true, data: result });
   } catch (error) {
@@ -164,7 +164,7 @@ export const deleteQuizController = async (req: Request, res: Response): Promise
       return;
     }
     const instructorId = req.user!.role_id;
-    logger.info({ fn, quizId, instructorId }, "Deleting quiz");
+    logger.debug({ fn, quizId, instructorId }, "Deleting quiz");
     await deleteQuiz(quizId, instructorId);
     res.status(200).json({ success: true, message: "Quiz deleted." });
   } catch (error) {

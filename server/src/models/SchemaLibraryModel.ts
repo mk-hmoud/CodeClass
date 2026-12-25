@@ -27,7 +27,7 @@ export const createSchemaLibrary = async (
       data.description || null,
       data.setupSql,
     ]);
-    logger.info({ fn, schemaLibraryId: rows[0].schema_library_id }, `Created schema library "${data.name}"`);
+    logger.debug({ fn, schemaLibraryId: rows[0].schema_library_id }, `Created schema library "${data.name}"`);
     return mapRow(rows[0]);
   } catch (error) {
     logger.error({ fn, error }, `Error creating schema library: ${error}`);
@@ -86,7 +86,7 @@ export const updateSchemaLibrary = async (
       data.setupSql,
       schemaLibraryId,
     ]);
-    logger.info({ fn, schemaLibraryId }, `Updated schema library ${schemaLibraryId}`);
+    logger.debug({ fn, schemaLibraryId }, `Updated schema library ${schemaLibraryId}`);
     return mapRow(rows[0]);
   } catch (error) {
     logger.error({ fn, schemaLibraryId, error }, `Error updating schema library: ${error}`);
@@ -98,7 +98,7 @@ export const deleteSchemaLibrary = async (schemaLibraryId: number): Promise<void
   const fn = "deleteSchemaLibrary";
   try {
     await pool.query(`DELETE FROM schema_libraries WHERE schema_library_id = $1`, [schemaLibraryId]);
-    logger.info({ fn, schemaLibraryId }, `Deleted schema library ${schemaLibraryId}`);
+    logger.debug({ fn, schemaLibraryId }, `Deleted schema library ${schemaLibraryId}`);
   } catch (error) {
     logger.error({ fn, schemaLibraryId, error }, `Error deleting schema library: ${error}`);
     throw error;

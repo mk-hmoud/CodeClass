@@ -27,3 +27,14 @@ it("saves only the missing problems when saving is tried again", async () => {
   expect(createProblem.mock.calls.map(([p]) => p.title)).toEqual(["One", "Two", "Two", "Three"]);
   expect(await screen.findByText("One")).toBeInTheDocument();
 });
+
+it("stores a SQL set as text, the only kinds the server knows being text and image", async () => {
+  createProblem.mockReset().mockResolvedValue({ problemId: 1 });
+  render(<MemoryRouter initialEntries={["/?mode=import"]}><ProblemSetCreation /></MemoryRouter>);
+  const sql = problems.map((p) => ({ ...p, outputType: "sql" }));
+  fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: JSON.stringify({ problems: sql }) } });
+  fireEvent.click(screen.getByRole("button", { name: /load problems/i }));
+  fireEvent.click(await screen.findByRole("button", { name: /save all 3/i }));
+  await waitFor(() => expect(createProblem).toHaveBeenCalledTimes(3));
+  expect(createProblem.mock.calls[0][0].outputType).toBe("text");
+});

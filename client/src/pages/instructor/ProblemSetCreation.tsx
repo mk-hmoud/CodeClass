@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
-  generateProblemSet, generateProblemDraft, createProblem, GeneratedProblemDraft,
+  generateProblemSet, generateProblemDraft, createProblem, NewProblem, GeneratedProblemDraft,
 } from "@/services/ProblemService";
 import { getClassrooms } from "@/services/ClassroomService";
 import { Classroom } from "@/types/Classroom";
@@ -133,8 +133,8 @@ const ProblemSetCreation: React.FC = () => {
       setSource("ai");
       setPhase("review");
       toast.success(`Drafted ${editable.length} problem${editable.length === 1 ? "" : "s"} — review and edit before saving.`);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? "Failed to draft the set.");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Failed to draft the set."));
     } finally {
       setGenerating(false);
     }
@@ -206,8 +206,8 @@ const ProblemSetCreation: React.FC = () => {
         rev: d.rev + 1,
       });
       toast.success("Regenerated — review it again.");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? "Couldn't regenerate that one.");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Couldn't regenerate that one."));
     } finally {
       setRegenId(null);
     }
@@ -248,9 +248,9 @@ const ProblemSetCreation: React.FC = () => {
         return;
       }
     }
-    const payloads: any[] = [];
+    const payloads: NewProblem[] = [];
     for (const d of drafts) {
-      let payload: any;
+      let payload: NewProblem;
       if (kind === "systems") {
         const sys = systemsRefs.current.get(d.id)?.getPayload();
         if (!sys) {
@@ -263,7 +263,9 @@ const ProblemSetCreation: React.FC = () => {
         payload = {
           title: d.title.trim(),
           description: d.description.trim(),
-          outputType,
+          // "sql" only changes how this page and the AI word things. SQL results
+          // are stored and compared as text.
+          outputType: "text",
           runtime: "standard",
           testCases: d.testCases,
         };
@@ -285,7 +287,7 @@ const ProblemSetCreation: React.FC = () => {
       setPhase("done");
       getClassrooms().then((cs) => setClassrooms(cs.filter((c) => c.status !== "archived"))).catch(() => toast.error("Failed to load your classrooms"));
       toast.success(`Saved ${all.length} problem${all.length === 1 ? "" : "s"} to your library.`);
-    } catch (err: any) {
+    } catch (err) {
       const reason = apiErrorMessage(err, "Something went wrong.");
       toast.error(all.length > 0
         ? `${reason} ${all.length} problem${all.length === 1 ? " is" : "s are"} already saved; the rest are still here, so you can save again.`

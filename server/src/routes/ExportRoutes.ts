@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/AuthMiddleware';
-import { validateAssignment } from '../middleware/AssignmentMiddleware';
+import { requireAssignmentOwner } from '../middleware/OwnershipMiddleware';
 import { 
   exportCSVHandler, 
   exportExcelHandler, 
@@ -12,11 +12,11 @@ import {
 
 const router = Router();
 
-router.post('/:assignmentId/csv', authMiddleware, validateAssignment, exportCSVHandler);
-router.post('/:assignmentId/json', authMiddleware, validateAssignment, exportJSONHandler);
-router.post('/:assignmentId/xml', authMiddleware, validateAssignment, exportXMLHandler);
-router.post('/:assignmentId/zip', authMiddleware, validateAssignment, exportZIPHandler);
-router.post('/:assignmentId/excel', authMiddleware, validateAssignment, exportExcelHandler);
-router.post('/:assignmentId/pdf', authMiddleware, validateAssignment, exportPDFHandler);
+router.post('/:assignmentId/csv', authMiddleware, requireAssignmentOwner, exportCSVHandler);
+router.post('/:assignmentId/json', authMiddleware, requireAssignmentOwner, exportJSONHandler);
+router.post('/:assignmentId/xml', authMiddleware, requireAssignmentOwner, exportXMLHandler);
+router.post('/:assignmentId/zip', authMiddleware, requireAssignmentOwner, exportZIPHandler);
+router.post('/:assignmentId/excel', authMiddleware, requireAssignmentOwner, exportExcelHandler);
+router.post('/:assignmentId/pdf', authMiddleware, requireAssignmentOwner, exportPDFHandler);
 
 export default router;

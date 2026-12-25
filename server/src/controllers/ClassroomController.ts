@@ -6,7 +6,6 @@ import {
   getStudentClassroomById, 
   getInstructorClassrooms, 
   getStudentClassrooms, 
-  assignAssignment, 
   deleteClassroom,
   joinClassroom,
   toggleClassroomStatus
@@ -161,26 +160,6 @@ export const getClassroomsController = async (req: Request, res: Response): Prom
   } catch (error) {
     logger.error({ fn: functionName, error }, `Error fetching classrooms: ${error}`);
     res.status(500).json({ success: false, message: 'Failed to fetch classrooms' });
-  }
-};
-
-export const assignAssignmentController = async (req: Request, res: Response): Promise<void> => {
-  const functionName = 'assignAssignmentController';
-  try {
-    const { classroomId, problemId, due_date } = req.body;
-    logger.info(
-      { fn: functionName, classroomId, problemId, due_date },
-      `Received request to assign problem ID ${problemId} to classroom ID ${classroomId}`
-    );
-    await assignAssignment(classroomId, problemId, due_date);
-    logger.info(
-      { fn: functionName, classroomId, problemId, due_date },
-      `Problem ID ${problemId} assigned to classroom ID ${classroomId} successfully.`
-    );
-    res.status(200).json({ success: true, message: 'Assignment assigned successfully' });
-  } catch (error) {
-    logger.error({ fn: functionName, error }, `Error assigning assignment: ${error}`);
-    res.status(500).json({ success: false, message: 'Failed to assign assignment' });
   }
 };
 
@@ -416,7 +395,7 @@ export const resetClassroomStudentPasswordController = async (req: Request, res:
 export const toggleClassroomStatusController = async (req: Request, res: Response) => {
   const fn = 'toggleClassroomStatus';
   try {
-    const classroomId = Number(req.params.classId);
+    const classroomId = Number(req.params.classroomId);
     logger.info({ fn, classroomId }, `Toggling status for classroom ${classroomId}`);
     const newStatus = await toggleClassroomStatus(classroomId);
     logger.info({ fn, classroomId, newStatus }, `Classroom ${classroomId} is now ${newStatus}`);

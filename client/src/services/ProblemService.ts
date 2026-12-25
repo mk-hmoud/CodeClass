@@ -1,10 +1,12 @@
 import apiClient from './APIclient';
 import { Problem } from '../types/Problem';
 
-export const createProblem = async (problemData: any): Promise<Problem> => {
+export type NewProblem = Pick<Problem, 'title' | 'description'> & Partial<Omit<Problem, 'problemId'>>;
+
+export const createProblem = async (problemData: NewProblem): Promise<{ problemId: number }> => {
   try {
     const response = await apiClient.post('/problems', problemData);
-    return response.data.data as Problem;
+    return response.data.data;
   } catch (error) {
     console.error("Error creating problem:", error);
     throw error;

@@ -1,11 +1,11 @@
 import apiClient from './APIclient';
-import { Assignment, ProblemProgress } from '../types/Assignment';
+import { AssignmentCreationData, ProblemProgress, RawAssignment, UpcomingDeadline } from '../types/Assignment';
 import { FullSubmission } from '../types/Submission';
 
-export const createAssignment = async (assignmentData: any): Promise<Assignment> => {
+export const createAssignment = async (assignmentData: AssignmentCreationData): Promise<{ assignmentId: number }> => {
   try {
     const response = await apiClient.post("/assignments", assignmentData);
-    return response.data.data as Assignment;
+    return response.data.data;
   } catch (error) {
     console.error("Error creating assignment:", error);
     throw error;
@@ -14,14 +14,14 @@ export const createAssignment = async (assignmentData: any): Promise<Assignment>
 
 export const getAssignmentById = async (
   assignmentId: number
-): Promise<any> => {
+): Promise<{ assignment: RawAssignment; submissions: FullSubmission[] | null }> => {
   const response = await apiClient.get(`/assignments/${assignmentId}`);
   return response.data.data;
 };
 
 /** Instructor "preview as student": the student-facing projection of an
  *  assignment (public tests only), authorized by ownership. */
-export const getAssignmentPreview = async (assignmentId: number): Promise<any> => {
+export const getAssignmentPreview = async (assignmentId: number): Promise<{ assignment: RawAssignment }> => {
   const response = await apiClient.get(`/assignments/${assignmentId}/preview`);
   return response.data.data; // { assignment }
 };
@@ -30,7 +30,7 @@ export const deleteAssignment = (assignmentId: number) => {
   return apiClient.delete(`/assignments/${assignmentId}`);
 };
 
-export const getUpcomingDeadlines = async (hours: number = 24): Promise<Assignment[]> => {
+export const getUpcomingDeadlines = async (hours: number = 24): Promise<UpcomingDeadline[]> => {
   const response = await apiClient.get(`/assignments/upcoming-deadlines?hours=${hours}`);
   return response.data.data;
 };

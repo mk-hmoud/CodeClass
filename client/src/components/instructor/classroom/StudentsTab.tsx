@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { apiErrorMessage } from "@/lib/apiError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -101,7 +102,7 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId, onImported, forma
       onImported?.();
     } catch (err) {
       const e = err as { response?: { data?: { message?: string } } };
-      toast.error(e.response?.data?.message || "Failed to add students");
+      toast.error(apiErrorMessage(e, "Failed to add students"));
     } finally {
       setImporting(false);
     }
@@ -131,7 +132,7 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId, onImported, forma
       toast.success("New password issued");
     } catch (err) {
       const e = err as { response?: { data?: { message?: string } } };
-      toast.error(e.response?.data?.message || "Failed to reset the password");
+      toast.error(apiErrorMessage(e, "Failed to reset the password"));
     } finally {
       setResetting(false);
     }

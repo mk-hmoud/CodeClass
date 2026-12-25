@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiErrorMessage } from "@/lib/apiError";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -24,16 +25,13 @@ interface GradesExportProps {
   assignmentData: {
     assignmentId: number | string;
     title: string;
-    [key: string]: any;
   };
-  students: any[];
-  classroomData?: any;
+  students: unknown[];
 }
 
 const GradesExport = ({
   assignmentData,
   students,
-  classroomData,
 }: GradesExportProps) => {
   const [exportFormat, setExportFormat] = useState<"csv" | "json" | "xml">(
     "csv"
@@ -72,7 +70,7 @@ const GradesExport = ({
       );
     } catch (error) {
       console.error("Export failed:", error);
-      toast.error(`Export failed: ${error.message || "Unknown error"}`);
+      toast.error(apiErrorMessage(error, "Export failed. Please try again."));
     } finally {
       setIsExporting(false);
     }
@@ -150,12 +148,6 @@ const GradesExport = ({
                 <span className="text-muted-foreground">Format:</span>{" "}
                 {exportFormat.toUpperCase()}
               </p>
-              {classroomData && (
-                <p>
-                  <span className="text-muted-foreground">Classroom:</span>{" "}
-                  {classroomData.name}
-                </p>
-              )}
             </div>
           </div>
 

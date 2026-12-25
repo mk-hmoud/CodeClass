@@ -9,7 +9,7 @@ import { dashboardPathForRole, UserRole } from "@/lib/authToken";
 const RequireRole: React.FC<{ roles?: UserRole[]; children?: React.ReactNode }> = ({ roles, children }) => {
   const { user, isAuthenticated } = getCurrentUser();
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  if (roles && !roles.includes(user?.role)) return <Navigate to={dashboardPathForRole(user?.role)} replace />;
+  if (roles && !roles.some((role) => role === user?.role)) return <Navigate to={dashboardPathForRole(user?.role)} replace />;
   return <>{children ?? <Outlet />}</>;
 };
 

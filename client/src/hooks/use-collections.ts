@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { apiErrorMessage } from "@/lib/apiError";
 import { toast } from "sonner";
 import {
   ProblemCollection,
@@ -30,8 +31,8 @@ export function useCollections() {
       setCollections((prev) => [...prev, c].sort((a, b) => a.name.localeCompare(b.name)));
       toast.success(`Collection "${name}" created`);
       return c;
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? "Failed to create collection");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Failed to create collection"));
       throw err;
     }
   };
@@ -44,8 +45,8 @@ export function useCollections() {
             .sort((a, b) => a.name.localeCompare(b.name))
       );
       toast.success("Collection renamed");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? "Failed to rename collection");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Failed to rename collection"));
       throw err;
     }
   };
@@ -55,8 +56,8 @@ export function useCollections() {
       await apiDelete(collectionId);
       setCollections((prev) => prev.filter((c) => c.collectionId !== collectionId));
       toast.success("Collection deleted");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? "Failed to delete collection");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Failed to delete collection"));
       throw err;
     }
   };

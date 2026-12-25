@@ -2,7 +2,7 @@ import apiClient from './APIclient';
 import { Classroom } from '../types/Classroom'
 
 
-export const createClassroom = async (classroomData: any): Promise<Classroom> => {
+export const createClassroom = async (classroomData: { name: string }): Promise<Classroom> => {
     try {
       const response = await apiClient.post('/classrooms', classroomData);
       return response.data.data as Classroom;

@@ -77,10 +77,11 @@ const formSchema = z.object({
 });
 
 type FormValues = z.infer<typeof formSchema>;
+type TestCaseRow = FormValues["testCases"][number];
 
 const ProblemCreation = () => {
   const navigate = useNavigate();
-  const [testCases, setTestCases] = useState<TestCase[]>([
+  const [testCases, setTestCases] = useState<TestCaseRow[]>([
     { input: "", expectedOutput: "", isPublic: false },
   ]);
   // Per-case collapse state (parallel to `testCases`): collapsed rows show a
@@ -189,9 +190,9 @@ const ProblemCreation = () => {
   // large batch stays scannable. If the set is still the single pristine blank
   // case, replace it rather than leaving an empty row on top.
   const appendTestCases = (
-    incoming: Array<Pick<TestCase, "input" | "expectedOutput" | "isPublic">>
+    incoming: Array<Partial<Pick<TestCaseRow, "input" | "expectedOutput" | "isPublic">>>
   ) => {
-    const added: TestCase[] = incoming.map((p) => ({
+    const added: TestCaseRow[] = incoming.map((p) => ({
       input: p.input ?? "",
       expectedOutput: p.expectedOutput ?? "",
       isPublic: !!p.isPublic,
@@ -199,7 +200,7 @@ const ProblemCreation = () => {
     const pristine =
       testCases.length === 1 && !testCases[0].input && !testCases[0].expectedOutput;
     const base = pristine
-      ? { tests: [] as TestCase[], refs: [] as string[], sources: [] as ("library" | "oneoff")[], collapsed: [] as boolean[] }
+      ? { tests: [] as TestCaseRow[], refs: [] as string[], sources: [] as ("library" | "oneoff")[], collapsed: [] as boolean[] }
       : { tests: testCases, refs: refQueries, sources: setupSource, collapsed };
 
     const nextTests = [...base.tests, ...added];
@@ -455,7 +456,7 @@ const ProblemCreation = () => {
   // array (ref query, setup source) so the clone carries the SQL state too.
   const cloneTestCase = (index: number) => {
     const src = testCases[index];
-    const copy: TestCase = {
+    const copy: TestCaseRow = {
       input: src.input,
       expectedOutput: src.expectedOutput,
       isPublic: src.isPublic,

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
@@ -12,10 +13,11 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { UpcomingDeadline } from "@/types/Assignment";
 import { Classroom } from "@/types/Classroom";
 import { getClassrooms, joinClassroom } from "@/services/ClassroomService";
 import { getUpcomingDeadlines } from "@/services/AssignmentService";
-import { getAllCodeDrafts } from "@/utils/CodeDraftManager";
+import { CodeDraft, getAllCodeDrafts } from "@/utils/CodeDraftManager";
 import { apiErrorMessage } from "@/lib/apiError";
 import LoadError from "@/components/LoadError";
 import { getCurrentUser } from "@/services/AuthService";
@@ -57,7 +59,7 @@ const fadeUp = {
 };
 
 // ── Stat card ─────────────────────────────────────────────────────────────────
-const StatCard = ({ icon: Icon, label, value, color, custom }: any) => (
+const StatCard = ({ icon: Icon, label, value, color, custom }: { icon: LucideIcon; label: string; value: number; color: string; custom: number }) => (
   <motion.div variants={fadeUp} custom={custom}
     className="bg-card border border-border rounded-xl p-4 flex items-center gap-4">
     <div className="rounded-lg p-2.5 shrink-0" style={{ backgroundColor: color + "20" }}>
@@ -142,8 +144,8 @@ const StudentDashboard = () => {
   const displayName = user?.first_name || user?.name?.split(' ')[0] || "there";
 
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
-  const [deadlines, setDeadlines] = useState<any[]>([]);
-  const [drafts, setDrafts] = useState<any[]>([]);
+  const [deadlines, setDeadlines] = useState<UpcomingDeadline[]>([]);
+  const [drafts, setDrafts] = useState<CodeDraft[]>([]);
   const [classCode, setClassCode] = useState("");
   const [joinOpen, setJoinOpen] = useState(false);
   const [joining, setJoining] = useState(false);

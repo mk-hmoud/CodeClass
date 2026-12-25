@@ -1,4 +1,6 @@
 import React, { useRef, useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import { apiErrorMessage } from "@/lib/apiError";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import Markdown from "./Markdown";
@@ -51,8 +53,8 @@ const MarkdownEditor: React.FC<Props> = ({
       const alt = file.name.replace(/\.[^.]+$/, "");
       insertAtCursor(`\n![${alt}](${url})\n`);
       toast.success("Image inserted");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? "Failed to upload image");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Failed to upload image"));
     } finally {
       setUploading(false);
     }
@@ -69,7 +71,7 @@ const MarkdownEditor: React.FC<Props> = ({
     if (file) { e.preventDefault(); uploadAndInsert(file); }
   };
 
-  const TabButton = ({ t, icon: Icon, label }: { t: "write" | "preview"; icon: any; label: string }) => (
+  const TabButton = ({ t, icon: Icon, label }: { t: "write" | "preview"; icon: LucideIcon; label: string }) => (
     <button
       type="button"
       onClick={() => setTab(t)}

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import type { LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { FileText, Tag, BookOpen, Check, Eye, Terminal, FileCode2, Zap } from "lucide-react";
 import { Assignment, AssignmentProblem } from "../../../../types/Assignment";
@@ -12,7 +13,7 @@ interface ProblemTabProps {
 const splitList = (value?: string, delimiter = ";") =>
   value ? value.split(delimiter).map((s) => s.trim()).filter(Boolean) : [];
 
-const Section = ({ icon: Icon, title, children }: { icon: any; title: string; children: React.ReactNode }) => (
+const Section = ({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: React.ReactNode }) => (
   <div className="space-y-3">
     <div className="flex items-center gap-2">
       <Icon size={14} className="text-muted-foreground" />

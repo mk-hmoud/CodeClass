@@ -304,7 +304,7 @@ const StudentClassroom: React.FC = () => {
   if (!classroom) return null;
 
   const accent = getAccent(classroom.id);
-  const totalAssignments = classroom.assignments.length;
+  const totalAssignments = classroom.assignments?.length ?? 0;
   const completed = classroom.completedAssignments ?? 0;
   const completionPct = totalAssignments > 0 ? Math.round((completed / totalAssignments) * 100) : 0;
   const pending = totalAssignments - completed;

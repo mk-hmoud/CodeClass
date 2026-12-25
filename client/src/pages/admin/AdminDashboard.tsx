@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { fetchAllUsers, deleteUser, UserSummary, fetchAllClassroomsAdmin, deleteClassroomAdmin, fetchPlatformAnalytics, adminChangeUserPassword, adminBulkCreateUsers, adminResetStudentPasswords, adminBulkEnrollStudents, getMaintenanceStatus, setMaintenanceStatus, StudentCredential } from "@/services/AdminService";
+import { fetchAllUsers, deleteUser, UserSummary, fetchAllClassroomsAdmin, deleteClassroomAdmin, fetchPlatformAnalytics, ClassroomSummary, PlatformCounts, adminChangeUserPassword, adminBulkCreateUsers, adminResetStudentPasswords, adminBulkEnrollStudents, getMaintenanceStatus, setMaintenanceStatus, StudentCredential } from "@/services/AdminService";
 import { Button } from "@/components/ui/button";
 import { Trash2, PlusCircle, UserCog, BookOpen, BarChart, Settings, Users as UsersIcon, Key, Upload, UserPlus, Download } from "lucide-react";
 import { toast } from "sonner";
@@ -17,8 +17,8 @@ import { parseRosterCsv, STUDENT_EMAIL_FOR, credentialsCsv, downloadCsv } from "
 
 const AdminDashboard: React.FC = () => {
   const [users, setUsers] = useState<UserSummary[]>([]);
-  const [classrooms, setClassrooms] = useState<any[]>([]);
-  const [analytics, setAnalytics] = useState<any>(null);
+  const [classrooms, setClassrooms] = useState<ClassroomSummary[]>([]);
+  const [analytics, setAnalytics] = useState<PlatformCounts | null>(null);
   const [maintenance, setMaintenance] = useState(false);
   const [maintenanceUpdating, setMaintenanceUpdating] = useState(false);
   const [isLoading, setIsLoading] = useState(true);

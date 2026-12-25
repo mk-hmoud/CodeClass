@@ -71,7 +71,7 @@ const InstructorClassroom = () => {
 
   const handleAssignmentDeleted = (assignmentId: number) => {
     if (!classroom) return;
-    setClassroom({ ...classroom, assignments: classroom.assignments.filter(a => a.assignmentId !== assignmentId) });
+    setClassroom({ ...classroom, assignments: classroom.assignments?.filter(a => a.assignmentId !== assignmentId) });
   };
 
   const copyCode = () => {
@@ -100,7 +100,7 @@ const InstructorClassroom = () => {
   const accent = getAccent(classroom.id);
 
   const TABS = [
-    { id: "assignments", label: "Assignments", count: classroom.assignments.length },
+    { id: "assignments", label: "Assignments", count: classroom.assignments?.length ?? 0 },
     ...(QUIZZES_ENABLED ? [{ id: "quizzes", label: "Quizzes", count: null }] : []),
     { id: "students", label: "Students", count: classroom.students?.length ?? 0 },
     { id: "groups", label: "Groups", count: null },
@@ -141,7 +141,7 @@ const InstructorClassroom = () => {
                       <Users size={13} />{classroom.students?.length ?? 0} students
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <BookOpen size={13} />{classroom.assignments.length} assignments
+                      <BookOpen size={13} />{classroom.assignments?.length ?? 0} assignments
                     </span>
                     <span className="flex items-center gap-1.5">
                       <Calendar size={13} />Created {fmtDate(classroom.created_at)}

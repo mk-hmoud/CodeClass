@@ -1,7 +1,9 @@
 import apiClient from './APIclient';
 import { LabGroup } from '../types/Group';
 
-export const createGroup = async (groupData: any): Promise<{ groupId: number }> => {
+export type GroupData = Pick<LabGroup, 'name' | 'dayOfWeek' | 'startTime' | 'endTime'>;
+
+export const createGroup = async (groupData: GroupData & { classroomId: number }): Promise<{ groupId: number }> => {
   try {
     const response = await apiClient.post('/groups', groupData);
     return response.data.data;
@@ -16,7 +18,7 @@ export const getGroups = async (classroomId: number): Promise<LabGroup[]> => {
   return response.data.data as LabGroup[];
 };
 
-export const updateGroup = async (groupId: number, groupData: any): Promise<void> => {
+export const updateGroup = async (groupId: number, groupData: GroupData): Promise<void> => {
   try {
     await apiClient.put(`/groups/${groupId}`, groupData);
   } catch (error) {

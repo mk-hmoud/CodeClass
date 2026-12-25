@@ -1,7 +1,7 @@
 import apiClient from './APIclient';
 import { Library } from '../types/Library';
 
-export const createLibrary = async (libraryData: any): Promise<Library> => {
+export const createLibrary = async (libraryData: Omit<Library, 'libraryId'>): Promise<Library> => {
   try {
     const response = await apiClient.post('/libraries', libraryData);
     return response.data.data as Library;

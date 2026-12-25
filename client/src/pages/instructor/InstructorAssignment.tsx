@@ -20,6 +20,7 @@ import OverviewTab from "@/components/instructor/assignment/view/OverviewTab";
 import ProblemTab from "@/components/instructor/assignment/view/ProblemTab";
 import SubmissionsTab from "@/components/instructor/assignment/view/SubmissionsTab";
 import ExportTab from "@/components/instructor/assignment/view/ExportTab";
+import { normalizeAssignment } from "@/lib/assignmentUtils";
 import { getAssignmentById, releaseGrades } from "@/services/AssignmentService";
 import { Assignment } from "@/types/Assignment";
 import { FullSubmission, GradedSubmission } from "@/types/Submission";
@@ -82,13 +83,7 @@ const InstructorAssignment: React.FC = () => {
     getAssignmentById(+assignmentId)
       .then(raw => {
         if (!raw?.assignment) throw new Error("Assignment not found");
-        setAssignment({
-          ...raw.assignment,
-          dueDate: raw.assignment.due_date,
-          publishDate: raw.assignment.publish_date,
-          due_date: undefined,
-          publish_date: undefined,
-        });
+        setAssignment(normalizeAssignment(raw.assignment));
         setSubmissions(raw.submissions || []);
       })
       .catch(err => { setError(apiErrorMessage(err, "Failed to load assignment")); })
@@ -256,7 +251,7 @@ const InstructorAssignment: React.FC = () => {
 
           <TabsContent value="submissions">
             <SubmissionsTab
-              assignmentScore={assignment.points}
+              assignmentScore={assignment.points ?? 0}
               submissions={submissions}
               onGraded={handleGraded}
               formatDate={fmtDate}

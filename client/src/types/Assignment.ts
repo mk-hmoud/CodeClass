@@ -9,6 +9,20 @@ export interface AssignmentProblem {
   languages?: AssignmentLanguage[];
 }
 
+/** GET /assignments/:id names its two dates differently from every list. */
+export type RawAssignment = Omit<Assignment, "dueDate" | "publishDate"> & { due_date?: Date; publish_date?: Date };
+
+/** An open assignment on the student dashboard. */
+export interface UpcomingDeadline {
+  id: number;
+  classroomId: number;
+  title: string;
+  course: string;
+  dueDate: string;
+  status: "In Progress" | "Not Started";
+  points: number | null;
+}
+
 export interface Assignment {
   assignmentId: number;
   classroomId: number;

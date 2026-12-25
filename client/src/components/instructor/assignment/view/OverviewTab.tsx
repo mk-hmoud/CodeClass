@@ -49,7 +49,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ assignment }) => {
                 <Code size={13} className="text-green-600" />
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {assignment.languages.map((lang, idx) => (
+                {(assignment.languages ?? []).map((lang, idx) => (
                   <Badge
                     key={idx}
                     variant="outline"

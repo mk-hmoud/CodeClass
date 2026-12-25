@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { apiErrorMessage } from "@/lib/apiError";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -138,8 +139,8 @@ const QuizTakingPage: React.FC = () => {
         );
         const totalSeconds = sess.timeLimitMinutes * 60;
         setSecondsLeft(Math.max(0, totalSeconds - elapsed));
-      } catch (err: any) {
-        toast.error(err?.response?.data?.message ?? "Failed to start quiz");
+      } catch (err) {
+        toast.error(apiErrorMessage(err, "Failed to start quiz"));
         navigate(`/student/classrooms/${classroomId}/view`);
       } finally {
         setLoading(false);
@@ -280,8 +281,8 @@ const QuizTakingPage: React.FC = () => {
       navigate(`/student/classrooms/${classroomId}/quizes/${quizId}/results`, {
         state: { sessionId: session.session_id },
       });
-    } catch (err: any) {
-      const msg = err?.response?.data?.message ?? "Failed to submit quiz.";
+    } catch (err) {
+      const msg = apiErrorMessage(err, "Failed to submit quiz.");
       // If already submitted, just redirect
       if (msg.includes("already submitted")) {
         navigate(`/student/classrooms/${classroomId}/quizes/${quizId}/results`, {

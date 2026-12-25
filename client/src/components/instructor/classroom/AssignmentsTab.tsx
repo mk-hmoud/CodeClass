@@ -119,8 +119,9 @@ const AssignmentsTab: React.FC<Props> = ({ classroom, onAssignmentDeleted }) => 
     }
   };
 
-  const active = classroom.assignments.filter(a => getStatus(a) === "active").length;
-  const expired = classroom.assignments.filter(a => getStatus(a) === "expired").length;
+  const assignments = classroom.assignments ?? [];
+  const active = assignments.filter(a => getStatus(a) === "active").length;
+  const expired = assignments.filter(a => getStatus(a) === "expired").length;
 
   return (
     <div className="space-y-5">
@@ -144,7 +145,7 @@ const AssignmentsTab: React.FC<Props> = ({ classroom, onAssignmentDeleted }) => 
       </div>
 
       {/* List */}
-      {classroom.assignments.length > 0 ? (
+      {assignments.length > 0 ? (
         <div className="bg-card border border-border rounded-xl overflow-hidden">
           {/* Table header */}
           <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-muted/30">
@@ -155,7 +156,7 @@ const AssignmentsTab: React.FC<Props> = ({ classroom, onAssignmentDeleted }) => 
             </div>
           </div>
 
-          {classroom.assignments.map(a => (
+          {assignments.map(a => (
             <AssignmentRow
               key={a.assignmentId}
               assignment={a}

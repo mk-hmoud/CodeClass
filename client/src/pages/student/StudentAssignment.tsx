@@ -282,7 +282,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                 </div>
               )}
 
-              {!isMulti && assignment.languages?.length > 0 && (
+              {!isMulti && !!assignment.languages?.length && (
                 <div className="flex items-start gap-2.5 text-xs">
                   <Code size={13} className="mt-0.5 shrink-0 text-muted-foreground" />
                   <div>

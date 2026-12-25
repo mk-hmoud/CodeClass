@@ -1,4 +1,5 @@
 import React from "react";
+import { apiErrorMessage } from "@/lib/apiError";
 import {
   Card,
   CardHeader,
@@ -19,9 +20,8 @@ interface ExportTabProps {
   assignment: {
     assignmentId: number | string;
     title: string;
-    [key: string]: any;
   };
-  students: any[];
+  students: unknown[];
 }
 
 const ExportTab: React.FC<ExportTabProps> = ({ assignment, students }) => {
@@ -35,7 +35,7 @@ const ExportTab: React.FC<ExportTabProps> = ({ assignment, students }) => {
       toast.success("Successfully exported data as Excel");
     } catch (error) {
       console.error("Excel export failed:", error);
-      toast.error(`Export failed: ${error.message || "Unknown error"}`);
+      toast.error(apiErrorMessage(error, "Export failed. Please try again."));
     }
   };
 
@@ -49,7 +49,7 @@ const ExportTab: React.FC<ExportTabProps> = ({ assignment, students }) => {
       toast.success("Successfully exported data as PDF");
     } catch (error) {
       console.error("PDF export failed:", error);
-      toast.error(`Export failed: ${error.message || "Unknown error"}`);
+      toast.error(apiErrorMessage(error, "Export failed. Please try again."));
     }
   };
 
@@ -62,7 +62,7 @@ const ExportTab: React.FC<ExportTabProps> = ({ assignment, students }) => {
       toast.success("Successfully exported all submission files as ZIP");
     } catch (error) {
       console.error("ZIP export failed:", error);
-      toast.error(`Export failed: ${error.message || "Unknown error"}`);
+      toast.error(apiErrorMessage(error, "Export failed. Please try again."));
     }
   };
 

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { apiErrorMessage } from "@/lib/apiError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ProblemList from "./ProblemList";
@@ -103,8 +104,8 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
       const name = collectionsById.get(collectionId) ?? "collection";
       toast.success(`${add ? "Added" : "Removed"} ${ids.length} problem${ids.length === 1 ? "" : "s"} ${add ? "to" : "from"} "${name}"`);
       exitSelectMode();
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message ?? "Failed to update collection");
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Failed to update collection"));
     }
   };
 

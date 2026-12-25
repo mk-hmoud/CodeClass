@@ -111,7 +111,7 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isWorking = isRunning || isSubmitting;
   const [resultTab, setResultTab] = useState<ResultTab>("cases");
-  const [activeTestCaseId, setActiveTestCaseId] = useState<number>(0);
+  const [activeTestCaseId, setActiveTestCaseId] = useState<number>();
   const [runVerdict, setRunVerdict] = useState<JudgeVerdict>(emptyVerdict);
   const [submitVerdict, setSubmitVerdict] = useState<JudgeVerdict>(emptyVerdict);
   const [selectedLanguage, setSelectedLanguage] = useState(assignment?.languages?.[0]?.language?.name ?? "");
@@ -289,11 +289,11 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
   const getCode = () => monacoInstance.current?.getValue() ?? "";
 
   const doSave = (silent = false) => {
-    if (mySubmissionLoading) return; // Nothing in the editor yet: this would save an empty draft.
+    if (!assignmentId || !assignment || mySubmissionLoading) return; // Nothing in the editor yet: this would save an empty draft.
     setSaveStatus("saving");
     const success = saveCodeDraft(
       assignmentId, isSystems ? "" : getCode(), isSystems ? "c" : selectedLanguage,
-      assignment?.title, assignment?.classroomId, assignment?.problem?.problemId,
+      assignment.title, assignment.classroomId, assignment.problem?.problemId,
       isSystems ? systemsPaneRef.current?.getFiles() : undefined
     );
     setSaveStatus(success ? "saved" : "unsaved");
@@ -418,12 +418,13 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
         if (passedTests === totalTests) toast.success(`Preview: all ${totalTests} tests passed 🎉`);
         else toast.warning(`Preview: ${passedTests}/${totalTests} tests passed`);
       } else if (statusData.status === "completed" && statusData.metrics) {
+        const { metrics } = statusData;
         // Only if nothing was typed while the judge was busy.
         const unchanged = isSystems
           ? JSON.stringify(systemsPaneRef.current?.getFiles() ?? []) === JSON.stringify(files)
           : getCode() === code;
         if (unchanged) {
-          removeCodeDraft(assignmentId, assignment?.problem?.problemId);
+          if (assignmentId) removeCodeDraft(assignmentId, assignment?.problem?.problemId);
           setSaveStatus("saved");
         }
         if (isImageAssignment) {
@@ -448,8 +449,8 @@ const SolveWorkspace = ({ preview, assignment: assignmentProp, activeProblemId, 
           code,
           files: isSystems ? files : undefined,
           submittedAt: new Date().toISOString(),
-          passedTests: statusData.metrics.passedTests ?? null,
-          totalTests: statusData.metrics.totalTests ?? null,
+          passedTests: metrics.passedTests ?? null,
+          totalTests: metrics.totalTests ?? null,
           gradingStatus: "pending",
           autoScore: null,
           manualScore: null,

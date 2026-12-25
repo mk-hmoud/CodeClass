@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import { GraduationCap, Users, BookOpen, LayoutGrid, FolderOpen, Library as LibraryIcon, Database } from "lucide-react";
 import ClassroomsSection from "@/components/instructor/dashboard/ClassroomSection";
@@ -24,7 +25,7 @@ const getGreeting = () => {
   return "Good evening";
 };
 
-const StatPill = ({ icon: Icon, label, value, color }: { icon: any; label: string; value: number | string; color: string }) => (
+const StatPill = ({ icon: Icon, label, value, color }: { icon: LucideIcon; label: string; value: number | string; color: string }) => (
   <motion.div variants={fadeUp} custom={0}
     className="bg-card border border-border rounded-xl p-4 flex items-center gap-3">
     <div className="rounded-lg p-2.5 shrink-0" style={{ backgroundColor: color + "20" }}>

@@ -103,10 +103,10 @@ const ProblemDetailDialog = ({
     setTags(tags.filter((tag) => tag !== tagToRemove));
   };
 
-  const handleTestCaseChange = (
+  const handleTestCaseChange = <K extends keyof TestCase>(
     index: number,
-    field: keyof TestCase,
-    value: any
+    field: K,
+    value: TestCase[K]
   ) => {
     if (editedProblem?.testCases) {
       const updatedTestCases = [...editedProblem.testCases];

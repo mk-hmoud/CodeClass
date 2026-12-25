@@ -1,4 +1,6 @@
 import apiClient from './APIclient';
+import { RosterRow } from '@/lib/roster';
+import { apiErrorMessage } from "@/lib/apiError";
 
 export interface UserSummary {
   user_id: number;
@@ -18,7 +20,7 @@ export const deleteUser = async (userId: number): Promise<void> => {
   await apiClient.delete(`/admin/users/${userId}`);
 };
 
-export const adminCreateUser = async (data: any): Promise<{ success: boolean; message: string }> => {
+export const adminCreateUser = async (data: { name: string; email: string; password: string; role: string }): Promise<{ success: boolean; message: string }> => {
   try {
     const nameParts = data.name.trim().split(' ');
     const firstName = nameParts[0];
@@ -36,16 +38,27 @@ export const adminCreateUser = async (data: any): Promise<{ success: boolean; me
       success: true,
       message: response.data.message || "User successfully created",
     };
-  } catch (error: any) {
+  } catch (error) {
     console.error("Admin create user error:", error);
     return {
       success: false,
-      message: error.response?.data?.message || "Network error occurred",
+      message: apiErrorMessage(error, "Network error occurred"),
     };
   }
 };
 
-export const fetchAllClassroomsAdmin = async () => {
+export interface ClassroomSummary {
+  classroom_id: number;
+  classroom_name: string;
+  classroom_code: string;
+  status: "active" | "archived";
+  instructor_email: string;
+  instructor_name: string;
+  student_count: string;
+  assignment_count: string;
+}
+
+export const fetchAllClassroomsAdmin = async (): Promise<ClassroomSummary[]> => {
   const response = await apiClient.get('/admin/classrooms');
   return response.data.classrooms ?? [];
 };
@@ -54,7 +67,14 @@ export const deleteClassroomAdmin = async (id: number): Promise<void> => {
   await apiClient.delete(`/admin/classrooms/${id}`);
 };
 
-export const fetchPlatformAnalytics = async () => {
+export interface PlatformCounts {
+  totalUsers: number;
+  totalClassrooms: number;
+  activeClassrooms: number;
+  totalSubmissions: number;
+}
+
+export const fetchPlatformAnalytics = async (): Promise<PlatformCounts> => {
   const response = await apiClient.get('/admin/analytics');
   return response.data.analytics;
 };
@@ -66,11 +86,11 @@ export const adminChangeUserPassword = async (userId: number, newPassword: strin
       success: true,
       message: response.data.message || "Password successfully changed",
     };
-  } catch (error: any) {
+  } catch (error) {
     console.error("Change password error:", error);
     return {
       success: false,
-      message: error.response?.data?.message || "Network error occurred",
+      message: apiErrorMessage(error, "Network error occurred"),
     };
   }
 };
@@ -85,7 +105,7 @@ export interface StudentCredential {
 }
 
 export const adminBulkCreateUsers = async (
-  students: any[]
+  students: RosterRow[]
 ): Promise<{ success: boolean; message: string; credentials?: StudentCredential[] }> => {
   try {
     const response = await apiClient.post('/admin/users/bulk', { students });
@@ -94,17 +114,17 @@ export const adminBulkCreateUsers = async (
       message: response.data.message || "Bulk import successful",
       credentials: response.data.data?.credentials ?? [],
     };
-  } catch (error: any) {
+  } catch (error) {
     console.error("Admin bulk create users error:", error);
     return {
       success: false,
-      message: error.response?.data?.message || "Network error occurred during bulk import",
+      message: apiErrorMessage(error, "Network error occurred during bulk import"),
     };
   }
 };
 
 export const adminResetStudentPasswords = async (
-  students: any[]
+  students: RosterRow[]
 ): Promise<{ success: boolean; message: string; credentials?: StudentCredential[] }> => {
   try {
     const response = await apiClient.post('/admin/users/reset-passwords', { students });
@@ -113,11 +133,11 @@ export const adminResetStudentPasswords = async (
       message: response.data.message || "Passwords reset",
       credentials: response.data.data?.credentials ?? [],
     };
-  } catch (error: any) {
+  } catch (error) {
     console.error("Admin reset student passwords error:", error);
     return {
       success: false,
-      message: error.response?.data?.message || "Network error occurred while resetting passwords",
+      message: apiErrorMessage(error, "Network error occurred while resetting passwords"),
     };
   }
 };
@@ -129,11 +149,11 @@ export const adminBulkEnrollStudents = async (classroomId: number, emails: strin
       success: true,
       message: response.data.message || "Bulk enrollment successful",
     };
-  } catch (error: any) {
+  } catch (error) {
     console.error("Admin bulk enroll students error:", error);
     return {
       success: false,
-      message: error.response?.data?.message || "Network error occurred during bulk enrollment",
+      message: apiErrorMessage(error, "Network error occurred during bulk enrollment"),
     };
   }
 };
@@ -151,11 +171,11 @@ export const setMaintenanceStatus = async (enabled: boolean): Promise<{ success:
       message: response.data.maintenance_mode ? "Maintenance mode enabled" : "Maintenance mode disabled",
       maintenance_mode: response.data.maintenance_mode,
     };
-  } catch (error: any) {
+  } catch (error) {
     console.error("Set maintenance status error:", error);
     return {
       success: false,
-      message: error.response?.data?.message || "Network error occurred",
+      message: apiErrorMessage(error, "Network error occurred"),
     };
   }
 };

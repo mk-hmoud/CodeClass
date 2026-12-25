@@ -76,6 +76,9 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
     }
   };
 
+  const { passedTests = 0, totalTests = 0 } = submission.verdict.metrics ?? {};
+  const passedPercent = totalTests > 0 ? (passedTests / totalTests) * 100 : 0;
+
   const renderTestCase = (result: TestResult, index: number) => {
     const isImage = result.actual?.startsWith("data:image/");
 
@@ -377,19 +380,10 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
                   {submission.verdict.testResults.every((r) => r.actual?.startsWith("data:image/")) ? null : (
                     <div className="bg-card border border-border rounded-xl p-4">
                       <div className="flex justify-between items-center mb-2 text-sm">
-                        <span>Passed {submission.verdict.metrics.passedTests} of {submission.verdict.metrics.totalTests} tests</span>
-                        <span className="font-bold">
-                          {submission.verdict.metrics.totalTests > 0
-                            ? Math.round((submission.verdict.metrics.passedTests / submission.verdict.metrics.totalTests) * 100)
-                            : 0}%
-                        </span>
+                        <span>Passed {passedTests} of {totalTests} tests</span>
+                        <span className="font-bold">{Math.round(passedPercent)}%</span>
                       </div>
-                      <Progress
-                        value={submission.verdict.metrics.totalTests > 0
-                          ? (submission.verdict.metrics.passedTests / submission.verdict.metrics.totalTests) * 100
-                          : 0}
-                        className="h-1.5"
-                      />
+                      <Progress value={passedPercent} className="h-1.5" />
                     </div>
                   )}
                 </div>

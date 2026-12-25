@@ -7,6 +7,8 @@ export interface TokenUser {
   first_name?: string;
   last_name?: string;
   name?: string;
+  /** When the token was issued, in seconds: the last sign-in. */
+  iat?: number;
 }
 
 /**

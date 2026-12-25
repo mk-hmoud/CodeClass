@@ -1,4 +1,5 @@
 import apiClient from './APIclient';
+import { apiErrorMessage } from "@/lib/apiError";
 import { clearAllCodeDrafts } from '@/utils/CodeDraftManager';
 import { decodeToken } from '@/lib/authToken';
 
@@ -11,18 +12,15 @@ export const MUST_CHANGE_PASSWORD_KEY = "mustChangePassword";
 /** Fired when the API refuses a request because a password change is pending. */
 export const PASSWORD_CHANGE_REQUIRED_EVENT = "password-change-required";
 
-interface AuthResponse {
-  success: boolean;
-  message: string;
-  token?: string;
-  user?: {
-    id: string;
-    email: string;
-    role: "admin" | "instructor" | "student";
-    name?: string;
-    mustChangePassword?: boolean;
-  };
+interface SignedInUser {
+  id: number;
+  email: string;
+  role: "admin" | "instructor" | "student";
+  name?: string;
+  mustChangePassword?: boolean;
 }
+
+type AuthResponse = { success: true; user: SignedInUser } | { success: false; message: string };
 
 export const loginUser = async ({
   email,
@@ -47,17 +45,12 @@ export const loginUser = async ({
       localStorage.removeItem(MUST_CHANGE_PASSWORD_KEY);
     }
 
-    return {
-      success: true,
-      message: "Login successful",
-      token: data.token,
-      user: data.user,
-    };
-  } catch (error: any) {
+    return { success: true, user: data.user };
+  } catch (error) {
     console.error("Login error:", error);
     return {
       success: false,
-      message: error.response?.data?.message || "Network error occurred",
+      message: apiErrorMessage(error, "Network error occurred"),
     };
   }
 };
@@ -69,7 +62,7 @@ export const logout = (): void => {
   clearAllCodeDrafts();
 };
 
-export const getCurrentUser = (): { user: any; isAuthenticated: boolean } => {
+export const getCurrentUser = () => {
   const user = decodeToken(localStorage.getItem("token"));
   return { user, isAuthenticated: user !== null };
 };
@@ -95,8 +88,6 @@ export const changeOwnPassword = async (
     localStorage.removeItem(MUST_CHANGE_PASSWORD_KEY);
     return { success: true, message: response.data.message || "Password updated" };
   } catch (error) {
-    const message = (error as { response?: { data?: { message?: string } } })
-      ?.response?.data?.message;
-    return { success: false, message: message || "Network error occurred" };
+    return { success: false, message: apiErrorMessage(error, "Network error occurred") };
   }
 };

@@ -6,8 +6,6 @@ import { getJwtSecret } from '../config/jwt';
 import { getMaintenanceMode } from '../models/SystemSettingsModel';
 import { getSessionState } from '../models/AuthModel';
 
-
-
 declare global {
   namespace Express {
     interface Request {
@@ -39,7 +37,6 @@ const PATHS_ALLOWED_PENDING_PASSWORD_CHANGE = [
 
 export const authMiddleware = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   const fn = "authMiddleware";
-  logger.debug({ fn, url: req.originalUrl }, "Auth middleware invoked");
   try {
     const authHeader = req.headers.authorization;
 
@@ -52,11 +49,9 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
       });
       return;
     }
-    
+
     const token = authHeader.split(' ')[1];
-    logger.trace({ fn }, "Extracted token from Authorization header");
-    
-    
+
     const decoded = jwt.verify(token, getJwtSecret()) as {
       id: number;
       email: string;
@@ -67,8 +62,7 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
       must_change_password?: boolean;
       token_version?: number;
     };
-    
-    logger.debug({ fn, userId: decoded.id, role: decoded.role, role_id: decoded.role_id }, "Token verified successfully");
+
     req.user = decoded;
     const context = requestContext.getStore();
     if (context) Object.assign(context, { userId: decoded.id, role: decoded.role });
@@ -129,8 +123,7 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
 export const requireRole = (roles: string[]) => {
   return (req: Request, res: Response, next: NextFunction): void => {
     const fn= "requireRole";
-    logger.debug({ fn, requiredRoles: roles, user: req.user }, "Checking user roles");    
-    
+
     if (!req.user) {
       logger.warn({ fn }, "No user found on request");
       res.status(401).json({
@@ -139,7 +132,7 @@ export const requireRole = (roles: string[]) => {
       });
       return;
     }
-    
+
     if (!roles.includes(req.user.role)) {
       logger.warn(
         { fn, userId: req.user.id, role: req.user.role, allowedRoles: roles },
@@ -151,10 +144,11 @@ export const requireRole = (roles: string[]) => {
       });
       return;
     }
-    
-    logger.debug({ fn, userId: req.user.id, role: req.user.role }, "User role authorized");
+
     next();
   };
 };
 
-export default { authMiddleware, requireRole };
+/** Signed in as this kind of user; `req.user.role_id` is then the instructor or student id. */
+export const asInstructor = [authMiddleware, requireRole(['instructor'])];
+export const asStudent = [authMiddleware, requireRole(['student'])];

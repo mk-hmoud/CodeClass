@@ -3,10 +3,9 @@ import pool from "../../config/db";
 import logger from "../../config/logger";
 import { Assignment } from "../../types";
 import { isGradeVisible } from "../../utils/gradeVisibility";
-import { studentVisibleAssignmentSql, submittedProblemCountSql, assignmentCompletedSql, canStudentAccessAssignment, getAssignmentOwnerInstructorId } from "./access";
+import { studentVisibleAssignmentSql, submittedProblemCountSql, assignmentCompletedSql, canStudentAccessAssignment } from "./access";
 import { getAssignmentById } from "./core";
-
-export const ASSIGNMENT_NOT_ACCESSIBLE = "Assignment not found";
+import { notFound } from "../../utils/errors";
 
 /**
  * The exact projection a student is allowed to see: private test cases removed
@@ -36,29 +35,16 @@ export const getAssignmentForStudent = async (
   // cannot reach an assignment belonging to another group or classroom.
   if (!(await canStudentAccessAssignment(assignmentId, studentId))) {
     logger.warn({ fn, assignmentId, studentId }, `Student ${studentId} denied access to assignment ${assignmentId}`);
-    throw new Error(ASSIGNMENT_NOT_ACCESSIBLE);
+    throw notFound("Assignment not found");
   }
 
-  const a = toStudentProjection(await getAssignmentById(assignmentId));
-  return a;
-};
-
-/**
- * The same student projection, but authorized by the instructor OWNING the
- * assignment's classroom instead of by enrollment -- for "preview as student".
- */
-export const getAssignmentPreviewForInstructor = async (
-  assignmentId: number,
-  instructorId: number
-): Promise<Assignment> => {
-  const fn = "getAssignmentPreviewForInstructor";
-  const ownerId = await getAssignmentOwnerInstructorId(assignmentId);
-  if (ownerId === null || ownerId !== instructorId) {
-    logger.warn({ fn, assignmentId, instructorId, ownerId }, `Instructor ${instructorId} may not preview assignment ${assignmentId}`);
-    throw new Error(ASSIGNMENT_NOT_ACCESSIBLE);
-  }
   return toStudentProjection(await getAssignmentById(assignmentId));
 };
+
+/** The same student projection, for the instructor's "preview as student". The
+ *  caller has to check that the assignment is theirs. */
+export const getAssignmentPreview = async (assignmentId: number): Promise<Assignment> =>
+  toStudentProjection(await getAssignmentById(assignmentId));
 
 export async function getAssignmentsForStudentClassroom(
   classroomId: number,

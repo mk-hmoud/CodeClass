@@ -7,17 +7,18 @@ import {
   setGroupRosterController,
   importGroupRostersController,
 } from "../controllers/GroupController";
-import { authMiddleware, requireRole } from "../middleware/AuthMiddleware";
+import { asInstructor } from "../middleware/AuthMiddleware";
+import { requireGroupOwner } from "../middleware/OwnershipMiddleware";
 
 const router = Router();
 
-router.use(authMiddleware, requireRole(["instructor"]));
+router.use(asInstructor);
 
 router.post("/", createGroupController);
 router.post("/import-rosters", importGroupRostersController);
 router.get("/", getGroupsController);
-router.put("/:groupId", updateGroupController);
-router.delete("/:groupId", deleteGroupController);
-router.put("/:groupId/roster", setGroupRosterController);
+router.put("/:groupId", requireGroupOwner, updateGroupController);
+router.delete("/:groupId", requireGroupOwner, deleteGroupController);
+router.put("/:groupId/roster", requireGroupOwner, setGroupRosterController);
 
 export default router;

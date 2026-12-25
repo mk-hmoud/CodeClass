@@ -1,5 +1,6 @@
 import pool, { withTransaction } from "../config/db";
 import { TestCase, TestResult } from "../types";
+import { notFound } from "../utils/errors";
 
 export const getQuizProblemTestCases = async (quizProblemId: number): Promise<TestCase[]> => {
   const sql = `
@@ -151,7 +152,7 @@ export const getQuizSubmission = async (submissionId: number) => {
      WHERE qs.submission_id = $1`,
     [submissionId]
   );
-  if (rows.length === 0) throw new Error("Submission not found.");
+  if (rows.length === 0) throw notFound("Submission not found");
   return rows[0];
 };
 
@@ -164,7 +165,7 @@ export const getSessionResults = async (sessionId: number) => {
      WHERE qs.session_id = $1`,
     [sessionId]
   );
-  if (sessionResult.rowCount === 0) throw new Error("Session not found.");
+  if (sessionResult.rowCount === 0) throw notFound("Session not found");
   const session = sessionResult.rows[0];
 
   const problemResults = await pool.query(

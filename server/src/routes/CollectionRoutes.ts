@@ -7,11 +7,11 @@ import {
   addItemsController,
   removeItemsController,
 } from "../controllers/CollectionController";
-import { authMiddleware, requireRole } from "../middleware/AuthMiddleware";
+import { asInstructor } from "../middleware/AuthMiddleware";
 
 const router = Router();
 
-router.use(authMiddleware, requireRole(["instructor"]));
+router.use(asInstructor);
 
 router.get("/", getCollectionsController);
 router.post("/", createCollectionController);

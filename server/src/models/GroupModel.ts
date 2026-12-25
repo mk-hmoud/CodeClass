@@ -193,3 +193,11 @@ export const importGroupRosters = async (
   );
   return result;
 };
+
+export const getGroupOwnerInstructorId = async (groupId: number): Promise<number | null> => {
+  const { rows } = await pool.query(
+    `SELECT c.instructor_id FROM lab_groups g JOIN classrooms c USING (classroom_id) WHERE g.group_id = $1`,
+    [groupId]
+  );
+  return rows[0]?.instructor_id ?? null;
+};

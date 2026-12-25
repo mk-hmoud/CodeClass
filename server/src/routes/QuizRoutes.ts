@@ -17,41 +17,41 @@ import {
   submitProblemController,
   submitSessionController,
 } from '../controllers/QuizSessionController';
-import { authMiddleware, requireRole } from '../middleware/AuthMiddleware';
+import { asInstructor, asStudent, authMiddleware } from '../middleware/AuthMiddleware';
+import { requireQuizOwner } from '../middleware/OwnershipMiddleware';
 import { rateLimit, REQUEST_LIMITS } from '../middleware/RateLimit';
 
 const router = Router();
 
 // ── Instructor: quiz CRUD ─────────────────────────────────────────────────────
-router.post('/', authMiddleware, requireRole(['instructor']), createQuizController);
+router.post('/', asInstructor, createQuizController);
 router.get('/classroom/:classroomId', authMiddleware, getQuizzesByClassroomController);
-router.put('/:quizId', authMiddleware, requireRole(['instructor']), updateQuizController);
-router.patch('/:quizId/publish', authMiddleware, requireRole(['instructor']), togglePublishController);
-router.delete('/:quizId', authMiddleware, requireRole(['instructor']), deleteQuizController);
+router.put('/:quizId', asInstructor, requireQuizOwner, updateQuizController);
+router.patch('/:quizId/publish', asInstructor, requireQuizOwner, togglePublishController);
+router.delete('/:quizId', asInstructor, requireQuizOwner, deleteQuizController);
 
 // ── Instructor: quiz results ──────────────────────────────────────────────────
-router.get('/:quizId/results', authMiddleware, requireRole(['instructor']), getQuizResultsController);
+router.get('/:quizId/results', asInstructor, requireQuizOwner, getQuizResultsController);
 
 // ── Student: session lifecycle ────────────────────────────────────────────────
-router.get('/:quizId/my-session', authMiddleware, requireRole(['student']), getMySessionController);
-router.post('/:quizId/sessions', authMiddleware, requireRole(['student']), startSessionController);
+router.get('/:quizId/my-session', asStudent, getMySessionController);
+router.post('/:quizId/sessions', asStudent, startSessionController);
 
 // ── Submission status (student polls their own job) ───────────────────────────
 router.get('/submissions/:submissionId/status', authMiddleware, getQuizSubmitStatusController);
 
 // ── Session-scoped routes ─────────────────────────────────────────────────────
-router.get('/sessions/:sessionId', authMiddleware, requireRole(['student']), getSessionController);
-router.post('/sessions/:sessionId/submit', authMiddleware, requireRole(['student']), submitSessionController);
+router.get('/sessions/:sessionId', asStudent, getSessionController);
+router.post('/sessions/:sessionId/submit', asStudent, submitSessionController);
 router.post(
   '/sessions/:sessionId/problems/:quizProblemId/submit',
-  authMiddleware,
-  requireRole(['student']),
+  asStudent,
   rateLimit('quiz-submit', REQUEST_LIMITS.quizSubmit),
   submitProblemController
 );
 router.get('/sessions/:sessionId/results', authMiddleware, getSessionResultsController);
 
 // ── Quiz detail (instructor + student) ───────────────────────────────────────
-router.get('/:quizId', authMiddleware, getQuizByIdController);
+router.get('/:quizId', authMiddleware, requireQuizOwner, getQuizByIdController);
 
 export default router;

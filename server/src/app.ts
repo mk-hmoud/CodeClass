@@ -19,6 +19,7 @@ import SubmissionRoutes from './routes/SubmissionRoutes';
 import ExportRoutes from './routes/ExportRoutes';
 import cors from 'cors';
 import { requestLog } from './middleware/RequestLog';
+import { HttpError } from './utils/errors';
 
 /** The Express app without any startup side effects, so tests can mount it. */
 const app = express();
@@ -76,19 +77,25 @@ app.use((_req, res) => {
   res.status(404).json({ success: false, message: 'Not found' });
 });
 
-// Everything a route throws or passes on ends here, always as JSON.
-app.use((err: Error & { status?: number; type?: string }, req: Request, res: Response, next: NextFunction) => {
+// Everything a route throws or passes on ends here, always as JSON. This is the
+// only place that logs a failed request's error; the request's own line follows.
+app.use((err: Error & { status?: number; type?: string; expose?: boolean }, req: Request, res: Response, next: NextFunction) => {
+  const reason = err instanceof HttpError ? err.cause : err;
+  // Express itself refuses unreadable bodies and addresses.
+  const refused = !(err instanceof HttpError) && (err.expose || err instanceof URIError);
+  const status = err instanceof HttpError ? err.status : refused ? err.status ?? 400 : 500;
+  const failure: string = res.locals.failure ?? 'Something went wrong. Please try again.';
+  if (reason && !refused) logger.error({ fn: 'errorHandler', method: req.method, path: req.path, err: reason }, failure);
   if (res.headersSent) {
     next(err);
     return;
   }
-  const status = err.status && err.status >= 400 && err.status < 500 ? err.status : 500;
-  if (status === 500) logger.error({ fn: 'errorHandler', method: req.method, path: req.path, err }, 'Unhandled error');
   const message =
-    err.type === 'entity.too.large' ? 'That is too large to send (the limit is 1 MB).'
+    err instanceof HttpError ? err.message
+    : err.type === 'entity.too.large' ? 'That is too large to send (the limit is 1 MB).'
     : err.type === 'entity.parse.failed' ? 'The request is not valid JSON.'
-    : status === 500 ? 'Something went wrong. Please try again.'
-    : 'The request could not be understood.';
+    : refused ? 'The request could not be understood.'
+    : failure;
   res.status(status).json({ success: false, message });
 });
 

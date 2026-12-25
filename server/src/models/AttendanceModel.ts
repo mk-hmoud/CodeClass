@@ -150,3 +150,11 @@ export const getAssignmentClassroomId = async (assignmentId: number): Promise<nu
   const { rows } = await pool.query(`SELECT classroom_id FROM assignments WHERE assignment_id = $1`, [assignmentId]);
   return rows[0]?.classroom_id ?? null;
 };
+
+export const getLabSessionOwnerInstructorId = async (sessionId: number): Promise<number | null> => {
+  const { rows } = await pool.query(
+    `SELECT c.instructor_id FROM lab_sessions s JOIN classrooms c USING (classroom_id) WHERE s.session_id = $1`,
+    [sessionId]
+  );
+  return rows[0]?.instructor_id ?? null;
+};

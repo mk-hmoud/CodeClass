@@ -2,6 +2,7 @@ import pool, { withTransaction } from "../config/db";
 import logger from "../config/logger";
 import type { PoolClient } from "pg";
 import { FullSubmission, JudgeStatus, JudgeVerdict, TestCase, TestResult } from "../types";
+import { badRequest, forbidden, notFound } from "../utils/errors";
 
 export interface CreateSubmissionArgs {
   studentId: number;
@@ -14,23 +15,8 @@ export interface CreateSubmissionArgs {
   files?: { path: string; content: string }[];
 }
 
-/** Thrown by createSubmission when the student is out of attempts. The limit is
- *  enforced here, inside the same transaction that records the attempt, so two
- *  concurrent submits cannot both slip past a separate pre-check. */
-export class AttemptLimitReachedError extends Error {
-  constructor() {
-    super("Maximum submission attempts reached for this assignment");
-    this.name = "AttemptLimitReachedError";
-  }
-}
-
-export class UnsupportedLanguageError extends Error {
-  constructor() {
-    super("Unsupported language");
-    this.name = "UnsupportedLanguageError";
-  }
-}
-
+/** The limit is enforced inside the same transaction that records the attempt, so
+ *  two concurrent submits cannot both slip past a separate pre-check. */
 export const createSubmission = async ({
   studentId,
   assignmentId,
@@ -45,7 +31,7 @@ export const createSubmission = async ({
       [language]
     );
     if (langQueryResult.rowCount === 0) {
-      throw new UnsupportedLanguageError();
+      throw badRequest("Unsupported language");
     }
     const languageId = langQueryResult.rows[0].language_id;
 
@@ -69,7 +55,7 @@ export const createSubmission = async ({
         [studentId, assignmentId, problemId]
       );
       if (parseInt(used.rows[0].cnt, 10) >= maxSubmissions) {
-        throw new AttemptLimitReachedError();
+        throw forbidden("Maximum submission attempts reached for this assignment");
       }
     }
 
@@ -173,7 +159,7 @@ export async function getSubmissionsByAssignment(
     [assignmentId]
   );
   if (aExists.length === 0) {
-    throw new Error(`Assignment with ID ${assignmentId} not found`);
+    throw notFound("Assignment not found");
   }
 
   // Test cases for EVERY problem in the assignment, not just the first. A

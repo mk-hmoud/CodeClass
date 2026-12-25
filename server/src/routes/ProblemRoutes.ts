@@ -10,14 +10,14 @@ import {
   generateProblemSetController,
   aiStatusController,
 } from "../controllers/ProblemController";
-import { authMiddleware, requireRole } from "../middleware/AuthMiddleware";
+import { asInstructor } from "../middleware/AuthMiddleware";
 import { rateLimit, REQUEST_LIMITS } from "../middleware/RateLimit";
 import { requireProblemOwner } from "../middleware/OwnershipMiddleware";
 
 const router = Router();
 const aiLimit = rateLimit("ai", REQUEST_LIMITS.aiDraft);
 
-router.use(authMiddleware, requireRole(["instructor"]));
+router.use(asInstructor);
 
 router.get("/ai/status", aiStatusController);
 router.post("/ai/suggest-test-cases", aiLimit, suggestTestCasesController);

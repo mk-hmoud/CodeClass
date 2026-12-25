@@ -1,4 +1,5 @@
 import pool, { withTransaction } from "../config/db";
+import { notFound } from "../utils/errors";
 import { Library, LibraryCreationData } from "../types";
 
 export const createLibrary = async (
@@ -119,7 +120,7 @@ export const updateLibrary = async (
 
   const updated = await getLibraryById(libraryId);
   if (!updated) {
-    throw new Error(`Library ${libraryId} not found after update`);
+    throw notFound("Library not found");
   }
   return updated;
 };
@@ -162,4 +163,9 @@ export const getLibraryCodeForAssignment = async (
   `;
   const { rows } = await pool.query(query, [assignmentId, languageName, problemId ?? null]);
   return rows[0]?.content ?? null;
+};
+
+export const getLibraryOwnerInstructorId = async (libraryId: number): Promise<number | null> => {
+  const { rows } = await pool.query(`SELECT instructor_id FROM libraries WHERE library_id = $1`, [libraryId]);
+  return rows[0]?.instructor_id ?? null;
 };

@@ -136,15 +136,15 @@ describe('a student outside the class', () => {
     expect(await ids(owner)).toEqual([open, draft].sort());
 
     // The questions come from starting a session, never from the quiz itself.
-    expect((await call('GET', `/api/quizzes/${draft}`, student)).status).toBe(404);
-    expect((await call('GET', `/api/quizzes/${open}`, student)).status).toBe(404);
+    expect((await call('GET', `/api/quizzes/${draft}`, student)).status).toBe(403);
+    expect((await call('GET', `/api/quizzes/${open}`, student)).status).toBe(403);
     expect((await call('GET', `/api/quizzes/${draft}`, owner)).status).toBe(200);
   });
 
   it('cannot start a quiz', async () => {
     const { mine, student, outsider } = await setup();
     const quiz = await addQuiz(mine, true);
-    expect((await call('POST', `/api/quizzes/${quiz}/sessions`, outsider)).status).toBe(400);
+    expect((await call('POST', `/api/quizzes/${quiz}/sessions`, outsider)).status).toBe(404);
     expect((await one(`SELECT count(*)::int AS n FROM quiz_sessions WHERE quiz_id = $1`, [quiz])).n).toBe(0);
     expect((await call('POST', `/api/quizzes/${quiz}/sessions`, student)).status).toBe(200);
   });

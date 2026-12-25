@@ -1,3 +1,4 @@
+import { HttpError } from "../../utils/errors";
 import axios from "axios";
 import logger from "../../config/logger";
 
@@ -21,14 +22,6 @@ const AI_API_KEY = process.env.AI_API_KEY;
 const AI_MODEL = process.env.AI_MODEL || "gemini-3.6-flash";
 
 export const isAiConfigured = (): boolean => Boolean(AI_BASE_URL && AI_API_KEY);
-
-/** Raised when a suggestion is requested but no provider env is set. */
-export class AiNotConfiguredError extends Error {
-  constructor() {
-    super("AI suggestions are not configured on this server.");
-    this.name = "AiNotConfiguredError";
-  }
-}
 
 export interface SuggestTestCasesInput {
   title: string;
@@ -123,11 +116,9 @@ const coerceCases = (raw: unknown): SuggestedTestCase[] => {
  *  API key -- so they must NEVER be logged or rethrown as-is. Everything here
  *  throws this instead. */
 export class AiProviderError extends Error {
-  status?: number;
-  constructor(status?: number) {
-    super(`AI provider request failed${status ? ` (HTTP ${status})` : ""}`);
+  constructor(readonly providerStatus?: number) {
+    super(`AI provider request failed${providerStatus ? ` (HTTP ${providerStatus})` : ""}`);
     this.name = "AiProviderError";
-    this.status = status;
   }
 }
 
@@ -149,7 +140,7 @@ const callChatJson = async (
   userPrompt: string,
   temperature: number
 ): Promise<string> => {
-  if (!isAiConfigured()) throw new AiNotConfiguredError();
+  if (!isAiConfigured()) throw new HttpError(503, "AI drafting isn't set up on this server yet. Add the provider key to enable it.");
   const url = `${AI_BASE_URL!.replace(/\/+$/, "")}/chat/completions`;
   const body = {
     model: AI_MODEL,
@@ -531,7 +522,7 @@ export const generateProblemSet = async (
       outputType,
       includeTestCases: true,
     }).catch((err) => {
-      logger.warn({ fn: "generateProblemSet", title: it.title, status: (err as AiProviderError)?.status }, "A set item failed to draft");
+      logger.warn({ fn: "generateProblemSet", title: it.title, status: (err as AiProviderError)?.providerStatus }, "A set item failed to draft");
       return null;
     });
 

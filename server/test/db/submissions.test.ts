@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import pool from '../../src/config/db';
-import { createSubmission, AttemptLimitReachedError } from '../../src/models/SubmissionModel';
+import { createSubmission } from '../../src/models/SubmissionModel';
 import { finalizeAssignmentSubmission, sweep, submitVerdictKey } from '../../src/services/grading/Finalizer';
 import { fakeRedis } from '../helpers/fakeRedis';
 import { createAssignment, one, verdictFor, AssignmentFixture } from '../helpers/fixtures';
@@ -19,7 +19,7 @@ describe('attempt limits', () => {
     const fx = await createAssignment({ maxSubmissions: 2 });
     await submit(fx);
     await submit(fx);
-    await expect(submit(fx)).rejects.toBeInstanceOf(AttemptLimitReachedError);
+    await expect(submit(fx)).rejects.toMatchObject({ status: 403 });
     expect(await attempts(fx)).toBe(2);
   });
 

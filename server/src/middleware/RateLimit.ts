@@ -79,10 +79,7 @@ export const claimRunSlot = async (userId: number, jobId: string): Promise<boole
   return false;
 };
 
-export const TOO_MANY_RUNS = {
-  error: 'Too many runs',
-  message: 'You already have several runs in progress. Wait for one to finish.',
-};
+export const TOO_MANY_RUNS = 'You already have several runs in progress. Wait for one to finish.';
 
 /** Above this many waiting jobs, Run requests are turned away so graded
  *  submissions are not stuck behind a backlog of practice runs. */

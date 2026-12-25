@@ -2,6 +2,7 @@
 import pool from "../../config/db";
 import { AssignmentCreationData } from "../../types";
 import { instructorOwnsProblems } from "../ProblemModel";
+import { notFound } from "../../utils/errors";
 
 /**
  * The "primary" problem of an assignment aliased `a`: the first problem by
@@ -140,14 +141,14 @@ export async function resolveAssignmentProblemId(
         LIMIT 1`,
       [assignmentId]
     );
-    if (!rows[0]) throw new Error("Assignment not found");
+    if (!rows[0]) throw notFound("Assignment not found");
     return rows[0].problem_id as number;
   }
   const { rowCount } = await pool.query(
     `SELECT 1 FROM assignment_problems WHERE assignment_id = $1 AND problem_id = $2`,
     [assignmentId, problemId]
   );
-  if (!rowCount) throw new Error("Problem is not part of this assignment");
+  if (!rowCount) throw notFound("Problem not found in assignment");
   return problemId;
 }
 

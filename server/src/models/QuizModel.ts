@@ -1,4 +1,5 @@
 import pool, { withTransaction } from "../config/db";
+import { notFound } from "../utils/errors";
 import { QuizCreationData, QuizUpdateData } from "../types";
 
 export const createQuiz = async (
@@ -33,10 +34,6 @@ export const createQuiz = async (
     ]);
 
     const quizId = quizResult.rows[0].quiz_id;
-
-    if (!quizData.problems || quizData.problems.length === 0) {
-      throw new Error("Cannot create a quiz with no problems.");
-    }
 
     const insertProblemSql = `
       INSERT INTO quiz_problems (quiz_id, problem_id, points, problem_order)
@@ -96,7 +93,7 @@ export const getQuizById = async (quizId: number) => {
   `;
   const quizResult = await pool.query(quizSql, [quizId]);
   if (quizResult.rowCount === 0) {
-    throw new Error("Quiz not found.");
+    throw notFound("Quiz not found");
   }
   const quiz = quizResult.rows[0];
 
@@ -120,18 +117,9 @@ export const getQuizById = async (quizId: number) => {
 
 export const updateQuiz = async (
   quizId: number,
-  instructorId: number,
   data: QuizUpdateData
 ): Promise<void> => {
   await withTransaction(async (client) => {
-    const checkResult = await client.query(
-      "SELECT instructor_id FROM quizzes WHERE quiz_id = $1",
-      [quizId]
-    );
-    if (checkResult.rowCount === 0) throw new Error("Quiz not found.");
-    if (checkResult.rows[0].instructor_id !== instructorId)
-      throw new Error("Forbidden: You are not the owner of this quiz.");
-
     await client.query(
       `UPDATE quizzes SET
         title               = $1,
@@ -165,45 +153,15 @@ export const updateQuiz = async (
   });
 };
 
-export const togglePublish = async (
-  quizId: number,
-  instructorId: number
-): Promise<{ isPublished: boolean }> => {
-  const check = await pool.query(
-    "SELECT instructor_id, is_published FROM quizzes WHERE quiz_id = $1",
+export const togglePublish = async (quizId: number): Promise<{ isPublished: boolean }> => {
+  const { rows } = await pool.query(
+    `UPDATE quizzes SET is_published = NOT is_published WHERE quiz_id = $1 RETURNING is_published AS "isPublished"`,
     [quizId]
   );
-  if (check.rowCount === 0) throw new Error("Quiz not found.");
-  if (check.rows[0].instructor_id !== instructorId)
-    throw new Error("Forbidden: You are not the owner of this quiz.");
-
-  const newStatus = !check.rows[0].is_published;
-  await pool.query("UPDATE quizzes SET is_published = $1 WHERE quiz_id = $2", [
-    newStatus,
-    quizId,
-  ]);
-  return { isPublished: newStatus };
+  if (!rows[0]) throw notFound("Quiz not found");
+  return rows[0];
 };
 
-export const deleteQuiz = async (
-  quizId: number,
-  instructorId: number
-): Promise<{ success: boolean }> => {
-  const result = await pool.query(
-    "DELETE FROM quizzes WHERE quiz_id = $1 AND instructor_id = $2",
-    [quizId, instructorId]
-  );
-
-  if (result.rowCount === 0) {
-    const check = await pool.query(
-      "SELECT instructor_id FROM quizzes WHERE quiz_id = $1",
-      [quizId]
-    );
-    if (check.rowCount && check.rowCount > 0) {
-      throw new Error("Forbidden: You are not the owner of this quiz.");
-    } else {
-      throw new Error("Quiz not found.");
-    }
-  }
-  return { success: true };
+export const deleteQuiz = async (quizId: number): Promise<void> => {
+  await pool.query("DELETE FROM quizzes WHERE quiz_id = $1", [quizId]);
 };

@@ -1,6 +1,7 @@
 import pool, { withTransaction } from "../config/db";
 import { Problem, ProblemCreationData } from "../types";
 import { TestCase } from "../types";
+import { badRequest } from "../utils/errors";
 
 export const createProblem = async (
   data: ProblemCreationData
@@ -150,14 +151,6 @@ export const getProblemsByInstructor = async (
   }));
 };
 
-/** The change was refused; the message is meant for the instructor. */
-export class ProblemChangeError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ProblemChangeError";
-  }
-}
-
 /**
  * Saves the edited text and test cases of a problem. Test cases already on the
  * problem are matched by id and changed in place, so results of earlier
@@ -170,7 +163,7 @@ export const updateProblem = async (
   data: Partial<ProblemCreationData>
 ): Promise<Problem> => {
   if (!data.title?.trim() || !data.description?.trim()) {
-    throw new ProblemChangeError("A problem needs a title and a description.");
+    throw badRequest("A problem needs a title and a description.");
   }
 
   await withTransaction(async (client) => {
@@ -187,7 +180,7 @@ export const updateProblem = async (
       const { rows } = await client.query(`SELECT test_case_id FROM problem_test_cases WHERE problem_id = $1`, [problemId]);
       const existing = new Set<number>(rows.map((r) => r.test_case_id));
       if (existing.size > 0 && data.testCases.length === 0) {
-        throw new ProblemChangeError("A problem needs at least one test case.");
+        throw badRequest("A problem needs at least one test case.");
       }
       const kept = data.testCases.map((tc) => Number(tc.testCaseId)).filter((id) => existing.has(id));
       await client.query(

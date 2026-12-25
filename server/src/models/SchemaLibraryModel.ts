@@ -70,3 +70,8 @@ export const updateSchemaLibrary = async (
 export const deleteSchemaLibrary = async (schemaLibraryId: number): Promise<void> => {
   await pool.query(`DELETE FROM schema_libraries WHERE schema_library_id = $1`, [schemaLibraryId]);
 };
+
+export const getSchemaLibraryOwnerInstructorId = async (schemaLibraryId: number): Promise<number | null> => {
+  const { rows } = await pool.query(`SELECT instructor_id FROM schema_libraries WHERE schema_library_id = $1`, [schemaLibraryId]);
+  return rows[0]?.instructor_id ?? null;
+};

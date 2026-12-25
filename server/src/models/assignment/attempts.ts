@@ -1,6 +1,6 @@
 // Submission attempt counts and limits.
 import pool from "../../config/db";
-import logger from "../../config/logger";
+import { notFound } from "../../utils/errors";
 
 /** Attempts left, or null when the assignment has no limit. */
 export async function getRemainingAttempts(
@@ -8,7 +8,6 @@ export async function getRemainingAttempts(
   studentId: number,
   problemId?: number
 ): Promise<number | null> {
-  const functionName = "getRemainingAttempts";
   const assignRes = await pool.query<{ max_submissions: number | null }>(
     `
     SELECT max_submissions
@@ -19,8 +18,7 @@ export async function getRemainingAttempts(
   );
 
   if (assignRes.rowCount === 0) {
-    logger.warn({ fn: functionName, assignmentId }, `Assignment ${assignmentId} not found`);
-    throw new Error("Assignment not found");
+    throw notFound("Assignment not found");
   }
 
   const maxAttempts = assignRes.rows[0].max_submissions;

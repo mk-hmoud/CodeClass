@@ -1,7 +1,7 @@
 // Creating, loading, listing and deleting assignments (instructor side).
 import pool, { withTransaction } from "../../config/db";
-import logger from "../../config/logger";
 import { Assignment, AssignmentCreationData, AssignmentProblem, TestCase, AssignmentLanguage } from "../../types";
+import { notFound } from "../../utils/errors";
 
 export const createAssignment = async (
   assignment: AssignmentCreationData
@@ -203,7 +203,6 @@ const loadProblemLanguages = async (assignmentId: number, problemId: number): Pr
 export const getAssignmentById = async (
   assignmentId: number
 ): Promise<Assignment> => {
-  const fn = "getAssignmentById";
   const assignmentQuery = `
     SELECT
      a.assignment_id,
@@ -244,8 +243,7 @@ export const getAssignmentById = async (
 
   const resA = await pool.query(assignmentQuery, [assignmentId]);
   if (resA.rowCount === 0) {
-    logger.warn({ fn, assignmentId }, `Assignment ${assignmentId} not found`);
-    throw new Error("Assignment not found");
+    throw notFound("Assignment not found");
   }
   const row = resA.rows[0];
 

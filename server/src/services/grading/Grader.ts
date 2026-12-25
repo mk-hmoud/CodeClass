@@ -1,5 +1,6 @@
 import pool, { withTransaction } from "../../config/db";
 import type { PoolClient } from "pg";
+import { badRequest, notFound } from "../../utils/errors";
 
 /** The pool, or a client in the middle of a transaction. */
 type Queryable = Pick<PoolClient, "query">;
@@ -31,7 +32,7 @@ export const calculateGrade = async (
       WHERE s.submission_id = $1`,
     [submissionId]
   );
-  if (!rows[0]) throw new Error(`Submission ${submissionId} not found`);
+  if (!rows[0]) throw notFound("Submission not found");
   const gradingMethod: string = rows[0].grading_method;
   const maxPoints = Number(rows[0].max_points);
 
@@ -104,15 +105,6 @@ export const calculateGrade = async (
   };
 };
 
-/** The grade itself was refused (out of range, wrong grading method); the
- *  message is meant for the instructor. */
-export class InvalidGradeError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "InvalidGradeError";
-  }
-}
-
 export interface ManualGradeResult {
   submissionId: number;
   finalScore: number;
@@ -149,7 +141,7 @@ export async function updateManualGrade({
     `, [submissionId]);
 
     if (subRes.rowCount === 0) {
-      throw new Error(`Submission ${submissionId} not found`);
+      throw notFound("Submission not found");
     }
 
     const row = subRes.rows[0];
@@ -161,18 +153,18 @@ export async function updateManualGrade({
     const auto_score = row.auto_score !== null ? parseFloat(row.auto_score) : null;
 
     if (manualScore < 0 || manualScore > maxPoints) {
-      throw new InvalidGradeError(`Manual score must be between 0 and ${maxPoints}`);
+      throw badRequest(`Manual score must be between 0 and ${maxPoints}`);
     }
 
     if (!['Hybrid', 'Manual'].includes(grading_method)) {
-      throw new InvalidGradeError(`Manual grading not allowed for ${grading_method} assignments`);
+      throw badRequest(`Manual grading not allowed for ${grading_method} assignments`);
     }
 
     let finalScore: number;
     switch (grading_method) {
       case 'Hybrid':
         if (auto_score === null) {
-          throw new InvalidGradeError("This submission has no system score yet, so it cannot be graded.");
+          throw badRequest("This submission has no system score yet, so it cannot be graded.");
         }
         finalScore = (auto_score + manualScore) / 2;
         finalScore = Number(finalScore.toFixed(2));

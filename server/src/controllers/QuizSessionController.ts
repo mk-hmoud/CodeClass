@@ -1,294 +1,126 @@
-import { Request, Response } from "express";
-import redisClient from "../config/redis";
-import pool from "../config/db";
-import logger from "../config/logger";
-import { JudgeVerdict } from "../types";
+import pool from '../config/db';
+import redisClient from '../config/redis';
+import { parseId } from '../middleware/OwnershipMiddleware';
 import {
-  startSession,
-  getSession,
-  submitSession,
-  getMySession,
   checkQuizProblemSubmittable,
-  getSessionOwners,
+  getMySession,
   getQuizSubmissionStudentId,
-  getQuizInstructorId,
-} from "../models/QuizSessionModel";
+  getSession,
+  getSessionOwners,
+  startSession,
+  submitSession,
+} from '../models/QuizSessionModel';
 import {
   createQuizSubmission,
   getQuizProblemTestCases,
+  getQuizResults,
   getQuizSubmission,
   getSessionResults,
-  getQuizResults,
-} from "../models/QuizSubmissionModel";
-import { finalizeQuizSubmission, interpretSubmitVerdict, quizJobId, submitVerdictKey } from "../services/grading/Finalizer";
+} from '../models/QuizSubmissionModel';
+import { finalizeQuizSubmission, interpretSubmitVerdict, quizJobId, submitVerdictKey } from '../services/grading/Finalizer';
+import { assertJudgeReachable, enqueueJob } from '../services/grading/queue';
+import { JudgeVerdict } from '../types';
+import { badRequest, HttpError, notFound } from '../utils/errors';
+import { handler } from '../utils/handler';
 
 // ── Session management ────────────────────────────────────────────────────────
 
-export const getMySessionController = async (req: Request, res: Response): Promise<void> => {
-  const fn = "getMySessionController";
-  try {
-    const quizId = parseInt(req.params.quizId as string, 10);
-    if (isNaN(quizId)) { res.status(400).json({ success: false, message: "Invalid quiz ID." }); return; }
-    const studentId = req.user!.role_id;
-    const session = await getMySession(quizId, studentId);
-    res.status(200).json({ success: true, data: session });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    logger.error({ fn, error }, "Error fetching my session");
-    res.status(500).json({ success: false, message, });
-  }
-};
+export const getMySessionController = handler('Failed to fetch session.', async (req, res) => {
+  res.json({ success: true, data: await getMySession(parseId(req.params.quizId, 'quiz'), req.user!.role_id) });
+});
 
-export const startSessionController = async (req: Request, res: Response): Promise<void> => {
-  const fn = "startSessionController";
-  try {
-    const quizId = parseInt(req.params.quizId as string, 10);
-    if (isNaN(quizId)) { res.status(400).json({ success: false, message: "Invalid quiz ID." }); return; }
+export const startSessionController = handler('Failed to start session.', async (req, res) => {
+  res.json({ success: true, data: await startSession(parseId(req.params.quizId, 'quiz'), req.user!.role_id) });
+});
 
-    const studentId = req.user!.role_id;
-    logger.debug({ fn, quizId, studentId }, "Starting session");
+export const getSessionController = handler('Failed to fetch session.', async (req, res) => {
+  res.json({ success: true, data: await getSession(parseId(req.params.sessionId, 'session'), req.user!.role_id) });
+});
 
-    const session = await startSession(quizId, studentId);
-    res.status(200).json({ success: true, data: session });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    logger.error({ fn, error }, "Error starting session");
-    if (message.includes("not found") || message.includes("not published") || message.includes("started") || message.includes("ended")) {
-      res.status(400).json({ success: false, message });
-    } else {
-      res.status(500).json({ success: false, message: "Failed to start session.", error: message });
-    }
-  }
-};
-
-export const getSessionController = async (req: Request, res: Response): Promise<void> => {
-  const fn = "getSessionController";
-  try {
-    const sessionId = parseInt(req.params.sessionId as string, 10);
-    if (isNaN(sessionId)) { res.status(400).json({ success: false, message: "Invalid session ID." }); return; }
-
-    const studentId = req.user!.role_id;
-    const session = await getSession(sessionId, studentId);
-    res.status(200).json({ success: true, data: session });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    logger.error({ fn, error }, "Error fetching session");
-    if (message.includes("not found")) {
-      res.status(404).json({ success: false, message });
-    } else {
-      res.status(500).json({ success: false, message: "Failed to fetch session.", error: message });
-    }
-  }
-};
-
-export const submitSessionController = async (req: Request, res: Response): Promise<void> => {
-  const fn = "submitSessionController";
-  try {
-    const sessionId = parseInt(req.params.sessionId as string, 10);
-    if (isNaN(sessionId)) { res.status(400).json({ success: false, message: "Invalid session ID." }); return; }
-
-    const studentId = req.user!.role_id;
-    await submitSession(sessionId, studentId);
-    res.status(200).json({ success: true, message: "Quiz submitted." });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    logger.error({ fn, error }, "Error submitting session");
-    if (message.includes("not found")) {
-      res.status(404).json({ success: false, message });
-    } else if (message.includes("already submitted")) {
-      res.status(409).json({ success: false, message });
-    } else {
-      res.status(500).json({ success: false, message: "Failed to submit session.", error: message });
-    }
-  }
-};
+export const submitSessionController = handler('Failed to submit session.', async (req, res) => {
+  await submitSession(parseId(req.params.sessionId, 'session'), req.user!.role_id);
+  res.json({ success: true, message: 'Quiz submitted.' });
+});
 
 // ── Per-problem code submission ───────────────────────────────────────────────
 
-export const submitProblemController = async (req: Request, res: Response): Promise<void> => {
-  const fn = "submitProblemController";
-  try {
-    const sessionId = parseInt(req.params.sessionId as string, 10);
-    const quizProblemId = parseInt(req.params.quizProblemId as string, 10);
-    if (isNaN(sessionId) || isNaN(quizProblemId)) {
-      res.status(400).json({ success: false, message: "Invalid session or problem ID." });
-      return;
-    }
+export const submitProblemController = handler('Failed to submit problem.', async (req, res) => {
+  const sessionId = parseId(req.params.sessionId, 'session');
+  const quizProblemId = parseId(req.params.quizProblemId, 'problem');
+  const { code, languageId } = req.body as { code?: string; languageId?: number };
+  if (!code || !languageId) throw badRequest('code and languageId are required.');
+  if (code.length > 10000) throw badRequest('Code too long.');
 
-    const { code, languageId } = req.body as { code: string; languageId: number };
-    if (!code || !languageId) {
-      res.status(400).json({ success: false, message: "code and languageId are required." });
-      return;
-    }
-    if (code.length > 10000) {
-      res.status(400).json({ success: false, message: "Code too long." });
-      return;
-    }
+  const check = await checkQuizProblemSubmittable(sessionId, req.user!.role_id, quizProblemId);
+  if (!check.ok) throw new HttpError(check.status, check.message);
+  assertJudgeReachable('Judge service temporarily unavailable.');
 
-    const check = await checkQuizProblemSubmittable(sessionId, req.user!.role_id, quizProblemId);
-    if (!check.ok) {
-      res.status(check.status).json({ success: false, message: check.message });
-      return;
-    }
+  const testCases = await getQuizProblemTestCases(quizProblemId);
+  if (testCases.length === 0) throw new HttpError(500, 'No test cases found for this problem.');
+  const { rows } = await pool.query('SELECT name FROM languages WHERE language_id = $1', [languageId]);
+  if (rows.length === 0) throw badRequest('Invalid language ID.');
 
-    if (!redisClient.isReady) {
-      res.status(503).json({ success: false, message: "Judge service temporarily unavailable." });
-      return;
-    }
+  const submissionId = await createQuizSubmission(sessionId, quizProblemId, languageId, code);
+  await enqueueJob(quizJobId(submissionId), { code, language: rows[0].name, testCases, mode: 'submit' });
+  res.status(202).json({
+    success: true,
+    data: { submissionId, jobId: submissionId, statusUrl: `/api/quizzes/submissions/${submissionId}/status` },
+  });
+});
 
-    const testCases = await getQuizProblemTestCases(quizProblemId);
-    if (testCases.length === 0) {
-      res.status(500).json({ success: false, message: "No test cases found for this problem." });
-      return;
-    }
+export const getQuizSubmitStatusController = handler('Failed to fetch submit status.', async (req, res) => {
+  const submissionId = parseId(req.params.submissionId, 'submission');
+  // Only the student who made the submission may read its verdict.
+  const user = req.user!;
+  if (user.role !== 'student' || (await getQuizSubmissionStudentId(submissionId)) !== user.role_id) throw notFound('Submission not found');
+  assertJudgeReachable();
 
-    const langResult = await pool.query(
-      "SELECT name FROM languages WHERE language_id = $1",
-      [languageId]
-    );
-    if (langResult.rowCount === 0) {
-      res.status(400).json({ success: false, message: "Invalid language ID." });
-      return;
-    }
-    const language = langResult.rows[0].name;
-
-    const submissionId = await createQuizSubmission(sessionId, quizProblemId, languageId, code);
-
-    const jobId = quizJobId(submissionId);
-    await redisClient.hSet(`judge:${jobId}`, {
-      data: JSON.stringify({ code, language, testCases, mode: "submit" }),
-      createdAt: Date.now().toString(),
-    });
-    await redisClient.lPush("judge:queue", jobId);
-
-    logger.debug({ fn, submissionId, sessionId, quizProblemId }, "Quiz problem enqueued");
-    res.status(202).json({
-      success: true,
-      data: {
-        submissionId,
-        jobId: submissionId,
-        statusUrl: `/api/quizzes/submissions/${submissionId}/status`,
-      },
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    logger.error({ fn, error }, "Error submitting quiz problem");
-    res.status(500).json({ success: false, message: "Failed to submit problem.", error: message });
+  const raw = await redisClient.get(submitVerdictKey(quizJobId(submissionId)));
+  let submission = await getQuizSubmission(submissionId);
+  if (raw !== null && (submission.status === 'queued' || submission.status === 'running')) {
+    await finalizeQuizSubmission(submissionId, raw);
+    submission = await getQuizSubmission(submissionId);
   }
-};
 
-export const getQuizSubmitStatusController = async (req: Request, res: Response): Promise<void> => {
-  const fn = "getQuizSubmitStatusController";
-  try {
-    const submissionId = parseInt(req.params.submissionId as string, 10);
-    if (isNaN(submissionId)) {
-      res.status(400).json({ success: false, message: "Invalid submission ID." });
-      return;
-    }
-
-    // Only the student who made the submission may read its verdict.
-    const ownerStudentId = await getQuizSubmissionStudentId(submissionId);
-    if (ownerStudentId === null || req.user?.role !== "student" || ownerStudentId !== req.user.role_id) {
-      res.status(404).json({ success: false, message: "Submission not found." });
-      return;
-    }
-
-    if (!redisClient.isReady) {
-      res.status(503).json({ error: "Service temporarily unavailable" });
-      return;
-    }
-
-    const raw = await redisClient.get(submitVerdictKey(quizJobId(submissionId)));
-    let submission = await getQuizSubmission(submissionId);
-
-    if (raw !== null && (submission.status === "queued" || submission.status === "running")) {
-      await finalizeQuizSubmission(submissionId, raw);
-      submission = await getQuizSubmission(submissionId);
-    }
-
-    if (submission.status === "queued" || submission.status === "running") {
-      res.status(200).json({ status: "pending" } as JudgeVerdict);
-      return;
-    }
-
-    if (raw !== null) {
-      const { verdict } = interpretSubmitVerdict(raw);
-      // Quizzes show plain pass counts, without the public/private split.
-      if (verdict.status === "completed" && verdict.metrics) {
-        verdict.metrics = {
-          passedTests: verdict.metrics.passedTests,
-          totalTests: verdict.metrics.totalTests,
-          averageRuntime: verdict.metrics.averageRuntime,
-        };
-      }
-      res.status(200).json(verdict);
-      return;
-    }
-
-    const verdict: JudgeVerdict = submission.status === "completed"
-      ? { status: "completed", testResults: [], metrics: { passedTests: submission.passed_tests ?? 0, totalTests: submission.total_tests ?? 0 } }
-      : { status: "system_error", error: { errorType: "NOT_GRADED", errorMessage: "This submission could not be graded.", fullError: "This submission could not be graded." } };
-    res.status(200).json(verdict);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    logger.error({ fn, error }, "Error fetching quiz submit status");
-    res.status(500).json({
-      status: "system_error",
-      error: { errorType: "SYSTEM_ERROR", errorMessage: message, fullError: message },
-    });
+  if (submission.status === 'queued' || submission.status === 'running') {
+    res.json({ status: 'pending' } satisfies JudgeVerdict);
+    return;
   }
-};
+
+  if (raw !== null) {
+    const { verdict } = interpretSubmitVerdict(raw);
+    // Quizzes show plain pass counts, without the public/private split.
+    if (verdict.status === 'completed' && verdict.metrics) {
+      const { passedTests, totalTests, averageRuntime } = verdict.metrics;
+      verdict.metrics = { passedTests, totalTests, averageRuntime };
+    }
+    res.json(verdict);
+    return;
+  }
+
+  const message = 'This submission could not be graded.';
+  const verdict: JudgeVerdict = submission.status === 'completed'
+    ? { status: 'completed', testResults: [], metrics: { passedTests: submission.passed_tests ?? 0, totalTests: submission.total_tests ?? 0 } }
+    : { status: 'system_error', error: { errorType: 'NOT_GRADED', errorMessage: message, fullError: message } };
+  res.json(verdict);
+});
 
 // ── Results ───────────────────────────────────────────────────────────────────
 
-export const getSessionResultsController = async (req: Request, res: Response): Promise<void> => {
-  const fn = "getSessionResultsController";
-  try {
-    const sessionId = parseInt(req.params.sessionId as string, 10);
-    if (isNaN(sessionId)) { res.status(400).json({ success: false, message: "Invalid session ID." }); return; }
+export const getSessionResultsController = handler('Failed to fetch results.', async (req, res) => {
+  const sessionId = parseId(req.params.sessionId, 'session');
+  // The student who took the session, the instructor who owns the quiz, or an admin.
+  const owners = await getSessionOwners(sessionId);
+  const user = req.user!;
+  const allowed =
+    owners !== null &&
+    (user.role === 'admin' ||
+      (user.role === 'student' && owners.studentId === user.role_id) ||
+      (user.role === 'instructor' && owners.instructorId === user.role_id));
+  if (!allowed) throw notFound('Session not found');
+  res.json({ success: true, data: await getSessionResults(sessionId) });
+});
 
-    // The student who took the session, the instructor who owns the quiz, or an admin.
-    const owners = await getSessionOwners(sessionId);
-    const user = req.user!;
-    const allowed =
-      owners !== null &&
-      (user.role === "admin" ||
-        (user.role === "student" && owners.studentId === user.role_id) ||
-        (user.role === "instructor" && owners.instructorId === user.role_id));
-    if (!allowed) {
-      res.status(404).json({ success: false, message: "Session not found." });
-      return;
-    }
-
-    const results = await getSessionResults(sessionId);
-    res.status(200).json({ success: true, data: results });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    logger.error({ fn, error }, "Error fetching session results");
-    if (message.includes("not found")) {
-      res.status(404).json({ success: false, message });
-    } else {
-      res.status(500).json({ success: false, message: "Failed to fetch results.", error: message });
-    }
-  }
-};
-
-export const getQuizResultsController = async (req: Request, res: Response): Promise<void> => {
-  const fn = "getQuizResultsController";
-  try {
-    const quizId = parseInt(req.params.quizId as string, 10);
-    if (isNaN(quizId)) { res.status(400).json({ success: false, message: "Invalid quiz ID." }); return; }
-
-    if ((await getQuizInstructorId(quizId)) !== req.user!.role_id) {
-      res.status(404).json({ success: false, message: "Quiz not found." });
-      return;
-    }
-
-    const results = await getQuizResults(quizId);
-    res.status(200).json({ success: true, data: results });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    logger.error({ fn, error }, "Error fetching quiz results");
-    res.status(500).json({ success: false, message: "Failed to fetch quiz results.", error: message });
-  }
-};
+export const getQuizResultsController = handler('Failed to fetch quiz results.', async (req, res) => {
+  res.json({ success: true, data: await getQuizResults(Number(req.params.quizId)) });
+});

@@ -6,16 +6,17 @@ import {
   updateSchemaLibraryController,
   deleteSchemaLibraryController,
 } from "../controllers/SchemaLibraryController";
-import { authMiddleware, requireRole } from "../middleware/AuthMiddleware";
+import { asInstructor } from "../middleware/AuthMiddleware";
+import { requireSchemaLibraryOwner } from "../middleware/OwnershipMiddleware";
 
 const router = Router();
 
-router.use(authMiddleware, requireRole(["instructor"]));
+router.use(asInstructor);
 
 router.post("/", createSchemaLibraryController);
 router.get("/", getSchemaLibrariesController);
-router.get("/:schemaLibraryId", getSchemaLibraryByIdController);
-router.put("/:schemaLibraryId", updateSchemaLibraryController);
-router.delete("/:schemaLibraryId", deleteSchemaLibraryController);
+router.get("/:schemaLibraryId", requireSchemaLibraryOwner, getSchemaLibraryByIdController);
+router.put("/:schemaLibraryId", requireSchemaLibraryOwner, updateSchemaLibraryController);
+router.delete("/:schemaLibraryId", requireSchemaLibraryOwner, deleteSchemaLibraryController);
 
 export default router;

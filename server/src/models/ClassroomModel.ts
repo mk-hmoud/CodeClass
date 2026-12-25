@@ -1,7 +1,7 @@
 import pool from "../config/db";
-import logger from "../config/logger";
 import { Classroom, Assignment } from "../types";
 import { getAssignmentsForClassroom, getAssignmentsForStudentClassroom, studentVisibleAssignmentSql, assignmentCompletedSql } from "./AssignmentModel";
+import { badRequest, conflict, forbidden, notFound } from "../utils/errors";
 
 export interface ClassroomCreationData {
   instructor_id: number;
@@ -68,7 +68,6 @@ export const getStudentClassroomById = async (
   classroomId: number,
   studentId: number
 ): Promise<Classroom> => {
-  const fn = "getStudentClassroomById";
   const classroomRes = await pool.query(
     `SELECT
       c.classroom_id AS id,
@@ -90,8 +89,7 @@ export const getStudentClassroomById = async (
   );
 
   if (classroomRes.rowCount === 0) {
-    logger.warn({ fn, classroomId, studentId }, `Classroom ${classroomId} not found for student ${studentId}`);
-    throw new Error("Classroom not found");
+    throw notFound("Classroom not found");
   }
   const classroomData = classroomRes.rows[0];
   const assignments = await getAssignmentsForStudentClassroom(classroomId, studentId);
@@ -191,10 +189,10 @@ export const joinClassroom = async (studentId: number, code: string): Promise<vo
     [code]
   );
   if (classQuery.rowCount === 0) {
-    throw new Error('INVALID_CODE');
+    throw badRequest('Invalid classroom code');
   }
   if (classQuery.rows[0].status === 'archived') {
-    throw new Error('CLASS_ARCHIVED');
+    throw forbidden('This class is archived and no longer accepts new students');
   }
   const classroomId: number = classQuery.rows[0].classroom_id;
 
@@ -206,7 +204,7 @@ export const joinClassroom = async (studentId: number, code: string): Promise<vo
     [classroomId, studentId]
   );
   if (enrolled.rowCount === 0) {
-    throw new Error('ALREADY_ENROLLED');
+    throw conflict('Already enrolled in this classroom');
   }
 };
 
@@ -219,7 +217,7 @@ export const toggleClassroomStatus = async (classroomId: number): Promise<'activ
   `, [classroomId]);
 
   if (!rows.length) {
-    throw new Error("Classroom not found");
+    throw notFound("Classroom not found");
   }
 
   return rows[0].new_status;

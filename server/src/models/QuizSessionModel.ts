@@ -1,4 +1,5 @@
 import pool from "../config/db";
+import { badRequest, conflict, notFound } from "../utils/errors";
 
 /** Deterministic shuffle using session_id as seed (Fisher-Yates with LCG). */
 function seededShuffle<T>(arr: T[], seed: number): T[] {
@@ -31,15 +32,15 @@ export const startSession = async (quizId: number, studentId: number) => {
                     WHERE ce.classroom_id = q.classroom_id AND ce.student_id = $2)`,
     [quizId, studentId]
   );
-  if (quizResult.rowCount === 0) throw new Error("Quiz not found.");
+  if (quizResult.rowCount === 0) throw notFound("Quiz not found");
   const quiz = quizResult.rows[0];
-  if (!quiz.is_published) throw new Error("Quiz is not published.");
+  if (!quiz.is_published) throw badRequest("Quiz is not published.");
 
   const now = new Date();
   if (quiz.start_date && now < new Date(quiz.start_date))
-    throw new Error("Quiz has not started yet.");
+    throw badRequest("Quiz has not started yet.");
   if (quiz.end_date && now > new Date(quiz.end_date))
-    throw new Error("Quiz has ended.");
+    throw badRequest("Quiz has ended.");
 
   // Return existing session if one exists
   const existing = await pool.query(
@@ -111,7 +112,7 @@ export const getSession = async (sessionId: number, studentId: number) => {
      WHERE qs.session_id = $1 AND qs.student_id = $2`,
     [sessionId, studentId]
   );
-  if (sessionResult.rowCount === 0) throw new Error("Session not found.");
+  if (sessionResult.rowCount === 0) throw notFound("Session not found");
   const session = sessionResult.rows[0];
 
   const problems = await getSessionProblems(session.quiz_id, sessionId, session.shuffle_problems);
@@ -148,9 +149,9 @@ export const submitSession = async (sessionId: number, studentId: number) => {
     "SELECT status FROM quiz_sessions WHERE session_id = $1 AND student_id = $2",
     [sessionId, studentId]
   );
-  if (check.rowCount === 0) throw new Error("Session not found.");
+  if (check.rowCount === 0) throw notFound("Session not found");
   if (check.rows[0].status === "submitted" || check.rows[0].status === "graded")
-    throw new Error("Session already submitted.");
+    throw conflict("Session already submitted.");
 
   await pool.query(
     `UPDATE quiz_sessions SET status = 'submitted', end_time = NOW()

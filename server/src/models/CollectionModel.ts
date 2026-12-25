@@ -1,5 +1,5 @@
 import pool from "../config/db";
-import logger from "../config/logger";
+import { conflict, isDuplicate } from "../utils/errors";
 
 export interface ProblemCollection {
   collectionId: number;
@@ -8,13 +8,7 @@ export interface ProblemCollection {
   createdAt: string;
 }
 
-/** Raised when a collection name clashes with one the instructor already has. */
-export class DuplicateCollectionError extends Error {
-  constructor(name: string) {
-    super(`A collection named "${name}" already exists.`);
-    this.name = "DuplicateCollectionError";
-  }
-}
+const nameTaken = (name: string) => conflict(`A collection named "${name}" already exists.`);
 
 export const getCollectionsByInstructor = async (
   instructorId: number
@@ -50,10 +44,8 @@ export const createCollection = async (
       [instructorId, name]
     );
     return { ...rows[0], problemCount: 0 };
-  } catch (err: any) {
-    if (err?.code === "23505") throw new DuplicateCollectionError(name);
-    logger.error({ fn: "createCollection", instructorId, err }, "Error creating collection");
-    throw err;
+  } catch (err) {
+    throw isDuplicate(err) ? nameTaken(name) : err;
   }
 };
 
@@ -70,9 +62,8 @@ export const renameCollection = async (
       [name, collectionId, instructorId]
     );
     return (rowCount ?? 0) > 0;
-  } catch (err: any) {
-    if (err?.code === "23505") throw new DuplicateCollectionError(name);
-    throw err;
+  } catch (err) {
+    throw isDuplicate(err) ? nameTaken(name) : err;
   }
 };
 

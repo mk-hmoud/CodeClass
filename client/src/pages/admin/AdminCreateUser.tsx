@@ -9,14 +9,7 @@ import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { adminCreateUser } from "@/services/AdminService";
-
-const PASSWORD_REQS = [
-  { id: "length",    text: "At least 8 characters",    regex: /.{8,}/ },
-  { id: "lowercase", text: "Lowercase letter",          regex: /[a-z]/ },
-  { id: "uppercase", text: "Uppercase letter",          regex: /[A-Z]/ },
-  { id: "number",    text: "Contains a number",         regex: /\d/ },
-  { id: "special",   text: "Special character",         regex: /[!@#$%^&*(),.?":{}|<>]/ },
-];
+import { generatePassword, PASSWORD_REQS } from "@/lib/passwordRules";
 
 const AdminCreateUser: React.FC = () => {
   const navigate = useNavigate();
@@ -49,20 +42,7 @@ const AdminCreateUser: React.FC = () => {
   };
 
   const generateRandomPassword = () => {
-    const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+-=";
-    let pwd = "";
-    // Ensure requirements
-    pwd += "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Math.floor(Math.random() * 26)];
-    pwd += "abcdefghijklmnopqrstuvwxyz"[Math.floor(Math.random() * 26)];
-    pwd += "0123456789"[Math.floor(Math.random() * 10)];
-    pwd += "!@#$%^&*()_+-="[Math.floor(Math.random() * 14)];
-    
-    for (let i = 0; i < 8; i++) {
-      pwd += chars[Math.floor(Math.random() * chars.length)];
-    }
-    
-    pwd = pwd.split('').sort(() => 0.5 - Math.random()).join('');
-    
+    const pwd = generatePassword();
     setPassword(pwd);
     setConfirmPassword(pwd);
     setShowPassword(true);

@@ -18,8 +18,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import * as monaco from "monaco-editor";
-import "@/lib/monacoConfig";
+import * as monaco from "@/lib/monaco";
 import { TestCase, JudgeVerdict } from "@/types/TestCase";
 import { Assignment, ProblemProgress } from "@/types/Assignment";
 import { FullSubmission } from "@/types/Submission";

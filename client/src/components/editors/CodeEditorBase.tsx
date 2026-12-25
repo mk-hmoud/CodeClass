@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import * as monaco from "monaco-editor";
-import "../../lib/monacoConfig";
+import * as monaco from "@/lib/monaco";
 
 interface CodeEditorBaseProps {
   defaultLanguage: string;

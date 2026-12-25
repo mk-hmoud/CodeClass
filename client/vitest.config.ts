@@ -6,9 +6,9 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      // The real editor does not load in jsdom; see src/test/monacoStub.ts.
+      "@/lib/monaco": path.resolve(__dirname, "./src/test/monacoStub.ts"),
       "@": path.resolve(__dirname, "./src"),
-      // The real package does not load in jsdom; see src/test/monacoStub.ts.
-      "monaco-editor": path.resolve(__dirname, "./src/test/monacoStub.ts"),
     },
   },
   test: {

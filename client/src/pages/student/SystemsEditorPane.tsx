@@ -1,6 +1,5 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import * as monaco from "monaco-editor";
-import "@/lib/monacoConfig";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import * as monaco from "@/lib/monaco";
 import { Lock, FileCode } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";

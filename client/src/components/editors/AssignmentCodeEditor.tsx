@@ -17,14 +17,6 @@ const LANGUAGE_DISPLAY: Record<string, string> = {
   sql: "SQL",
 };
 
-const LANGUAGE_ICONS: Record<string, string> = {
-  python: "🐍",
-  javascript: "𝓙𝓢",
-  cpp: "⚙",
-  java: "☕",
-  typescript: "𝓣𝓢",
-};
-
 const getMonacoLanguage = (lang: string): string => {
   const map: Record<string, string> = {
     Python: "python",

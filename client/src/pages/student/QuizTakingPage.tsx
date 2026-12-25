@@ -29,7 +29,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import CodeEditor from "@/components/CodeEditor";
-import "@/lib/monacoConfig";
 import { JudgeVerdict } from "@/types/TestCase";
 import { Language } from "@/types/Language";
 import { getLanguages } from "@/services/LanguageService";

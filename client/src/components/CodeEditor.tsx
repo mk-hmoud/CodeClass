@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import * as monaco from "monaco-editor";
+import React, { useEffect, useRef } from "react";
+import * as monaco from "@/lib/monaco";
 import { Button } from "@/components/ui/button";
 import { Play, Send } from "lucide-react";
 import {

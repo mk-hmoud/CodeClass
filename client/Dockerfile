@@ -11,6 +11,7 @@ COPY . .
 ARG VITE_API_URL=/api
 ENV VITE_API_URL=${VITE_API_URL}
 RUN npm run build
+RUN find dist/assets \( -name "*.js" -o -name "*.css" -o -name "*.ttf" \) -exec gzip -9k {} +
 
 # ---- runtime ----
 FROM nginx:alpine

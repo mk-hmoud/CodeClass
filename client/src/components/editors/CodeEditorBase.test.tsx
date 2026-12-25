@@ -14,10 +14,9 @@ const fake = vi.hoisted(() => {
   };
   return { state, editorInstance, type: (v: string) => { state.value = v; state.listener?.(); } };
 });
-vi.mock("monaco-editor", () => ({
+vi.mock("@/lib/monaco", () => ({
   editor: { create: () => fake.editorInstance, setModelLanguage: () => {} },
 }));
-vi.mock("../../lib/monacoConfig", () => ({}));
 
 import CodeEditorBase from "./CodeEditorBase";
 

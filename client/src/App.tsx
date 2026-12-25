@@ -1,4 +1,4 @@
-import { Toaster } from "@/components/ui/toaster";
+import { lazy, Suspense } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -6,38 +6,46 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/shared/Home";
 import Login from "./pages/shared/Login";
-import NotFound from "./pages/shared/NotFound";
-import MaintenancePage from "./pages/shared/MaintenancePage";
-import Profile from "./pages/shared/Profile";
 
 import InstructorLayout from "./layouts/InstructorLayout";
-import InstructorDashboard from "./pages/instructor/InstructorDashboard";
-import InstructorClassroom from "./pages/instructor/InstructorClassroom";
-import InstructorAssignment from "./pages/instructor/InstructorAssignment";
-import ProblemCreation from "./pages/instructor/ProblemCreation";
-import ProblemSetCreation from "./pages/instructor/ProblemSetCreation";
-import LibraryCreation from "./pages/instructor/LibraryCreation";
-import SchemaLibraryCreation from "./pages/instructor/SchemaLibraryCreation";
-import AttendanceReport from "./pages/instructor/AttendanceReport";
-import AssignmentCreation from "./pages/instructor/AssignmentCreation";
-import LiveQuizCreator from "./pages/instructor/QuizCreation";
-import InstructorQuiz from "./pages/instructor/InstructorQuiz";
 
 import StudentLayout from "./layouts/StudentLayout";
-import StudentDashboard from "./pages/student/StudentDashboard";
-import StudentClassroom from "./pages/student/StudentClassroom";
-import StudentAssignment from "./pages/student/StudentAssignment";
-import CodeEditor from "@/pages/student/CodeEditorPage";
-import QuizTakingPage from "./pages/student/QuizTakingPage";
-import QuizResultsPage from "./pages/student/QuizResultsPage";
 
 import AdminLayout from "./layouts/AdminLayout";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminCreateUser from "./pages/admin/AdminCreateUser";
 import ForcePasswordChangeGate from "./components/ForcePasswordChangeGate";
 import ErrorBoundary from "./components/ErrorBoundary";
 import RequireRole from "./components/RequireRole";
 import { QUIZZES_ENABLED } from "./lib/features";
+
+// Each page is its own download, so signing in does not fetch the code editor.
+const NotFound = lazy(() => import("./pages/shared/NotFound"));
+const MaintenancePage = lazy(() => import("./pages/shared/MaintenancePage"));
+const Profile = lazy(() => import("./pages/shared/Profile"));
+const InstructorDashboard = lazy(() => import("./pages/instructor/InstructorDashboard"));
+const InstructorClassroom = lazy(() => import("./pages/instructor/InstructorClassroom"));
+const InstructorAssignment = lazy(() => import("./pages/instructor/InstructorAssignment"));
+const ProblemCreation = lazy(() => import("./pages/instructor/ProblemCreation"));
+const ProblemSetCreation = lazy(() => import("./pages/instructor/ProblemSetCreation"));
+const LibraryCreation = lazy(() => import("./pages/instructor/LibraryCreation"));
+const SchemaLibraryCreation = lazy(() => import("./pages/instructor/SchemaLibraryCreation"));
+const AttendanceReport = lazy(() => import("./pages/instructor/AttendanceReport"));
+const AssignmentCreation = lazy(() => import("./pages/instructor/AssignmentCreation"));
+const LiveQuizCreator = lazy(() => import("./pages/instructor/QuizCreation"));
+const InstructorQuiz = lazy(() => import("./pages/instructor/InstructorQuiz"));
+const StudentDashboard = lazy(() => import("./pages/student/StudentDashboard"));
+const StudentClassroom = lazy(() => import("./pages/student/StudentClassroom"));
+const StudentAssignment = lazy(() => import("./pages/student/StudentAssignment"));
+const CodeEditor = lazy(() => import("@/pages/student/CodeEditorPage"));
+const QuizTakingPage = lazy(() => import("./pages/student/QuizTakingPage"));
+const QuizResultsPage = lazy(() => import("./pages/student/QuizResultsPage"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const AdminCreateUser = lazy(() => import("./pages/admin/AdminCreateUser"));
+
+const PageLoading = () => (
+  <div className="min-h-[60vh] flex items-center justify-center" role="status" aria-label="Loading">
+    <div className="w-8 h-8 rounded-full border-2 border-primary/20 border-t-primary animate-spin" />
+  </div>
+);
 
 const queryClient = new QueryClient();
 
@@ -45,11 +53,11 @@ const App = () => (
   <ThemeProvider>
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <Toaster />
       <Sonner />
       <BrowserRouter>
         <ErrorBoundary>
         <ForcePasswordChangeGate />
+        <Suspense fallback={<PageLoading />}>
         <Routes>
           {/* Shared Routes */}
           <Route path="/" element={<Home />} />
@@ -132,6 +140,7 @@ const App = () => (
 
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
         </ErrorBoundary>
       </BrowserRouter>
     </TooltipProvider>

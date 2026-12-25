@@ -3,8 +3,8 @@ import { RequestHandler } from 'express';
 import logger from '../config/logger';
 import { requestContext } from '../utils/requestContext';
 
-/** Polled every second or so by every open page; only their failures matter. */
-const POLLED = /^\/api\/(judge\/status|health)\b/;
+/** Polled by every open page and by Docker's health check; only failures matter. */
+const POLLED = /^\/api\/(judge\/status|health|language\/languages)\b/;
 
 /**
  * Gives the request an id and writes one line when it is done: address, status,

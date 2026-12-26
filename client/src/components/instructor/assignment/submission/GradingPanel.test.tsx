@@ -52,3 +52,19 @@ it("shows the final hybrid score while the instructor types", () => {
   type("75.5");
   expect(screen.getByText("57.75/100")).toBeInTheDocument();
 });
+
+it("lets the instructor correct a saved grade, or leave it", async () => {
+  show({ ...pending, gradingStatus: "graded", manualScore: 8, finalScore: 8, feedback: "Good" });
+  expect(screen.queryByLabelText(/score \(0–100\)/i)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Edit grade" }));
+  expect(score()).toHaveValue(8);
+  type("1");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(updateManualGrade).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Edit grade" }));
+  expect(score()).toHaveValue(8);
+  type("87.5");
+  fireEvent.click(screen.getByRole("button", { name: "Save Grade" }));
+  await waitFor(() => expect(updateManualGrade).toHaveBeenCalledWith({ submissionId: 5, manualScore: 87.5, feedback: "Good" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Edit grade" })).toBeInTheDocument());
+});

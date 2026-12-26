@@ -1,5 +1,6 @@
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
+import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -38,7 +39,10 @@ const HybridBanner = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-const GradeForm = ({ submission, gradingType, maxScore, onSubmitGrade }: Omit<Props, "onShowTests">) => {
+const GradeForm = ({ submission, gradingType, maxScore, onSubmitGrade, onCancel }: Omit<Props, "onShowTests"> & {
+  /** Given when a saved grade is being changed. */
+  onCancel?: () => void;
+}) => {
   // The score stays text while it is typed, so "8." and an empty field are possible.
   const form = useForm({
     defaultValues: { score: submission.manualScore?.toString() ?? "", feedback: submission.feedback ?? "" },
@@ -105,7 +109,12 @@ const GradeForm = ({ submission, gradingType, maxScore, onSubmitGrade }: Omit<Pr
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>Submit Grade</Button>
+        <div className="flex gap-2">
+          {onCancel && (
+            <Button type="button" variant="outline" className="flex-1" disabled={form.formState.isSubmitting} onClick={onCancel}>Cancel</Button>
+          )}
+          <Button type="submit" className="flex-1" disabled={form.formState.isSubmitting}>{onCancel ? "Save Grade" : "Submit Grade"}</Button>
+        </div>
       </form>
     </Form>
   );
@@ -134,6 +143,7 @@ const SavedGrade = ({ submission, gradingType, maxScore }: Pick<Props, "submissi
 /** The grade of one submission: the system's, and the instructor's to give. */
 const GradingPanel = ({ submission, gradingType, maxScore, onSubmitGrade, onShowTests }: Props) => {
   const isGraded = submission.gradingStatus === "graded";
+  const [editing, setEditing] = useState(false);
   const systemScore = (sub: string) => <ScoreBlock label="System Score" value={submission.autoScore ?? 0} max={maxScore} sub={sub} />;
 
   return (
@@ -160,9 +170,22 @@ const GradingPanel = ({ submission, gradingType, maxScore, onSubmitGrade, onShow
                 {systemScore("Automated tests")}
               </>
             )}
-            {isGraded
-              ? <SavedGrade submission={submission} gradingType={gradingType} maxScore={maxScore} />
-              : <GradeForm submission={submission} gradingType={gradingType} maxScore={maxScore} onSubmitGrade={onSubmitGrade} />}
+            {isGraded && !editing ? (
+              <>
+                <SavedGrade submission={submission} gradingType={gradingType} maxScore={maxScore} />
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing(true)}>
+                  <Pencil size={13} />Edit grade
+                </Button>
+              </>
+            ) : (
+              <GradeForm
+                submission={submission}
+                gradingType={gradingType}
+                maxScore={maxScore}
+                onSubmitGrade={(update) => { setEditing(false); onSubmitGrade(update); }}
+                onCancel={isGraded ? () => setEditing(false) : undefined}
+              />
+            )}
           </>
         )}
       </div>

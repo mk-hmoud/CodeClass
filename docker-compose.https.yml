@@ -1,0 +1,27 @@
+# Serves the site on https://<SITE_IP> as well. In .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml
+#   SITE_IP=<the server's public IPv4 address>
+# Port 443 must be reachable from the internet.
+services:
+  https:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    environment:
+      SITE_IP: ${SITE_IP:?Set SITE_IP in .env}
+    ports:
+      - "443:443"
+    volumes:
+      - ./ops/https/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificate and its key; without this every restart asks for a new one.
+      - caddy_data:/data
+    depends_on:
+      - client
+      - server
+
+volumes:
+  caddy_data:

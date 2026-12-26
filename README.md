@@ -42,6 +42,17 @@ docker compose exec server node dist/scripts/seedDemo.js
 
 It prints a random password for the demo accounts (set `DEMO_PASSWORD` to choose one). It replaces all existing data, so it refuses to run on a database with real accounts. `dist/scripts/seedAdmin.js` creates the admin account the same way.
 
+### HTTPS
+
+For a server with a public IP address and port 443 free, no domain needed. Add to `.env`:
+
+```bash
+COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml
+SITE_IP=203.0.113.7   # the server's address
+```
+
+Then `docker compose up -d`. Caddy gets a free Let's Encrypt certificate for the address and renews it every few days. The site is then on `https://<SITE_IP>`; port 8080 keeps working without encryption.
+
 ### For development
 
 Needs Node 20, Docker, Redis, `g++` and `cmake`.

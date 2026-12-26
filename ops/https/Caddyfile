@@ -1,0 +1,35 @@
+# HTTPS in front of the site, with a certificate for the server's bare IP
+# address ({$SITE_IP}). See docker-compose.https.yml.
+{
+	# Browsers do not send a name when they open an IP address, and inside the
+	# container Caddy cannot see which address was asked for.
+	default_sni {$SITE_IP}
+	auto_https disable_redirects
+}
+
+https://{$SITE_IP} {
+	tls {
+		issuer acme {
+			# The only kind Let's Encrypt gives for an address: valid for six
+			# days, renewed by Caddy well before that.
+			profile shortlived
+			# Port 80 may belong to another site, so prove the address on 443.
+			disable_http_challenge
+		}
+	}
+	request_body {
+		max_size 2MB
+	}
+
+	# Straight to the server, which trusts exactly one proxy for the visitor's
+	# address (the sign-in limits need the real one).
+	handle /api/* {
+		header ?X-Content-Type-Options nosniff
+		header ?Referrer-Policy strict-origin-when-cross-origin
+		header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		reverse_proxy server:5000
+	}
+	handle {
+		reverse_proxy client:80
+	}
+}

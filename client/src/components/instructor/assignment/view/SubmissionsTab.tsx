@@ -44,9 +44,7 @@ const SubmissionsTab: React.FC<SubmissionsTabProps> = ({
 
   const handleSubmitGrade = (update: GradedSubmission) => {
     onGraded(update);
-    // Brief pause so the toast SubmissionDetailsView raised is readable before
-    // the view changes under it.
-    setTimeout(handleBackToList, 1500);
+    handleBackToList();
   };
 
   if (viewMode === "details" && selectedSubmission) {

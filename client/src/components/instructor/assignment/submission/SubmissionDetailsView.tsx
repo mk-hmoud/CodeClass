@@ -1,23 +1,17 @@
 import BackButton from "@/components/BackButton";
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Check, X, Clock, Code, FileText, Image as ImageIcon, ZoomIn, Download } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
-import { useForm } from "react-hook-form";
-import { Textarea } from "@/components/ui/textarea";
-import { toast } from "sonner";
-import { apiErrorMessage } from "@/lib/apiError";
 import { formatDateTime } from "@/lib/dates";
 import { TestResult } from "@/types/TestCase";
 import { FullSubmission } from "@/types/Submission";
-import { updateManualGrade } from "@/services/GradesService";
 import type { GradedSubmission } from "@/types/Submission";
 import { safeImageUrl } from "@/lib/safeImageUrl";
+import GradingPanel from "./GradingPanel";
 
 interface SubmissionDetailsViewProps {
   assignmentScore: number;
@@ -39,44 +33,11 @@ const STATUS_META: Record<string, { label: string; className: string }> = {
   "pending":      { label: "Pending",      className: "bg-warning/15 text-warning border-warning/30 border text-[11px]" },
 };
 
-/** The hybrid score, to two decimals like the server stores it. */
-const average = (a?: number | null, b?: number | null) => Number((((a ?? 0) + (b ?? 0)) / 2).toFixed(2));
-
 const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
   assignmentScore, submission, gradingType, onBack, onSubmitGrade,
 }) => {
   const [activeTab, setActiveTab] = useState("code");
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
-  const [calculatedFinalScore, setCalculatedFinalScore] = useState(
-    submission.finalScore ?? average(submission.autoScore, submission.manualScore)
-  );
-
-  const form = useForm({
-    defaultValues: { manualScore: submission.manualScore ?? 0, feedback: submission.feedback ?? "" },
-  });
-
-  const watchedManualScore = form.watch("manualScore");
-  useEffect(() => {
-    if (gradingType === "Hybrid") {
-      setCalculatedFinalScore(average(submission.autoScore, watchedManualScore));
-    }
-  }, [watchedManualScore, submission.autoScore, gradingType]);
-
-  const handleSubmitGrade = async (values: { manualScore: number; feedback: string }) => {
-    try {
-      const result = await updateManualGrade({ submissionId: submission.submissionId, manualScore: values.manualScore, feedback: values.feedback });
-      onSubmitGrade({
-        submissionId: result.submissionId,
-        finalScore: result.finalScore,
-        gradingStatus: result.gradingStatus as GradedSubmission["gradingStatus"],
-        manualScore: values.manualScore,
-        feedback: values.feedback,
-      });
-      toast.success("Grade saved");
-    } catch (err) {
-      toast.error(apiErrorMessage(err, "Could not save grade"));
-    }
-  };
 
   const { passedTests = 0, totalTests = 0 } = submission.verdict.metrics ?? {};
   const passedPercent = totalTests > 0 ? (passedTests / totalTests) * 100 : 0;
@@ -156,149 +117,6 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
         </div>
       </div>
     );
-  };
-
-  const ScoreBlock = ({ label, value, sub }: { label: string; value: number; sub?: string }) => (
-    <div>
-      <p className="text-xs text-muted-foreground mb-1">{label}</p>
-      <p className="text-3xl font-bold tabular-nums">
-        {value}<span className="text-base text-muted-foreground font-normal">/{assignmentScore}</span>
-      </p>
-      {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
-    </div>
-  );
-
-  const renderGrading = () => {
-    const isGraded = submission.gradingStatus === "graded";
-
-    const GradingCard = ({ children }: { children: React.ReactNode }) => (
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-border">
-          <h2 className="font-semibold text-sm">Grading</h2>
-        </div>
-        <div className="p-5 space-y-5">{children}</div>
-      </div>
-    );
-
-    if (gradingType === "Automatic") return (
-      <GradingCard>
-        <ScoreBlock label="System Score" value={submission.autoScore ?? 0} sub="Based on automated test results" />
-        <div className="pt-4 border-t border-border">
-          <p className="text-xs text-muted-foreground mb-3">This assignment is automatically graded. The system score is final.</p>
-          <Button variant="outline" size="sm" onClick={() => setActiveTab("test-results")}>View Test Results</Button>
-        </div>
-      </GradingCard>
-    );
-
-    if (gradingType === "Manual") {
-      if (isGraded) return (
-        <GradingCard>
-          <ScoreBlock label="Instructor Score" value={submission.manualScore ?? 0} sub="Manually graded by instructor" />
-          {submission.feedback && (
-            <div className="pt-4 border-t border-border">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Feedback</p>
-              <div className="p-3 bg-muted/30 rounded-lg text-sm whitespace-pre-wrap">{submission.feedback}</div>
-            </div>
-          )}
-        </GradingCard>
-      );
-      return (
-        <GradingCard>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleSubmitGrade)} className="space-y-4">
-              <FormField control={form.control} name="manualScore" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Score (0–{assignmentScore})</FormLabel>
-                  <FormControl>
-                    <input type="number" min={0} max={assignmentScore}
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      {...field} onChange={(e) => field.onChange(parseInt(e.target.value) || 0)} />
-                  </FormControl>
-                </FormItem>
-              )} />
-              <FormField control={form.control} name="feedback" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Feedback</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="Provide feedback for the student…" className="min-h-28 resize-none" {...field} />
-                  </FormControl>
-                </FormItem>
-              )} />
-              <Button type="submit" className="w-full">Submit Grade</Button>
-            </form>
-          </Form>
-        </GradingCard>
-      );
-    }
-
-    if (gradingType === "Hybrid") {
-      const hybridBanner = (
-        <div className="p-3 bg-violet-500/8 border border-violet-500/25 rounded-lg">
-          <p className="text-xs font-semibold text-violet-600 mb-0.5">Hybrid Grading</p>
-          <p className="text-xs text-muted-foreground">
-            {isGraded ? "Graded using both automated tests and instructor review." : "Auto-graded. Requires instructor review and final score."}
-          </p>
-        </div>
-      );
-
-      if (isGraded) return (
-        <GradingCard>
-          {hybridBanner}
-          <ScoreBlock label="System Score" value={submission.autoScore ?? 0} sub="Automated tests" />
-          <div className="pt-4 border-t border-border">
-            <ScoreBlock label="Instructor Score" value={submission.manualScore ?? 0} sub="Manually graded" />
-          </div>
-          <div className="pt-4 border-t border-border">
-            <p className="text-xs text-muted-foreground mb-1">Final Score</p>
-            <p className="text-3xl font-bold text-violet-600 tabular-nums">
-              {submission.finalScore ?? 0}<span className="text-base text-muted-foreground font-normal">/{assignmentScore}</span>
-            </p>
-          </div>
-          {submission.feedback && (
-            <div className="pt-4 border-t border-border">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Feedback</p>
-              <div className="p-3 bg-muted/30 rounded-lg text-sm whitespace-pre-wrap">{submission.feedback}</div>
-            </div>
-          )}
-        </GradingCard>
-      );
-
-      return (
-        <GradingCard>
-          {hybridBanner}
-          <ScoreBlock label="System Score" value={submission.autoScore ?? 0} sub="Automated tests" />
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleSubmitGrade)} className="space-y-4 pt-4 border-t border-border">
-              <FormField control={form.control} name="manualScore" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Instructor Score (0–{assignmentScore})</FormLabel>
-                  <FormControl>
-                    <input type="number" min={0} max={assignmentScore}
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      {...field} onChange={(e) => field.onChange(parseInt(e.target.value) || 0)} />
-                  </FormControl>
-                </FormItem>
-              )} />
-              <div className="flex items-center justify-between text-sm px-3 py-2 bg-violet-500/8 border border-violet-500/25 rounded-lg">
-                <span className="text-xs text-muted-foreground">Calculated final score</span>
-                <span className="font-bold text-violet-600">{calculatedFinalScore}/{assignmentScore}</span>
-              </div>
-              <FormField control={form.control} name="feedback" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Feedback</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="Provide feedback for the student…" className="min-h-28 resize-none" {...field} />
-                  </FormControl>
-                </FormItem>
-              )} />
-              <Button type="submit" className="w-full">Submit Grade</Button>
-            </form>
-          </Form>
-        </GradingCard>
-      );
-    }
-
-    return null;
   };
 
   const gradingMeta = GRADING_META[gradingType];
@@ -394,7 +212,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
         </div>
 
         {/* Right column — grading */}
-        <div className="w-full md:w-80 lg:w-96">{renderGrading()}</div>
+        <div className="w-full md:w-80 lg:w-96"><GradingPanel submission={submission} gradingType={gradingType} maxScore={assignmentScore} onSubmitGrade={onSubmitGrade} onShowTests={() => setActiveTab("test-results")} /></div>
       </div>
 
       <Dialog open={!!lightboxImage} onOpenChange={(open) => !open && setLightboxImage(null)}>

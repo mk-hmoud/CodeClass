@@ -93,3 +93,32 @@ describe('the repo migrations', () => {
     expect(rows.map((r) => r.filename)).toEqual(files);
   });
 });
+
+describe('2026-12-26_libraries_in_one_place', () => {
+  const file = fs.readFileSync(path.join(DEFAULT_DB_DIR, 'migrations/2026-12-26_libraries_in_one_place.sql'), 'utf8');
+  const columns = async () =>
+    (await target.query(
+      `SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' ORDER BY 1, 2`
+    )).rows;
+
+  it('keeps the library each problem was judged with, and can run twice', async () => {
+    await target.query(fs.readFileSync(path.join(DEFAULT_DB_DIR, 'schema.sql'), 'utf8'));
+    const expected = await columns();
+    await target.query(`
+      ALTER TABLE assignments ADD COLUMN library_id INT REFERENCES libraries(library_id) ON DELETE SET NULL;
+      ALTER TABLE assignment_problems ADD COLUMN library_id INT REFERENCES libraries(library_id) ON DELETE SET NULL;
+      INSERT INTO users (user_id, password_hash, first_name, email) VALUES (1, 'x', 'T', 't@test.local');
+      INSERT INTO instructors (instructor_id, user_id) VALUES (1, 1);
+      INSERT INTO classrooms (classroom_id, instructor_id, classroom_name, classroom_code) VALUES (1, 1, 'C', 'C');
+      INSERT INTO libraries (library_id, instructor_id, name) VALUES (1, 1, 'assignment'), (2, 1, 'problem'), (3, 1, 'linked');
+      INSERT INTO problems (problem_id, instructor_id, title, description) VALUES (1, 1, 'a', ''), (2, 1, 'b', ''), (3, 1, 'c', '');
+      INSERT INTO assignments (assignment_id, classroom_id, grading_method, library_id) VALUES (1, 1, 'Automatic', 1), (2, 1, 'Automatic', NULL);
+      INSERT INTO assignment_problems (assignment_id, problem_id, library_id) VALUES (1, 1, NULL), (1, 2, 2), (1, 3, 2), (2, 1, NULL);
+      INSERT INTO assignment_problem_libraries (assignment_id, problem_id, library_id) VALUES (1, 3, 3);`);
+    await target.query(file);
+    await target.query(file);
+    const { rows } = await target.query(`SELECT assignment_id, problem_id, library_id FROM assignment_problem_libraries ORDER BY 1, 2`);
+    expect(rows.map((r) => Object.values(r))).toEqual([[1, 1, 1], [1, 2, 2], [1, 3, 3]]);
+    expect(await columns()).toEqual(expected);
+  });
+});

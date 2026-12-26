@@ -195,17 +195,8 @@ CREATE TABLE library_files (
   UNIQUE (library_id, language_id)
 );
 
-ALTER TABLE assignments
-  ADD COLUMN library_id INT REFERENCES libraries(library_id) ON DELETE SET NULL;
-
--- Library linking is per-problem within an assignment (grading falls back to
--- the assignment-level library above when a problem has none).
-ALTER TABLE assignment_problems
-  ADD COLUMN library_id INT REFERENCES libraries(library_id) ON DELETE SET NULL;
-
--- A problem can link several libraries, concatenated in `position` order when
--- grading. assignment_problems.library_id above is the legacy single link and
--- is only used as a fallback when a problem has no rows here.
+-- The helper-code libraries of a problem within an assignment, joined in
+-- `position` order when grading.
 CREATE TABLE assignment_problem_libraries (
   assignment_id INT NOT NULL,
   problem_id    INT NOT NULL,
@@ -228,10 +219,8 @@ CREATE TABLE schema_libraries (
 );
 
 -- A SQL problem's test case either writes its own setup SQL inline (input)
--- or points at a reusable schema_libraries row -- same "attach a reusable
--- resource" pattern as assignments.library_id above, just resolved per test
--- case instead of per assignment, since setup data (unlike library code)
--- naturally varies test case to test case within the same problem.
+-- or points at a reusable schema_libraries row. Per test case, since setup data
+-- (unlike library code) varies between the test cases of one problem.
 ALTER TABLE problem_test_cases
   ADD COLUMN schema_library_id INT REFERENCES schema_libraries(schema_library_id) ON DELETE SET NULL;
 

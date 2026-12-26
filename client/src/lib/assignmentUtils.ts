@@ -23,7 +23,6 @@ export const formSchema = z.object({
   // the Problems builder (outside the form), so these stay in the schema for
   // back-compat of FormValues consumers but are no longer form-validated here.
   problemId: z.string().optional(),
-  libraryId: z.string().optional(),
   groupId: z.string().optional(),
   title: z.string().optional(),
   description: z.string().optional(),

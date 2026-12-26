@@ -173,10 +173,7 @@ export async function ownsAssignmentParts(instructorId: number, data: NewAssignm
   const problems = data.problems?.length ? data.problems : [{ problemId: data.problemId! }];
   if (!(await instructorOwnsProblems(instructorId, problems.map((p) => p.problemId)))) return false;
 
-  const libraryIds = [...new Set(
-    [data.libraryId, ...(data.problems ?? []).flatMap((p) => [p.libraryId, ...(p.libraryIds ?? [])])]
-      .filter((id) => id != null)
-  )];
+  const libraryIds = [...new Set((data.problems ?? []).flatMap((p) => p.libraryIds ?? []))];
   if (libraryIds.length > 0 &&
       (await count(`SELECT count(*)::int AS n FROM libraries WHERE instructor_id = $1 AND library_id = ANY($2::int[])`, [instructorId, libraryIds])) !== libraryIds.length) {
     return false;

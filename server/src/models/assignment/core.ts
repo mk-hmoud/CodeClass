@@ -18,16 +18,14 @@ export const createAssignment = async (
           points: p.points ?? assignment.points ?? 100,
           position: p.position ?? i,
           languages: p.languages,
-          // A problem can link several helper-code libraries; accept the new
-          // libraryIds[] and fall back to the legacy single libraryId.
-          libraryIds: p.libraryIds ?? (p.libraryId != null ? [p.libraryId] : []),
+          libraryIds: p.libraryIds ?? [],
         }))
       : [{
           problemId: assignment.problemId!, // newAssignment needs one or the other
           points: assignment.points ?? 100,
           position: 0,
           languages: assignment.languages,
-          libraryIds: assignment.libraryId != null ? [assignment.libraryId] : [],
+          libraryIds: [],
         }];
     const primaryProblemId = problemSet[0].problemId;
 
@@ -41,10 +39,9 @@ export const createAssignment = async (
         max_submissions,
         publish_date,
         due_date,
-        library_id,
         group_id,
         grade_release_mode
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
       RETURNING assignment_id, title, description
     `;
     const {
@@ -58,7 +55,6 @@ export const createAssignment = async (
       assignment.max_submissions ?? null,
       assignment.publish_date || null,
       assignment.due_date || null,
-      assignment.libraryId ?? null,
       assignment.groupId ?? null,
       assignment.grade_release_mode || "immediate",
     ]);
@@ -86,12 +82,12 @@ export const createAssignment = async (
       }
     }
 
-    // The ordered problem set, plus each problem's own starter code.
+    // The ordered problem set, plus each problem's own starter code and libraries.
     const apSql = `
-      INSERT INTO assignment_problems (assignment_id, problem_id, points, position, library_id)
-      VALUES ($1,$2,$3,$4,$5)
+      INSERT INTO assignment_problems (assignment_id, problem_id, points, position)
+      VALUES ($1,$2,$3,$4)
       ON CONFLICT (assignment_id, problem_id) DO UPDATE
-        SET points = EXCLUDED.points, position = EXCLUDED.position, library_id = EXCLUDED.library_id
+        SET points = EXCLUDED.points, position = EXCLUDED.position
     `;
     const langSql = `
       INSERT INTO assignment_languages_pairs
@@ -105,14 +101,7 @@ export const createAssignment = async (
       ON CONFLICT (assignment_id, problem_id, library_id) DO UPDATE SET position = EXCLUDED.position
     `;
     for (const p of problemSet) {
-      // ap.library_id keeps the first library for the legacy fallback path; the
-      // full ordered set lives in assignment_problem_libraries.
-      await client.query(apSql, [assignmentId, p.problemId, p.points, p.position, p.libraryIds[0] ?? null]);
-      // Replace this problem's library set (idempotent on re-run/upsert).
-      await client.query(
-        `DELETE FROM assignment_problem_libraries WHERE assignment_id = $1 AND problem_id = $2`,
-        [assignmentId, p.problemId]
-      );
+      await client.query(apSql, [assignmentId, p.problemId, p.points, p.position]);
       for (let li = 0; li < p.libraryIds.length; li++) {
         await client.query(apLibSql, [assignmentId, p.problemId, p.libraryIds[li], li]);
       }

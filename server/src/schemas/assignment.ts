@@ -22,8 +22,6 @@ export const newAssignment = z.object({
         points: points("Each problem's points").nullish(),
         position: z.number().int().min(0).max(1000).nullish(),
         languages,
-        /** Older clients: a single library instead of libraryIds. */
-        libraryId: id('library').nullish(),
         /** Helper-code libraries, in link order. */
         libraryIds: z.array(id('library')).nullish(),
       })
@@ -38,7 +36,6 @@ export const newAssignment = z.object({
   publish_date: optionalDate('The publish date'),
   due_date: optionalDate('The due date'),
   grade_release_mode: z.enum(['immediate', 'on_deadline', 'manual'], { message: 'Choose when grades are released.' }).nullish(),
-  libraryId: id('library').nullish(),
   groupId: id('group').nullish(),
   testCaseOverrides: z
     .array(

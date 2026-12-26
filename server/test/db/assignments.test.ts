@@ -125,6 +125,7 @@ describe('an assignment with several problems', () => {
 describe('library code', () => {
   it('is joined in the order it was linked, for that problem and language only', async () => {
     expect(await getLibraryCodeForAssignment(a.assignmentId, 'python', a.text)).toBe('# second\n\n# first');
+    expect(await getLibraryCodeForAssignment(a.assignmentId, 'python')).toBe('# second\n\n# first');
     expect(await getLibraryCodeForAssignment(a.assignmentId, 'cpp', a.text)).toBeNull();
     expect(await getLibraryCodeForAssignment(a.assignmentId, 'python', a.sql)).toBeNull();
   });

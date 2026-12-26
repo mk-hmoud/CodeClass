@@ -76,8 +76,6 @@ export interface AssignmentCreationData {
     points?: number;
     position?: number;
     languages?: Array<{ languageId: number; initial_code?: string }>;
-    /** @deprecated single library — superseded by libraryIds. */
-    libraryId?: number | null;
     /** Helper-code libraries linked to this problem, in link order. */
     libraryIds?: number[];
   }>;
@@ -89,7 +87,6 @@ export interface AssignmentCreationData {
   publish_date?: Date | string;
   due_date?: Date | string;
   grade_release_mode?: "immediate" | "on_deadline" | "manual";
-  libraryId?: number;
   groupId?: number;
   testCaseOverrides?: Array<{
     testCaseId: number;

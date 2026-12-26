@@ -132,39 +132,29 @@ export const deleteLibrary = async (libraryId: number): Promise<void> => {
   await pool.query(query, [libraryId]);
 };
 
+/** The code of every library linked to a problem in an assignment, for one
+ *  language and in link order. Null when there is none. */
 export const getLibraryCodeForAssignment = async (
   assignmentId: number,
   languageName: string,
   problemId?: number
 ): Promise<string | null> => {
-  // A problem can link several libraries (assignment_problem_libraries):
-  // concatenate their code for this language, in link order.
-  const multiQuery = `
-    SELECT lf.content
-    FROM assignment_problem_libraries apl
-    JOIN library_files lf ON lf.library_id = apl.library_id
-    JOIN languages l ON l.language_id = lf.language_id
-    WHERE apl.assignment_id = $1 AND apl.problem_id = $3 AND l.name = $2
-    ORDER BY apl.position, apl.library_id
-  `;
-  const multi = await pool.query(multiQuery, [assignmentId, languageName, problemId ?? null]);
-  if (multi.rows.length > 0) {
-    return multi.rows.map((r) => r.content).join("\n\n");
-  }
-
-  // Fallback for problems with no linked set: the legacy per-problem library,
-  // then the assignment-level library.
-  const query = `
-    SELECT lf.content
-    FROM assignments a
-    LEFT JOIN assignment_problems ap
-      ON ap.assignment_id = a.assignment_id AND ap.problem_id = $3
-    JOIN library_files lf ON lf.library_id = COALESCE(ap.library_id, a.library_id)
-    JOIN languages l ON l.language_id = lf.language_id
-    WHERE a.assignment_id = $1 AND l.name = $2
-  `;
-  const { rows } = await pool.query(query, [assignmentId, languageName, problemId ?? null]);
-  return rows[0]?.content ?? null;
+  const { rows } = await pool.query(
+    `SELECT lf.content
+       FROM assignment_problem_libraries apl
+       JOIN library_files lf ON lf.library_id = apl.library_id
+       JOIN languages l ON l.language_id = lf.language_id
+      WHERE apl.assignment_id = $1 AND l.name = $2
+        -- Without a problemId: the assignment's first problem.
+        AND apl.problem_id = COALESCE($3, (
+          SELECT ap.problem_id FROM assignment_problems ap
+           WHERE ap.assignment_id = $1
+           ORDER BY ap.position, ap.problem_id LIMIT 1
+        ))
+      ORDER BY apl.position, apl.library_id`,
+    [assignmentId, languageName, problemId ?? null]
+  );
+  return rows.length > 0 ? rows.map((r) => r.content).join("\n\n") : null;
 };
 
 export const getLibraryOwnerInstructorId = async (libraryId: number): Promise<number | null> => {

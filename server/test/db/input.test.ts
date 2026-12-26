@@ -49,7 +49,7 @@ const requests: [Role, string, (fx: Fixture) => { path: string; body: Record<str
     path: '/api/assignments',
     body: {
       classroomId: fx.classroomId, problemId: fx.problemId, title: 'A', description: '', points: 10, grading_method: 'Automatic', max_submissions: 3,
-      publish_date: new Date().toISOString(), due_date: '', grade_release_mode: 'manual', libraryId: fx.libraryId, groupId: fx.groupId,
+      publish_date: new Date().toISOString(), due_date: '', grade_release_mode: 'manual', groupId: fx.groupId,
       problems: [{ problemId: fx.problemId, points: 10, position: 0, languages: [{ languageId: 1, initial_code: '' }], libraryIds: [fx.libraryId] }],
       testCaseOverrides: [], languages: [{ languageId: 1 }],
     },

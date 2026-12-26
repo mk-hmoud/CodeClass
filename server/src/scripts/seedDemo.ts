@@ -313,15 +313,19 @@ async function main() {
     );
 
     const imageAssignmentRes = await client.query(
-      `INSERT INTO assignments (classroom_id, title, description, points, grading_method, publish_date, due_date, library_id)
-       VALUES ($1,$2,$3,50,'Manual', now(), now() + interval '14 days', $4)
+      `INSERT INTO assignments (classroom_id, title, description, points, grading_method, publish_date, due_date)
+       VALUES ($1,$2,$3,50,'Manual', now(), now() + interval '14 days')
        RETURNING assignment_id`,
-      [classroomId, 'Draw a Solid Square', 'Draw a solid square using the provided image library.', libraryId]
+      [classroomId, 'Draw a Solid Square', 'Draw a solid square using the provided image library.']
     );
     const imageAssignmentId = imageAssignmentRes.rows[0].assignment_id;
     await client.query(
       `INSERT INTO assignment_problems (assignment_id, problem_id, points, position) VALUES ($1,$2,50,0)`,
       [imageAssignmentId, imageProblemId]
+    );
+    await client.query(
+      `INSERT INTO assignment_problem_libraries (assignment_id, problem_id, library_id) VALUES ($1,$2,$3)`,
+      [imageAssignmentId, imageProblemId, libraryId]
     );
 
     const cppStarter = `#include "lib.h"\n\nint main() {\n    ColorImage img(128, 128);\n    // TODO: draw a solid square somewhere in the image\n    img.Save("output.png");\n    return 0;\n}\n`;

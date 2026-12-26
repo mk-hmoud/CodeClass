@@ -54,7 +54,6 @@ const CreateAssignmentPage: React.FC = () => {
     resolver: zodResolver(formSchema),
     defaultValues: {
       problemId: "",
-      libraryId: "",
       groupId: "",
       title: "",
       description: "",
@@ -171,7 +170,6 @@ const CreateAssignmentPage: React.FC = () => {
       max_submissions: formData.enable_max_submissions ? formData.max_submissions : undefined,
       publish_date: publishDate ?? undefined,
       due_date: dueDate ?? undefined,
-      libraryId: formData.libraryId ? Number(formData.libraryId) : undefined,
       groupId: formData.groupId ? Number(formData.groupId) : undefined,
       testCaseOverrides: formData.groupId ? problemOverrides : undefined,
       languages: problems[0].languages,

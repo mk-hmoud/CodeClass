@@ -15,7 +15,7 @@ export const useLeaveGuard = (unsaved: boolean) => {
   mustAskRef.current = mustAsk;
 
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    currentLocation.pathname !== nextLocation.pathname && mustAskRef.current());
+    currentLocation.pathname + currentLocation.search !== nextLocation.pathname + nextLocation.search && mustAskRef.current());
 
   // Closing or reloading the tab: the browser asks in its own words.
   useEffect(() => {
@@ -24,8 +24,10 @@ export const useLeaveGuard = (unsaved: boolean) => {
     return () => window.removeEventListener("beforeunload", ask);
   }, []);
 
+  /** Say that the work is saved, for someone else to leave the page after it. */
+  const release = () => { saved.current = true; };
   const leave = (path: string) => {
-    saved.current = true;
+    release();
     navigate(path);
   };
 
@@ -40,5 +42,5 @@ export const useLeaveGuard = (unsaved: boolean) => {
       onConfirm={() => blocker.proceed?.()}
     />
   );
-  return { dialog, leave };
+  return { dialog, leave, release };
 };

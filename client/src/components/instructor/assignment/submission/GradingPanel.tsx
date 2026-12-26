@@ -7,6 +7,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiErrorMessage } from "@/lib/apiError";
+import { formatScore } from "@/lib/scores";
+import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { updateManualGrade } from "@/services/GradesService";
 import { FullSubmission, GradedSubmission } from "@/types/Submission";
 
@@ -15,7 +17,10 @@ interface Props {
   gradingType: "Automatic" | "Manual" | "Hybrid";
   /** What the problem is worth. */
   maxScore: number;
-  onSubmitGrade: (update: GradedSubmission) => void;
+  /** Whether another submission waits for a grade. */
+  hasNext?: boolean;
+  /** `goOn`: the instructor wants the next submission to grade. */
+  onSubmitGrade: (update: GradedSubmission, goOn: boolean) => void;
   onShowTests: () => void;
 }
 
@@ -26,7 +31,7 @@ const ScoreBlock = ({ label, value, max, sub }: { label: string; value: number; 
   <div>
     <p className="text-xs text-muted-foreground mb-1">{label}</p>
     <p className="text-3xl font-bold tabular-nums">
-      {value}<span className="text-base text-muted-foreground font-normal">/{max}</span>
+      {formatScore(value)}<span className="text-base text-muted-foreground font-normal">/{max}</span>
     </p>
     {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
   </div>
@@ -39,36 +44,41 @@ const HybridBanner = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-const GradeForm = ({ submission, gradingType, maxScore, onSubmitGrade, onCancel }: Omit<Props, "onShowTests"> & {
+const GradeForm = ({ submission, gradingType, maxScore, hasNext, onSubmitGrade, onCancel }: Omit<Props, "onShowTests"> & {
   /** Given when a saved grade is being changed. */
   onCancel?: () => void;
 }) => {
   // The score stays text while it is typed, so "8." and an empty field are possible.
   const form = useForm({
-    defaultValues: { score: submission.manualScore?.toString() ?? "", feedback: submission.feedback ?? "" },
+    defaultValues: { score: submission.manualScore == null ? "" : formatScore(submission.manualScore), feedback: submission.feedback ?? "" },
   });
   const typed = form.watch("score");
+  const guard = useLeaveGuard(form.formState.isDirty);
 
-  const save = async ({ score, feedback }: { score: string; feedback: string }) => {
+  const save = (goOn: boolean) => async ({ score, feedback }: { score: string; feedback: string }) => {
     const manualScore = Number(score);
     try {
       const result = await updateManualGrade({ submissionId: submission.submissionId, manualScore, feedback });
       toast.success("Grade saved");
+      guard.release();
       onSubmitGrade({
         submissionId: result.submissionId,
         finalScore: result.finalScore,
         gradingStatus: result.gradingStatus as GradedSubmission["gradingStatus"],
         manualScore,
         feedback,
-      });
+      }, goOn);
     } catch (err) {
       toast.error(apiErrorMessage(err, "Could not save grade"));
     }
   };
 
+  // Changing one grade is not going through the list.
+  const goOnToNext = hasNext && !onCancel;
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(save)} noValidate className="space-y-4">
+      <form onSubmit={form.handleSubmit(save(false))} noValidate className="space-y-4">
         <FormField
           control={form.control}
           name="score"
@@ -113,9 +123,13 @@ const GradeForm = ({ submission, gradingType, maxScore, onSubmitGrade, onCancel 
           {onCancel && (
             <Button type="button" variant="outline" className="flex-1" disabled={form.formState.isSubmitting} onClick={onCancel}>Cancel</Button>
           )}
-          <Button type="submit" className="flex-1" disabled={form.formState.isSubmitting}>{onCancel ? "Save Grade" : "Submit Grade"}</Button>
+          <Button type="submit" variant={goOnToNext ? "outline" : "default"} className="flex-1" disabled={form.formState.isSubmitting}>Save grade</Button>
+          {goOnToNext && (
+            <Button type="button" className="flex-1" disabled={form.formState.isSubmitting} onClick={form.handleSubmit(save(true))}>Save and next</Button>
+          )}
         </div>
       </form>
+      {guard.dialog}
     </Form>
   );
 };
@@ -127,7 +141,7 @@ const SavedGrade = ({ submission, gradingType, maxScore }: Pick<Props, "submissi
       <div className="pt-4 border-t border-border">
         <p className="text-xs text-muted-foreground mb-1">Final Score</p>
         <p className="text-3xl font-bold text-info tabular-nums">
-          {submission.finalScore ?? 0}<span className="text-base text-muted-foreground font-normal">/{maxScore}</span>
+          {formatScore(submission.finalScore ?? 0)}<span className="text-base text-muted-foreground font-normal">/{maxScore}</span>
         </p>
       </div>
     )}
@@ -141,7 +155,7 @@ const SavedGrade = ({ submission, gradingType, maxScore }: Pick<Props, "submissi
 );
 
 /** The grade of one submission: the system's, and the instructor's to give. */
-const GradingPanel = ({ submission, gradingType, maxScore, onSubmitGrade, onShowTests }: Props) => {
+const GradingPanel = ({ submission, gradingType, maxScore, hasNext, onSubmitGrade, onShowTests }: Props) => {
   const isGraded = submission.gradingStatus === "graded";
   const [editing, setEditing] = useState(false);
   const systemScore = (sub: string) => <ScoreBlock label="System Score" value={submission.autoScore ?? 0} max={maxScore} sub={sub} />;
@@ -182,7 +196,8 @@ const GradingPanel = ({ submission, gradingType, maxScore, onSubmitGrade, onShow
                 submission={submission}
                 gradingType={gradingType}
                 maxScore={maxScore}
-                onSubmitGrade={(update) => { setEditing(false); onSubmitGrade(update); }}
+                hasNext={hasNext}
+                onSubmitGrade={(update, goOn) => { setEditing(false); onSubmitGrade(update, goOn); }}
                 onCancel={isGraded ? () => setEditing(false) : undefined}
               />
             )}

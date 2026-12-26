@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  MoreVertical, Trash2, Clock, Calendar, BookOpen, Zap, ClipboardCheck, Megaphone, Eye,
+  MoreVertical, Trash2, Clock, Calendar, BookOpen, Zap, ClipboardCheck, Megaphone, Eye, Pencil,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -16,6 +16,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { FullSubmission, GradedSubmission } from "@/types/Submission";
 import { motion } from "framer-motion";
+import EditAssignmentDialog from "@/components/instructor/assignment/EditAssignmentDialog";
 import DeleteAssignmentDialog from "@/components/instructor/assignment/DeleteAssignmentDialog";
 import OverviewTab from "@/components/instructor/assignment/view/OverviewTab";
 import ProblemTab from "@/components/instructor/assignment/view/ProblemTab";
@@ -24,6 +25,7 @@ import ExportTab from "@/components/instructor/assignment/view/ExportTab";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import LoadError from "@/components/LoadError";
 import Skeleton from "@/components/Skeleton";
+import { useTab } from "@/hooks/useAddress";
 import { keys, useAssignment, useReload } from "@/hooks/queries";
 import { formatDateTime } from "@/lib/dates";
 import { releaseGrades } from "@/services/AssignmentService";
@@ -53,7 +55,8 @@ const InstructorAssignment: React.FC = () => {
   const { assignmentId: assignmentParam, classroomId } = useParams<{ assignmentId: string; classroomId: string }>();
   const assignmentId = Number(assignmentParam);
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useTab(TABS.map((t) => t.id));
+  const [editing, setEditing] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
   const [askRelease, setAskRelease] = useState(false);
   const [releasingGrades, setReleasingGrades] = useState(false);
@@ -88,7 +91,7 @@ const InstructorAssignment: React.FC = () => {
   if (!data && error) {
     return (
       <div className="max-w-6xl mx-auto w-full px-6 py-8 space-y-6">
-        <BackButton onClick={handleBack}>Back to Classroom</BackButton>
+        <BackButton onClick={handleBack}>Back to class</BackButton>
         <LoadError what="this assignment" error={error} onRetry={refetch} />
       </div>
     );
@@ -118,7 +121,7 @@ const InstructorAssignment: React.FC = () => {
       <div className="border-b border-border bg-gradient-to-br from-background via-background to-muted/30">
         <div className="max-w-6xl mx-auto px-6 py-6">
           <BackButton onClick={handleBack} className="mb-5">
-            Back to Classroom
+            Back to class
           </BackButton>
 
           <motion.div
@@ -131,7 +134,7 @@ const InstructorAssignment: React.FC = () => {
                 <div className="flex items-center gap-3 mb-2">
                   <h1 className="text-2xl font-bold">{assignment.title}</h1>
                   {isExpired && (
-                    <Badge variant="outline" className="text-xs text-muted-foreground border-border">Expired</Badge>
+                    <Badge variant="outline" className="text-xs text-muted-foreground border-border">Past due</Badge>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
@@ -150,7 +153,7 @@ const InstructorAssignment: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
                 {assignment.grading_method !== "Manual" &&
                   assignment.grade_release_mode === "manual" &&
                   !assignment.grades_released_at && (
@@ -161,9 +164,12 @@ const InstructorAssignment: React.FC = () => {
                       onClick={() => setAskRelease(true)}
                     >
                       <Megaphone size={14} />
-                      Release Grades
+                      Release grades
                     </Button>
                   )}
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing(true)}>
+                  <Pencil size={14} />Edit
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -188,7 +194,7 @@ const InstructorAssignment: React.FC = () => {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setAskDelete(true)}>
-                      <Trash2 size={13} className="mr-2" />Delete Assignment
+                      <Trash2 size={13} className="mr-2" />Delete assignment
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -220,15 +226,14 @@ const InstructorAssignment: React.FC = () => {
 
           <TabsContent value="submissions">
             <SubmissionsTab
-              assignmentScore={assignment.points ?? 0}
+              assignment={assignment}
               submissions={submissions}
               onGraded={handleGraded}
-              gradingType={assignment.grading_method}
             />
           </TabsContent>
 
           <TabsContent value="export">
-            <ExportTab assignment={assignment} students={submissions} />
+            <ExportTab assignment={assignment} count={submissions.length} />
           </TabsContent>
         </Tabs>
       </div>
@@ -243,6 +248,7 @@ const InstructorAssignment: React.FC = () => {
         onCancel={() => { if (!releasingGrades) setAskRelease(false); }}
         onConfirm={() => void handleReleaseGrades()}
       />
+      <EditAssignmentDialog assignment={assignment} open={editing} onClose={() => setEditing(false)} />
       <DeleteAssignmentDialog
         assignment={askDelete ? assignment : null}
         submissionCount={submissions.length}

@@ -23,6 +23,10 @@ export interface UpcomingDeadline {
 export interface Assignment {
   assignmentId: number;
   classroomId: number;
+  /** The lab group it is for. Only told to the instructor. */
+  groupId?: number;
+  /** Submissions that wait for the instructor's grade (the instructor's class page). */
+  toGrade?: number;
   /** Primary problem (problems[0].problem). Kept for single-problem callers. */
   problem: Problem;
   /** Every problem in the assignment, ordered by position. */

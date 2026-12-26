@@ -12,6 +12,15 @@ export const getAssignmentById = (assignmentId: number) =>
  *  tests only), for the instructor who owns it. */
 export const getAssignmentPreview = (assignmentId: number) => api.get<{ assignment: Assignment }>(`/assignments/${assignmentId}/preview`);
 
+/** What may still change once students work on an assignment. null: no due date, no limit. */
+export interface AssignmentChanges {
+  title: string;
+  description: string;
+  due_date: string | null;
+  max_submissions: number | null;
+}
+export const updateAssignment = (assignmentId: number, changes: AssignmentChanges) => api.put(`/assignments/${assignmentId}`, changes);
+
 export const deleteAssignment = (assignmentId: number) => api.delete(`/assignments/${assignmentId}`);
 
 export const getUpcomingDeadlines = (hours: number) => api.get<UpcomingDeadline[]>('/assignments/upcoming-deadlines', { hours });

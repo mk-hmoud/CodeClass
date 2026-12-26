@@ -14,7 +14,7 @@ const show = (submission: FullSubmission, gradingType: "Manual" | "Hybrid" = "Ma
   renderPage(<GradingPanel submission={submission} gradingType={gradingType} maxScore={100} onSubmitGrade={onSubmitGrade} onShowTests={() => {}} />);
 const score = () => screen.getByLabelText(/score \(0–100\)/i);
 const type = (value: string) => fireEvent.change(score(), { target: { value } });
-const submit = () => fireEvent.click(screen.getByRole("button", { name: "Submit Grade" }));
+const submit = () => fireEvent.click(screen.getByRole("button", { name: "Save grade" }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -29,7 +29,7 @@ it("keeps the cursor in the score while it is typed, and saves decimals", async 
   expect(score()).toBe(field);
   expect(field).toHaveFocus();
   submit();
-  await waitFor(() => expect(onSubmitGrade).toHaveBeenCalledWith(expect.objectContaining({ manualScore: 87.5, finalScore: 87.5 })));
+  await waitFor(() => expect(onSubmitGrade).toHaveBeenCalledWith(expect.objectContaining({ manualScore: 87.5, finalScore: 87.5 }), false));
   expect(updateManualGrade).toHaveBeenCalledWith({ submissionId: 5, manualScore: 87.5, feedback: "" });
 });
 
@@ -64,7 +64,14 @@ it("lets the instructor correct a saved grade, or leave it", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Edit grade" }));
   expect(score()).toHaveValue(8);
   type("87.5");
-  fireEvent.click(screen.getByRole("button", { name: "Save Grade" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save grade" }));
   await waitFor(() => expect(updateManualGrade).toHaveBeenCalledWith({ submissionId: 5, manualScore: 87.5, feedback: "Good" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Edit grade" })).toBeInTheDocument());
+});
+
+it("goes on to the next submission only when asked", async () => {
+  renderPage(<GradingPanel submission={pending} gradingType="Manual" maxScore={100} hasNext onSubmitGrade={onSubmitGrade} onShowTests={() => {}} />);
+  type("50");
+  fireEvent.click(screen.getByRole("button", { name: "Save and next" }));
+  await waitFor(() => expect(onSubmitGrade).toHaveBeenCalledWith(expect.objectContaining({ manualScore: 50 }), true));
 });

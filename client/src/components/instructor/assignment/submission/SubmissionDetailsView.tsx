@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { formatDateTime } from "@/lib/dates";
+import { formatScore } from "@/lib/scores";
 import { TestResult } from "@/types/TestCase";
 import { FullSubmission } from "@/types/Submission";
 import type { GradedSubmission } from "@/types/Submission";
@@ -18,7 +19,10 @@ interface SubmissionDetailsViewProps {
   submission: FullSubmission;
   gradingType: "Automatic" | "Manual" | "Hybrid";
   onBack: () => void;
-  onSubmitGrade: (update: GradedSubmission) => void;
+  studentNumber: string;
+  /** Whether another submission waits for a grade. */
+  hasNext: boolean;
+  onSubmitGrade: (update: GradedSubmission, goOn: boolean) => void;
 }
 
 const GRADING_META: Record<string, { label: string; className: string }> = {
@@ -29,12 +33,12 @@ const GRADING_META: Record<string, { label: string; className: string }> = {
 
 const STATUS_META: Record<string, { label: string; className: string }> = {
   "graded":       { label: "Graded",       className: "bg-success/15 text-success border-success/30 border text-[11px]" },
-  "system graded":{ label: "System Graded",className: "bg-primary/15 text-primary border-primary/30 border text-[11px]" },
-  "pending":      { label: "Pending",      className: "bg-warning/15 text-warning border-warning/30 border text-[11px]" },
+  "system graded":{ label: "Graded by tests",className: "bg-primary/15 text-primary border-primary/30 border text-[11px]" },
+  "pending":      { label: "To grade",      className: "bg-warning/15 text-warning border-warning/30 border text-[11px]" },
 };
 
 const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
-  assignmentScore, submission, gradingType, onBack, onSubmitGrade,
+  assignmentScore, submission, studentNumber, hasNext, gradingType, onBack, onSubmitGrade,
 }) => {
   const [activeTab, setActiveTab] = useState("code");
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
@@ -126,7 +130,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
   return (
     <div className="space-y-4">
       <BackButton onClick={onBack}>
-        Back to Submissions
+        Back to submissions
       </BackButton>
 
       <div className="flex items-center gap-2 mb-2">
@@ -145,7 +149,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
               </div>
               <div>
                 <p className="font-semibold text-sm">{submission.studentName}</p>
-                <p className="text-xs text-muted-foreground">ID: {submission.studentId}</p>
+                <p className="text-xs text-muted-foreground">{studentNumber}</p>
                 {submission.problemTitle && <p className="text-xs text-muted-foreground">{submission.problemTitle}</p>}
               </div>
             </div>
@@ -155,7 +159,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
                 <Badge className={statusMeta.className}>{statusMeta.label}</Badge>
                 {submission.gradingStatus === "graded" && submission.finalScore != null && (
                   <span className="text-sm font-mono font-bold">
-                    {submission.finalScore}<span className="text-muted-foreground font-normal text-xs">/{assignmentScore}</span>
+                    {formatScore(submission.finalScore)}<span className="text-muted-foreground font-normal text-xs">/{assignmentScore}</span>
                   </span>
                 )}
               </div>
@@ -212,7 +216,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
         </div>
 
         {/* Right column — grading */}
-        <div className="w-full md:w-80 lg:w-96"><GradingPanel submission={submission} gradingType={gradingType} maxScore={assignmentScore} onSubmitGrade={onSubmitGrade} onShowTests={() => setActiveTab("test-results")} /></div>
+        <div className="w-full md:w-80 lg:w-96"><GradingPanel submission={submission} gradingType={gradingType} hasNext={hasNext} maxScore={assignmentScore} onSubmitGrade={onSubmitGrade} onShowTests={() => setActiveTab("test-results")} /></div>
       </div>
 
       <Dialog open={!!lightboxImage} onOpenChange={(open) => !open && setLightboxImage(null)}>

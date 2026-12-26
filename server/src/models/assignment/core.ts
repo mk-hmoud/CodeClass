@@ -1,8 +1,9 @@
 // Creating, loading, listing and deleting assignments (instructor side).
 import pool, { withTransaction } from "../../config/db";
 import { NewAssignment } from "../../schemas/assignment";
-import { Assignment, AssignmentProblem, TestCase, AssignmentLanguage } from "../../types";
+import { Assignment, AssignmentProblem } from "../../types";
 import { notFound } from "../../utils/errors";
+import { resolvedTestCasesSql } from "../testCases";
 
 export const createAssignment = async (
   assignment: NewAssignment
@@ -142,255 +143,124 @@ export const createAssignment = async (
   });
 };
 
-/** A problem's test cases within an assignment (group override + schema lib
- *  resolved the same way the primary-problem query does). */
-const loadProblemTestCases = async (problemId: number, groupId: number | null): Promise<TestCase[]> => {
-  const { rows } = await pool.query(
-    `SELECT
-       tc.test_case_id                                   AS "testCaseId",
-       COALESCE(gto.input, sl.setup_sql, tc.input, '')   AS "input",
-       COALESCE(gto.expected_output, tc.expected_output, '') AS "expectedOutput",
-       tc.is_public                                      AS "isPublic",
-       tc.stdin                                          AS "stdin",
-       tc.env                                            AS "env",
-       tc.compare                                        AS "compare"
-     FROM problem_test_cases tc
-     LEFT JOIN group_test_case_overrides gto
-       ON gto.test_case_id = tc.test_case_id AND gto.group_id = $2
-     LEFT JOIN schema_libraries sl
-       ON sl.schema_library_id = tc.schema_library_id
-     WHERE tc.problem_id = $1
-     ORDER BY tc.test_case_id`,
-    [problemId, groupId]
-  );
-  return rows.map((r: any) => ({
-    testCaseId: r.testCaseId,
-    input: r.input ?? undefined,
-    expectedOutput: r.expectedOutput,
-    isPublic: r.isPublic,
-    stdin: r.stdin ?? undefined,
-    env: r.env ?? undefined,
-    compare: r.compare ?? undefined,
-  }));
-};
-
-/** A systems problem's student-visible files (hidden files excluded). */
-const loadProblemFiles = async (problemId: number) => {
-  const { rows } = await pool.query(
-    `SELECT path, content, role FROM problem_files
-       WHERE problem_id = $1 AND role IN ('template','readonly')
-       ORDER BY role, path`,
-    [problemId]
-  );
-  return rows.map((f: any) => ({ path: f.path, content: f.content, role: f.role }));
-};
-
-/** A problem's starter code within an assignment. */
-const loadProblemLanguages = async (assignmentId: number, problemId: number): Promise<AssignmentLanguage[]> => {
-  const { rows } = await pool.query(
-    `SELECT l.language_id, l.name, l.version, alp.initial_code
-       FROM assignment_languages_pairs alp
-       JOIN languages l ON alp.language_id = l.language_id
-      WHERE alp.assignment_id = $1 AND alp.problem_id = $2
-      ORDER BY l.language_id`,
-    [assignmentId, problemId]
-  );
-  return rows.map((r: any) => ({
-    language: { language_id: r.language_id, name: r.name, version: r.version ?? undefined },
-    initial_code: r.initial_code ?? undefined,
-  }));
-};
-
-export const getAssignmentById = async (
-  assignmentId: number
-): Promise<Assignment> => {
-  const assignmentQuery = `
-    SELECT
-     a.assignment_id,
-     a.classroom_id,
-     pp.problem_id,
-     a.group_id,
-     COALESCE(a.title, p.title)           AS assignment_title,
-     COALESCE(a.description, p.description) AS assignment_description,
-     a.points,
-     a.grading_method,
-     a.max_submissions,
-     a.assigned_at,
-     a.publish_date,
-     a.due_date,
-     a.grade_release_mode,
-     a.grades_released_at,
-     a.status,
-     p.title           AS problem_title,
-     p.description     AS problem_description,
-      COALESCE(p.prerequisites, '')   AS prerequisites,
-      COALESCE(p.learning_outcomes,'') AS learning_outcomes,
-      COALESCE(p.tags, '')            AS tags,
-      p.created_at AS problem_created_at,
-      p.output_type AS "problemOutputType",
-      p.runtime AS "problemRuntime",
-      p.build_command AS "buildCommand",
-      p.entrypoint AS "entrypoint"
-    FROM assignments_with_status a
-    JOIN LATERAL (
-      SELECT ap.problem_id
-        FROM assignment_problems ap
-       WHERE ap.assignment_id = a.assignment_id
-       ORDER BY ap.position, ap.problem_id
-       LIMIT 1
-    ) pp ON TRUE
-    JOIN problems p
-      ON p.problem_id = pp.problem_id
-    WHERE a.assignment_id = $1
-  `;
-
-  const resA = await pool.query(assignmentQuery, [assignmentId]);
-  if (resA.rowCount === 0) {
-    throw notFound("Assignment not found");
+/** Rows by the problem they belong to. */
+const byProblem = <T extends { problem_id: number }>(rows: T[]): Map<number, T[]> => {
+  const groups = new Map<number, T[]>();
+  for (const row of rows) {
+    const group = groups.get(row.problem_id);
+    if (group) group.push(row);
+    else groups.set(row.problem_id, [row]);
   }
-  const row = resA.rows[0];
+  return groups;
+};
 
-  const languageQuery = `
-    SELECT
-      l.language_id,
-      l.name,
-      l.version,
-      alp.initial_code
-    FROM assignment_languages_pairs alp
-    JOIN languages l
-      ON alp.language_id = l.language_id
-    WHERE alp.assignment_id = $1
-      AND (alp.problem_id = $2 OR alp.problem_id IS NULL)
-    ORDER BY l.language_id
-  `;
-  const resL = await pool.query(languageQuery, [assignmentId, row.problem_id]);
-  const languages: AssignmentLanguage[] = resL.rows.map(r => ({
-    language: {
-      language_id: r.language_id,
-      name: r.name,
-      version: r.version ?? undefined
-    },
-    initial_code: r.initial_code ?? undefined
-  }));
-
-  const testCaseQuery = `
-    SELECT
-      tc.test_case_id                            AS "testCaseId",
-      COALESCE(gto.input, sl.setup_sql, tc.input, '') AS "input",
-      COALESCE(gto.expected_output, tc.expected_output, '') AS "expectedOutput",
-      tc.is_public                                AS "isPublic",
-      tc.stdin                                    AS "stdin",
-      tc.env                                      AS "env",
-      tc.compare                                  AS "compare"
-    FROM problem_test_cases tc
-    LEFT JOIN group_test_case_overrides gto
-      ON gto.test_case_id = tc.test_case_id AND gto.group_id = $2
-    LEFT JOIN schema_libraries sl
-      ON sl.schema_library_id = tc.schema_library_id
-    WHERE tc.problem_id = $1
-    ORDER BY tc.test_case_id
-  `;
-  const resT = await pool.query(testCaseQuery, [row.problem_id, row.group_id]);
-  const testCases: TestCase[] = resT.rows.map(r => ({
-    testCaseId: r.testCaseId,
-    input: r.input ?? undefined,
-    expectedOutput: r.expectedOutput,
-    isPublic: r.isPublic,
-    stdin: r.stdin ?? undefined,
-    env: r.env ?? undefined,
-    compare: r.compare ?? undefined,
-  }));
-
-  // Systems problems: the editable + provided files the student sees. 'hidden'
-  // files (harness, headers used only at build time) are deliberately excluded.
-  const filesRes = await pool.query(
-    `SELECT path, content, role FROM problem_files
-       WHERE problem_id = $1 AND role IN ('template','readonly')
-       ORDER BY role, path`,
-    [row.problem_id]
-  );
-  const files = filesRes.rows.map(f => ({ path: f.path, content: f.content, role: f.role }));
-
-  // The full ordered problem set. Each problem carries its own test cases,
-  // files, starter code and per-assignment points. problems[0] is the primary
-  // problem (same one exposed as `assignment.problem`).
-  const apRes = await pool.query(
+/** An assignment's problems in order, each with its own test cases, files,
+ *  starter code and points. A fixed number of queries, however many problems. */
+const loadProblems = async (assignmentId: number, groupId: number | null): Promise<AssignmentProblem[]> => {
+  const { rows: problems } = await pool.query(
     `SELECT
        ap.problem_id, ap.points, ap.position,
        p.title, p.description,
        COALESCE(p.prerequisites, '')    AS prerequisites,
        COALESCE(p.learning_outcomes,'') AS learning_outcomes,
        COALESCE(p.tags, '')             AS tags,
-       p.created_at,
-       p.output_type   AS "outputType",
-       p.runtime,
-       p.build_command AS "buildCommand",
-       p.entrypoint
+       p.created_at, p.output_type, p.runtime, p.build_command, p.entrypoint
      FROM assignment_problems ap
      JOIN problems p ON p.problem_id = ap.problem_id
     WHERE ap.assignment_id = $1
     ORDER BY ap.position, ap.problem_id`,
     [assignmentId]
   );
-  const problems: AssignmentProblem[] = [];
-  for (const pr of apRes.rows) {
-    problems.push({
-      points: pr.points,
-      position: pr.position,
-      languages: await loadProblemLanguages(assignmentId, pr.problem_id),
-      problem: {
-        problemId: pr.problem_id,
-        title: pr.title,
-        description: pr.description,
-        prerequisites: pr.prerequisites ?? undefined,
-        learning_outcomes: pr.learning_outcomes ?? undefined,
-        tags: pr.tags ?? undefined,
-        created_at: new Date(pr.created_at),
-        testCases: await loadProblemTestCases(pr.problem_id, row.group_id),
-        outputType: pr.outputType ?? 'text',
-        runtime: pr.runtime ?? 'standard',
-        buildCommand: pr.buildCommand ?? undefined,
-        entrypoint: pr.entrypoint ?? undefined,
-        files: await loadProblemFiles(pr.problem_id),
-      },
-    });
-  }
+  if (problems.length === 0) return [];
+  const ids = problems.map((p) => p.problem_id);
 
-  const assignment: Assignment = {
+  const [tests, files, languages] = await Promise.all([
+    pool.query(
+      `SELECT * FROM ${resolvedTestCasesSql('$2')} tc WHERE tc.problem_id = ANY($1::int[]) ORDER BY tc.test_case_id`,
+      [ids, groupId]
+    ),
+    // 'hidden' files (harness, headers used only at build time) stay on the server.
+    pool.query(
+      `SELECT problem_id, path, content, role FROM problem_files
+        WHERE problem_id = ANY($1::int[]) AND role IN ('template','readonly')
+        ORDER BY role, path`,
+      [ids]
+    ),
+    // Starter code from before assignments had several problems names none: it
+    // belongs to the first.
+    pool.query(
+      `SELECT COALESCE(alp.problem_id, $2) AS problem_id, l.language_id, l.name, l.version, alp.initial_code
+         FROM assignment_languages_pairs alp
+         JOIN languages l ON l.language_id = alp.language_id
+        WHERE alp.assignment_id = $1
+        ORDER BY l.language_id`,
+      [assignmentId, ids[0]]
+    ),
+  ]);
+  const testsOf = byProblem(tests.rows);
+  const filesOf = byProblem(files.rows);
+  const languagesOf = byProblem(languages.rows);
+
+  return problems.map((p) => ({
+    points: p.points,
+    position: p.position,
+    languages: (languagesOf.get(p.problem_id) ?? []).map((l) => ({
+      language: { language_id: l.language_id, name: l.name, version: l.version ?? undefined },
+      initial_code: l.initial_code ?? undefined,
+    })),
+    problem: {
+      problemId: p.problem_id,
+      title: p.title,
+      description: p.description,
+      prerequisites: p.prerequisites,
+      learning_outcomes: p.learning_outcomes,
+      tags: p.tags,
+      created_at: p.created_at,
+      testCases: (testsOf.get(p.problem_id) ?? []).map((t) => ({
+        testCaseId: t.test_case_id,
+        input: t.input ?? '',
+        expectedOutput: t.expected_output ?? '',
+        isPublic: t.is_public,
+        stdin: t.stdin ?? undefined,
+        env: t.env ?? undefined,
+        compare: t.compare ?? undefined,
+      })),
+      outputType: p.output_type ?? 'text',
+      runtime: p.runtime ?? 'standard',
+      buildCommand: p.build_command ?? undefined,
+      entrypoint: p.entrypoint ?? undefined,
+      files: (filesOf.get(p.problem_id) ?? []).map(({ path, content, role }) => ({ path, content, role })),
+    },
+  }));
+};
+
+export const getAssignmentById = async (assignmentId: number): Promise<Assignment> => {
+  const { rows: [row] } = await pool.query(`SELECT * FROM assignments_with_status WHERE assignment_id = $1`, [assignmentId]);
+  const problems = row ? await loadProblems(assignmentId, row.group_id) : [];
+  // An assignment whose problems are all gone cannot be shown.
+  if (problems.length === 0) throw notFound("Assignment not found");
+  const [{ problem, languages }] = problems;
+
+  return {
     assignmentId: row.assignment_id,
     classroomId: row.classroom_id,
-    title: row.assignment_title,
-    description: row.assignment_description,
+    title: row.title ?? problem.title,
+    description: row.description ?? problem.description,
     points: row.points ?? undefined,
-    grading_method: row.grading_method as "Manual" | "Automatic" | "Hybrid",
-    max_submissions: row.max_submissions?? undefined,
-    assigned_at: new Date(row.assigned_at),
+    grading_method: row.grading_method,
+    max_submissions: row.max_submissions ?? undefined,
+    assigned_at: row.assigned_at,
     publishDate: row.publish_date ?? undefined,
     dueDate: row.due_date ?? undefined,
-    languages,
-    problems,
     completed: false,
     grade_release_mode: row.grade_release_mode,
     grades_released_at: row.grades_released_at ?? undefined,
-    status:       row.status as "not_published"|"active"|"expired",
-
-    problem: {
-      problemId: row.problem_id,
-      title: row.problem_title,
-      description: row.problem_description,
-      prerequisites: row.prerequisites ?? undefined,
-      learning_outcomes: row.learning_outcomes ?? undefined,
-      tags: row.tags ?? undefined,
-      created_at: new Date(row.problem_created_at),
-      testCases: testCases,
-      outputType: row.problemOutputType ?? 'text',
-      runtime: row.problemRuntime ?? 'standard',
-      buildCommand: row.buildCommand ?? undefined,
-      entrypoint: row.entrypoint ?? undefined,
-      files,
-    }
+    status: row.status,
+    // The first problem doubles as the assignment's own.
+    problem,
+    languages,
+    problems,
   };
-  return assignment;
 };
 
 export const deleteAssignment = async (assignmentId: number): Promise<void> => {
@@ -424,21 +294,7 @@ export async function getAssignmentsForClassroom(classroomId: number): Promise<A
         'prerequisites', p.prerequisites,
         'learning_outcomes', p.learning_outcomes,
         'tags', p.tags,
-        'created_at', p.created_at,
-        'testCases', (
-           SELECT COALESCE(json_agg(
-             json_build_object(
-               'testCaseId', ptc.test_case_id,
-               'input', COALESCE(psl.setup_sql, ptc.input),
-               'expectedOutput', ptc.expected_output,
-               'isPublic', ptc.is_public
-             )
-           ), '[]'::json)
-           FROM problem_test_cases ptc
-           LEFT JOIN schema_libraries psl
-             ON psl.schema_library_id = ptc.schema_library_id
-           WHERE ptc.problem_id = p.problem_id
-        )
+        'created_at', p.created_at
       ) AS problem,
       (
         SELECT COALESCE(json_agg(

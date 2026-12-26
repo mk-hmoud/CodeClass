@@ -105,20 +105,7 @@ export async function getAssignmentsForStudentClassroom(
         'prerequisites', p.prerequisites,
         'learning_outcomes', p.learning_outcomes,
         'tags',          p.tags,
-        'created_at',    p.created_at,
-        'testCases', (
-          SELECT COALESCE(json_agg(
-            json_build_object(
-              'testCaseId',     ptc.test_case_id,
-              'input',          ptc.input,
-              'expectedOutput', ptc.expected_output,
-              'isPublic',       ptc.is_public
-            )
-          ), '[]'::json)
-          FROM problem_test_cases ptc
-         WHERE ptc.problem_id = p.problem_id
-           AND ptc.is_public
-        )
+        'created_at',    p.created_at
       )                          AS problem,
 
       (

@@ -3,6 +3,7 @@ import logger from "../config/logger";
 import type { PoolClient } from "pg";
 import { FullSubmission, JudgeStatus, JudgeVerdict, TestCase, TestResult } from "../types";
 import { badRequest, forbidden, notFound } from "../utils/errors";
+import { resolvedTestCasesSql } from "./testCases";
 
 export interface CreateSubmissionArgs {
   studentId: number;
@@ -170,16 +171,11 @@ export async function getSubmissionsByAssignment(
   // carried per test case so image detection is per-problem too. Values are the
   // ones the judge used: a lab group's own variant first.
   const { rows: testCaseRows } = await pool.query(
-    `SELECT tc.test_case_id, tc.is_public, p.output_type,
-            COALESCE(gto.input, sl.setup_sql, tc.input) AS input,
-            COALESCE(gto.expected_output, tc.expected_output) AS expected_output
+    `SELECT tc.test_case_id, tc.is_public, p.output_type, tc.input, tc.expected_output
        FROM assignment_problems ap
        JOIN assignments a         ON a.assignment_id = ap.assignment_id
-       JOIN problem_test_cases tc ON tc.problem_id = ap.problem_id
        JOIN problems p            ON p.problem_id  = ap.problem_id
-       LEFT JOIN group_test_case_overrides gto
-         ON gto.test_case_id = tc.test_case_id AND gto.group_id = a.group_id
-       LEFT JOIN schema_libraries sl ON sl.schema_library_id = tc.schema_library_id
+       JOIN LATERAL ${resolvedTestCasesSql('a.group_id')} tc ON tc.problem_id = ap.problem_id
       WHERE ap.assignment_id = $1`,
     [assignmentId]
   );

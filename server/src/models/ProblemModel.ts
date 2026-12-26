@@ -3,6 +3,7 @@ import { NewProblem, ProblemEdit } from "../schemas/problem";
 import { Problem } from "../types";
 import { TestCase } from "../types";
 import { badRequest } from "../utils/errors";
+import { resolvedTestCasesSql } from "./testCases";
 
 export const createProblem = async (
   instructorId: number,
@@ -229,29 +230,19 @@ export const getAssignmentTestCases = async (
   assignmentId: number,
   problemId?: number
 ): Promise<TestCase[]> => {
-  // A test case's setup SQL can come from a reusable schema_libraries row
-  // (live reference, like assignments.library_id) instead of its own inline
-  // `input` -- a group override still wins over either, same as before.
-  //
-  // The test cases belong to the problem being submitted: when problemId is
-  // given use it, else fall back to the assignment's primary problem (so
-  // single-problem assignments keep working unchanged).
+  // Without a problemId: the assignment's first problem.
   const sql = `
     SELECT tc.test_case_id   AS "testCaseId",
-           COALESCE(gto.input, sl.setup_sql, tc.input, '') AS input,
-           COALESCE(gto.expected_output, tc.expected_output, '') AS "expectedOutput",
+           COALESCE(tc.input, '') AS input,
+           COALESCE(tc.expected_output, '') AS "expectedOutput",
            tc.is_public      AS "isPublic"
     FROM assignments a
-    JOIN problem_test_cases tc
+    JOIN LATERAL ${resolvedTestCasesSql('a.group_id')} tc
       ON tc.problem_id = COALESCE($2, (
         SELECT ap.problem_id FROM assignment_problems ap
          WHERE ap.assignment_id = a.assignment_id
          ORDER BY ap.position, ap.problem_id LIMIT 1
       ))
-    LEFT JOIN group_test_case_overrides gto
-      ON gto.test_case_id = tc.test_case_id AND gto.group_id = a.group_id
-    LEFT JOIN schema_libraries sl
-      ON sl.schema_library_id = tc.schema_library_id
     WHERE a.assignment_id = $1
     ORDER BY tc.test_case_id
   `;

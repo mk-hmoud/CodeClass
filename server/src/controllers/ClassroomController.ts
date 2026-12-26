@@ -13,6 +13,7 @@ import {
   isStudentEnrolledInClassroom,
   isStudentInClassroom,
   joinClassroom,
+  removeStudent,
   toggleClassroomStatus,
   wasAccountCreatedByInstructor,
 } from '../models/ClassroomModel';
@@ -153,4 +154,12 @@ export const toggleClassroomStatusController = handler('Failed to toggle classro
   const status = await toggleClassroomStatus(classroomId);
   logger.info({ fn: 'toggleClassroomStatus', classroomId, status }, `Classroom ${classroomId} is now ${status}`);
   res.json({ success: true, data: { classroomId, status } });
+});
+
+export const removeClassroomStudentController = handler('Failed to remove the student', async (req, res) => {
+  const classroomId = parseId(req.params.classroomId, 'classroom');
+  const studentId = parseId(req.params.studentId, 'student');
+  await removeStudent(classroomId, studentId);
+  logger.info({ fn: 'removeStudent', classroomId, studentId }, `Student ${studentId} removed from classroom ${classroomId}`);
+  res.json({ success: true, message: 'Student removed from the class' });
 });

@@ -14,9 +14,10 @@ import {
   getUpcomingDeadlines,
   ownsAssignmentParts,
   releaseGrades,
+  updateAssignment,
 } from '../models/AssignmentModel';
 import { getSubmissionsByAssignment } from '../models/SubmissionModel';
-import { newAssignment } from '../schemas/assignment';
+import { assignmentChanges, newAssignment } from '../schemas/assignment';
 import { toStudentVerdict } from '../services/grading/studentVerdict';
 import { badRequest, conflict, isDuplicate, notFound } from '../utils/errors';
 import { isGradeVisible } from '../utils/gradeVisibility';
@@ -71,6 +72,13 @@ export const getAssignmentByIdController = handler('Failed to fetch assignment',
  */
 export const getAssignmentPreviewController = handler('Failed to fetch assignment preview', async (req, res) => {
   res.json({ success: true, data: { assignment: await getAssignmentPreview(assignmentIdFrom(req)) } });
+});
+
+export const updateAssignmentController = handler('Failed to save the assignment', async (req, res) => {
+  const assignmentId = assignmentIdFrom(req);
+  await updateAssignment(assignmentId, bodyOf(req, assignmentChanges));
+  logger.info({ fn: 'updateAssignment', assignmentId }, `Assignment ${assignmentId} changed`);
+  res.json({ success: true, message: 'Assignment saved' });
 });
 
 export const deleteAssignmentController = handler('Failed to delete assignment', async (req, res) => {

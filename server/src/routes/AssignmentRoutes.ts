@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createAssignmentController, getAssignmentByIdController, getAssignmentPreviewController, deleteAssignmentController, getRemainingAttemptsController, getUpcomingDeadlinesController, getMySubmissionController, getMyProgressController, releaseGradesController } from '../controllers/AssignmentController';
+import { createAssignmentController, getAssignmentByIdController, getAssignmentPreviewController, deleteAssignmentController, getRemainingAttemptsController, getUpcomingDeadlinesController, getMySubmissionController, getMyProgressController, releaseGradesController, updateAssignmentController } from '../controllers/AssignmentController';
 import { asInstructor, asStudent, authMiddleware } from '../middleware/AuthMiddleware';
 import { requireAssignmentOwner } from '../middleware/OwnershipMiddleware';
 
@@ -13,5 +13,6 @@ router.get('/:assignmentId/remaining-attempts', asStudent, getRemainingAttemptsC
 router.get('/:assignmentId/my-submission', asStudent, getMySubmissionController);
 router.get('/:assignmentId/my-progress', asStudent, getMyProgressController);
 router.post('/:assignmentId/release-grades', asInstructor, requireAssignmentOwner, releaseGradesController);
+router.put('/:assignmentId', asInstructor, requireAssignmentOwner, updateAssignmentController);
 router.delete('/:assignmentId', authMiddleware, requireAssignmentOwner, deleteAssignmentController);
 export default router;

@@ -32,6 +32,17 @@ export const submittedProblemCountSql = (studentParam: string): string => `(
      AND s.status <> 'error'
 )`;
 
+/** How many submissions to an assignment aliased `a` wait for the instructor's
+ *  grade. An automatic assignment never does. */
+export const ungradedCountSql = `(
+  SELECT COUNT(*)::int
+    FROM current_submissions s
+   WHERE s.assignment_id = a.assignment_id
+     AND a.grading_method <> 'Automatic'
+     AND s.grading_status <> 'graded'
+     AND s.status = 'completed'
+)`;
+
 /** Whether the student has submitted every problem of an assignment aliased `a`. */
 export const assignmentCompletedSql = (studentParam: string): string => `(
   ${submittedProblemCountSql(studentParam)} >= GREATEST(1, (

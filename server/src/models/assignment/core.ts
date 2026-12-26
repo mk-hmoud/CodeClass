@@ -1,8 +1,9 @@
 // Creating, loading, listing and deleting assignments (instructor side).
 import pool, { withTransaction } from "../../config/db";
-import { NewAssignment } from "../../schemas/assignment";
+import { AssignmentChanges, NewAssignment } from "../../schemas/assignment";
 import { Assignment, AssignmentProblem } from "../../types";
 import { notFound } from "../../utils/errors";
+import { ungradedCountSql } from "./access";
 import { resolvedTestCasesSql } from "../testCases";
 
 export const createAssignment = async (
@@ -233,6 +234,7 @@ export const getAssignmentById = async (assignmentId: number): Promise<Assignmen
   return {
     assignmentId: row.assignment_id,
     classroomId: row.classroom_id,
+    groupId: row.group_id ?? undefined,
     title: row.title ?? problem.title,
     description: row.description ?? problem.description,
     points: row.points ?? undefined,
@@ -250,6 +252,13 @@ export const getAssignmentById = async (assignmentId: number): Promise<Assignmen
     languages,
     problems,
   };
+};
+
+export const updateAssignment = async (assignmentId: number, changes: AssignmentChanges): Promise<void> => {
+  await pool.query(
+    `UPDATE assignments SET title = $2, description = $3, due_date = $4, max_submissions = $5 WHERE assignment_id = $1`,
+    [assignmentId, changes.title, changes.description, changes.due_date, changes.max_submissions]
+  );
 };
 
 export const deleteAssignment = async (assignmentId: number): Promise<void> => {
@@ -275,6 +284,7 @@ export async function getAssignmentsForClassroom(classroomId: number): Promise<A
       a.publish_date AS "publishDate",
       a.due_date AS "dueDate",
       a.status AS "status",
+      ${ungradedCountSql} AS "toGrade",
       json_build_object(
         'problemId', p.problem_id,
         'instructorId', p.instructor_id,

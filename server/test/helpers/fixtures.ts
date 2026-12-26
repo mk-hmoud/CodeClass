@@ -116,7 +116,7 @@ export const createFullClass = async () => {
     `INSERT INTO quiz_submissions (session_id, quiz_problem_id, language_id, code) VALUES ($1, $2, $3, 'x') RETURNING submission_id`,
     [quizSessionId, quizProblemId, python]
   );
-  return { ...fx, groupId, labSessionId, collectionId, libraryId, schemaLibraryId, submissionId, quizId, quizProblemId, quizSessionId, quizSubmissionId };
+  return { ...fx, studentId: student.roleId, groupId, labSessionId, collectionId, libraryId, schemaLibraryId, submissionId, quizId, quizProblemId, quizSessionId, quizSubmissionId };
 };
 
 /** A judge verdict as the runners produce it, one entry per test case. */

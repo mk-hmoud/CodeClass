@@ -1,6 +1,6 @@
-import pool from "../config/db";
+import pool, { withTransaction } from "../config/db";
 import { Classroom, Assignment } from "../types";
-import { getAssignmentsForClassroom, getAssignmentsForStudentClassroom, studentVisibleAssignmentSql, assignmentCompletedSql } from "./AssignmentModel";
+import { getAssignmentsForClassroom, getAssignmentsForStudentClassroom, studentVisibleAssignmentSql, assignmentCompletedSql, ungradedCountSql } from "./AssignmentModel";
 import { badRequest, conflict, forbidden, notFound } from "../utils/errors";
 
 export const createClassroom = async (
@@ -114,7 +114,8 @@ export const getInstructorClassrooms = async (
       c.classroom_code AS code,
       c.status AS status,
       COALESCE(e.student_count, 0) AS students_num,
-      COALESCE(a.assignment_count, 0) AS "totalAssignments"
+      COALESCE(a.assignment_count, 0) AS "totalAssignments",
+      COALESCE(a.to_grade, 0) AS "toGrade"
     FROM classrooms c
     LEFT JOIN (
       SELECT classroom_id, COUNT(*) AS student_count
@@ -122,8 +123,8 @@ export const getInstructorClassrooms = async (
       GROUP BY classroom_id
     ) e ON c.classroom_id = e.classroom_id
     LEFT JOIN (
-      SELECT classroom_id, COUNT(*) AS assignment_count
-      FROM assignments
+      SELECT classroom_id, COUNT(*) AS assignment_count, SUM(${ungradedCountSql})::int AS to_grade
+      FROM assignments a
       GROUP BY classroom_id
     ) a ON c.classroom_id = a.classroom_id
     WHERE c.instructor_id = $1;
@@ -200,6 +201,19 @@ export const joinClassroom = async (studentId: number, code: string): Promise<vo
   if (enrolled.rowCount === 0) {
     throw conflict('Already enrolled in this classroom');
   }
+};
+
+/** Takes a student out of the class and its lab group. What they submitted stays,
+ *  and is there again if they come back. */
+export const removeStudent = async (classroomId: number, studentId: number): Promise<void> => {
+  await withTransaction(async (client) => {
+    const { rowCount } = await client.query(
+      `DELETE FROM classroom_enrollments WHERE classroom_id = $1 AND student_id = $2`,
+      [classroomId, studentId]
+    );
+    if (!rowCount) throw notFound('Student not found in this class');
+    await client.query(`DELETE FROM lab_group_enrollments WHERE classroom_id = $1 AND student_id = $2`, [classroomId, studentId]);
+  });
 };
 
 export const toggleClassroomStatus = async (classroomId: number): Promise<'active' | 'archived'> => {

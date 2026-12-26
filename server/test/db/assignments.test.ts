@@ -130,3 +130,30 @@ describe('library code', () => {
     expect(await getLibraryCodeForAssignment(a.assignmentId, 'python', a.sql)).toBeNull();
   });
 });
+
+describe('changing an assignment', () => {
+  const changes = { title: '  New name ', description: '', due_date: '2027-03-01T10:00:00.000Z', max_submissions: null };
+  const put = (token: string, body: unknown) => api('PUT', `/api/assignments/${a.assignmentId}`, token, body as any);
+
+  it('changes what may change, and leaves the problems and points', async () => {
+    const before = await load(a.token);
+    expect((await put(a.token, { ...changes, points: 1, problems: [] })).status).toBe(200);
+    const after = await load(a.token);
+    expect([after.title, after.description, after.dueDate, after.max_submissions]).toEqual(['New name', '', '2027-03-01T10:00:00.000Z', undefined]);
+    expect([after.points, after.problems, after.groupId]).toEqual([before.points, before.problems, before.groupId]);
+    expect((await put(a.token, { ...changes, due_date: null, max_submissions: 5 })).status).toBe(200);
+    expect(await load(a.token)).toMatchObject({ max_submissions: 5 });
+    expect((await load(a.token)).dueDate).toBeUndefined();
+  });
+
+  it('explains what is wrong, and is only for the owner', async () => {
+    expect((await put(a.token, { ...changes, title: ' ' })).body.message).toBe('The title is required.');
+    expect((await put(a.token, { ...changes, max_submissions: 0 })).body.message).toBe('The submission limit must be a whole number above 0.');
+    expect((await put(a.studentToken, changes)).status).toBe(403);
+    expect((await put(tokenFor('instructor', await createUser('instructor')), changes)).status).toBe(404);
+  });
+
+  it('does not tell students the lab group', async () => {
+    expect(await load(a.studentToken)).not.toHaveProperty('groupId');
+  });
+});

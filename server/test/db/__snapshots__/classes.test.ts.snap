@@ -17,6 +17,7 @@ exports[`dashboards > list a class with its counts, for the instructor and the s
     "status",
     "submissionAttempts",
     "title",
+    "toGrade",
   ],
   "mine": [
     "code",
@@ -24,6 +25,7 @@ exports[`dashboards > list a class with its counts, for the instructor and the s
     "name",
     "status",
     "students_num",
+    "toGrade",
     "totalAssignments",
   ],
   "page": [

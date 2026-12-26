@@ -169,6 +169,35 @@ describe('dashboards', () => {
   });
 });
 
+it('a student can be taken out of a class, and their work is there again when they come back', async () => {
+  const fx = await createFullClass();
+  const instructor = tokenFor('instructor', fx.instructor);
+  await pool.query(`INSERT INTO lab_group_enrollments (group_id, classroom_id, student_id) VALUES ($1, $2, $3)`, [fx.groupId, fx.classroomId, fx.student.roleId]);
+  const path = `/api/classrooms/${fx.classroomId}/students/${fx.student.roleId}`;
+  const submissions = async () => (await api('GET', `/api/assignments/${fx.assignmentId}`, instructor)).body.data.submissions.length;
+
+  expect((await api('DELETE', path, tokenFor('instructor', await createUser('instructor')))).status).toBe(404);
+  expect((await api('DELETE', path, instructor)).status).toBe(200);
+  expect((await api('GET', `/api/classrooms/${fx.classroomId}`, tokenFor('student', fx.student))).status).not.toBe(200);
+  expect((await pool.query(`SELECT 1 FROM lab_group_enrollments WHERE student_id = $1`, [fx.student.roleId])).rowCount).toBe(0);
+  expect(await submissions()).toBe(1);
+  expect((await api('DELETE', path, instructor)).status).toBe(404);
+});
+
+it('a class says how many submissions wait for a grade', async () => {
+  const fx = await createFullClass();
+  const instructor = tokenFor('instructor', fx.instructor);
+  const counts = async () => [
+    (await api('GET', '/api/classrooms/classrooms', instructor)).body.data[0].toGrade,
+    (await api('GET', `/api/classrooms/${fx.classroomId}`, instructor)).body.data.assignments[0].toGrade,
+  ];
+  expect(await counts()).toEqual([0, 0]); // Graded automatically.
+  await pool.query(`UPDATE assignments SET grading_method = 'Manual' WHERE assignment_id = $1`, [fx.assignmentId]);
+  expect(await counts()).toEqual([1, 1]);
+  await pool.query(`UPDATE submissions SET grading_status = 'graded' WHERE submission_id = $1`, [fx.submissionId]);
+  expect(await counts()).toEqual([0, 0]);
+});
+
 it('a class can be made, archived and deleted', async () => {
   const instructor = await createUser('instructor');
   const token = tokenFor('instructor', instructor);

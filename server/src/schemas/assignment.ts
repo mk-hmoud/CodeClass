@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { id, NAME_LENGTH, optionalDate, optionalText } from '../utils/input';
+import { id, NAME_LENGTH, optionalDate, optionalText, requiredText, text } from '../utils/input';
 
 export const MAX_POINTS = 100000;
 
@@ -45,6 +45,17 @@ export const newAssignment = z.object({
   languages,
 }).refine((a) => a.problems?.length || a.problemId, 'Choose at least one problem.');
 export type NewAssignment = z.output<typeof newAssignment>;
+
+/** What can still change once students work on an assignment. Its problems and
+ *  points stay: submissions were graded against them. */
+export const assignmentChanges = z.object({
+  title: requiredText('The title', NAME_LENGTH).transform((s) => s.trim()),
+  description: text('The description'),
+  due_date: optionalDate('The due date'),
+  /** null for no limit. */
+  max_submissions: z.number({ message: LIMIT }).int(LIMIT).positive(LIMIT).max(2147483647, LIMIT).nullable(),
+});
+export type AssignmentChanges = z.output<typeof assignmentChanges>;
 
 export const manualGrade = z.object({
   manualScore: z.number({ message: 'manualScore must be a number' }).finite(),

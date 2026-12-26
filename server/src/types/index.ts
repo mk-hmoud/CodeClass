@@ -135,6 +135,8 @@ export interface AssignmentProblem {
 export interface Assignment {
   assignmentId: number;
   classroomId: number;
+  /** The lab group it is for. Not sent to students. */
+  groupId?: number;
   /** The first/primary problem. Kept for single-problem callers; multi-problem
    *  UIs read `problems`. Always equals problems[0].problem when both are set. */
   problem: Problem;

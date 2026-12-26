@@ -22,6 +22,7 @@ export const toStudentProjection = (a: Assignment): Assignment => {
   }
   delete (a as any).grading_method;
   delete (a as any).assigned_at;
+  delete a.groupId;
   return a;
 };
 

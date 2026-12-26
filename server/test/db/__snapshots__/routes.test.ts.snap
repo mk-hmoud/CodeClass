@@ -68,6 +68,23 @@ exports[`every route > 'DELETE' '/api/classrooms/:classroomId' 1`] = `
 }
 `;
 
+exports[`every route > 'DELETE' '/api/classrooms/:classroomId/students…' 1`] = `
+{
+  "admin": "403 Forbidden: insufficient permissions",
+  "admin, id is text": "403 Forbidden: insufficient permissions",
+  "admin, id is unknown": "403 Forbidden: insufficient permissions",
+  "instructor": "200 Student removed from the class",
+  "instructor, id is text": "400 Invalid classroom ID",
+  "instructor, id is unknown": "404 Classroom not found",
+  "nobody": "401 Authorization token required",
+  "other instructor": "404 Classroom not found",
+  "outsider": "403 Forbidden: insufficient permissions",
+  "student": "403 Forbidden: insufficient permissions",
+  "student, id is text": "403 Forbidden: insufficient permissions",
+  "student, id is unknown": "403 Forbidden: insufficient permissions",
+}
+`;
+
 exports[`every route > 'DELETE' '/api/collections/:collectionId' 1`] = `
 {
   "admin": "403 Forbidden: insufficient permissions",
@@ -1289,6 +1306,23 @@ exports[`every route > 'PUT' '/api/admin/users/:id/password' 1`] = `
   "instructor, id is unknown": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
+  "outsider": "403 Forbidden: insufficient permissions",
+  "student": "403 Forbidden: insufficient permissions",
+  "student, id is text": "403 Forbidden: insufficient permissions",
+  "student, id is unknown": "403 Forbidden: insufficient permissions",
+}
+`;
+
+exports[`every route > 'PUT' '/api/assignments/:assignmentId' 1`] = `
+{
+  "admin": "403 Forbidden: insufficient permissions",
+  "admin, id is text": "403 Forbidden: insufficient permissions",
+  "admin, id is unknown": "403 Forbidden: insufficient permissions",
+  "instructor": "400 The title is required.",
+  "instructor, id is text": "400 Invalid assignment ID",
+  "instructor, id is unknown": "404 Assignment not found",
+  "nobody": "401 Authorization token required",
+  "other instructor": "404 Assignment not found",
   "outsider": "403 Forbidden: insufficient permissions",
   "student": "403 Forbidden: insufficient permissions",
   "student, id is text": "403 Forbidden: insufficient permissions",

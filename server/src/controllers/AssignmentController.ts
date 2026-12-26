@@ -2,6 +2,7 @@ import { Request } from 'express';
 import logger from '../config/logger';
 import { assertOwner } from '../middleware/OwnershipMiddleware';
 import {
+  canStudentAccessAssignment,
   createAssignment,
   deleteAssignment,
   getAssignmentById,
@@ -25,6 +26,13 @@ import { bodyOf, parseId } from '../utils/input';
 const MAX_DEADLINE_HOURS = 24 * 366;
 
 const assignmentIdFrom = (req: Request): number => parseId(req.params.assignmentId, 'assignment');
+
+/** The id of an assignment this student may open. */
+const openAssignmentIdFrom = async (req: Request): Promise<number> => {
+  const assignmentId = assignmentIdFrom(req);
+  if (!(await canStudentAccessAssignment(assignmentId, req.user!.role_id))) throw notFound('Assignment not found');
+  return assignmentId;
+};
 
 export const createAssignmentController = handler('Failed to create assignment', async (req, res) => {
   const assignment = bodyOf(req, newAssignment);
@@ -75,7 +83,7 @@ export const deleteAssignmentController = handler('Failed to delete assignment',
 export const getRemainingAttemptsController = handler('Could not fetch remaining attempts', async (req, res) => {
   // ?problemId narrows the count to one problem of the assignment.
   const problemId = req.query.problemId ? parseId(req.query.problemId, 'problem') : undefined;
-  const remainingAttempts = await getRemainingAttempts(assignmentIdFrom(req), req.user!.role_id, problemId);
+  const remainingAttempts = await getRemainingAttempts(await openAssignmentIdFrom(req), req.user!.role_id, problemId);
   res.json({ success: true, data: { remainingAttempts } });
 });
 
@@ -113,7 +121,7 @@ export const getMySubmissionController = handler('Could not fetch submission', a
  * release-gated per row with isGradeVisible, exactly like getMySubmission.
  */
 export const getMyProgressController = handler('Could not fetch progress', async (req, res) => {
-  const assignmentId = assignmentIdFrom(req);
+  const assignmentId = await openAssignmentIdFrom(req);
   const [rows, releaseInfo] = await Promise.all([
     getStudentAssignmentProgress(assignmentId, req.user!.role_id),
     getAssignmentReleaseInfo(assignmentId),

@@ -275,10 +275,10 @@ exports[`every route > 'GET' '/api/assignments/:assignmentId/my-pro…' 1`] = `
   "instructor, id is unknown": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
-  "outsider": "200 data,success",
+  "outsider": "404 Assignment not found",
   "student": "200 data,success",
   "student, id is text": "400 Invalid assignment ID",
-  "student, id is unknown": "200 data,success",
+  "student, id is unknown": "404 Assignment not found",
 }
 `;
 
@@ -326,7 +326,7 @@ exports[`every route > 'GET' '/api/assignments/:assignmentId/remain…' 1`] = `
   "instructor, id is unknown": "403 Forbidden: insufficient permissions",
   "nobody": "401 Authorization token required",
   "other instructor": "403 Forbidden: insufficient permissions",
-  "outsider": "200 data,success",
+  "outsider": "404 Assignment not found",
   "student": "200 data,success",
   "student, id is text": "400 Invalid assignment ID",
   "student, id is unknown": "404 Assignment not found",

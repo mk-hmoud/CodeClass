@@ -11,12 +11,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useQueryClient } from "@tanstack/react-query";
 import { GradedSubmission } from "@/types/Submission";
 import { motion } from "framer-motion";
+import DeleteAssignmentDialog from "@/components/instructor/assignment/DeleteAssignmentDialog";
 import OverviewTab from "@/components/instructor/assignment/view/OverviewTab";
 import ProblemTab from "@/components/instructor/assignment/view/ProblemTab";
 import SubmissionsTab from "@/components/instructor/assignment/view/SubmissionsTab";
@@ -41,6 +41,7 @@ const InstructorAssignment: React.FC = () => {
   const assignmentId = Number(assignmentParam);
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
+  const [askDelete, setAskDelete] = useState(false);
   const [releasingGrades, setReleasingGrades] = useState(false);
   const { data, error, refetch } = useAssignment(assignmentId);
   const reload = useReload();
@@ -167,13 +168,12 @@ const InstructorAssignment: React.FC = () => {
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="More actions">
                       <MoreVertical size={15} />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem className="text-destructive focus:text-destructive">
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setAskDelete(true)}>
                       <Trash2 size={13} className="mr-2" />Delete Assignment
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -218,6 +218,13 @@ const InstructorAssignment: React.FC = () => {
           </TabsContent>
         </Tabs>
       </div>
+
+      <DeleteAssignmentDialog
+        assignment={askDelete ? assignment : null}
+        submissionCount={submissions.length}
+        onClose={() => setAskDelete(false)}
+        onDeleted={handleBack}
+      />
     </div>
   );
 };

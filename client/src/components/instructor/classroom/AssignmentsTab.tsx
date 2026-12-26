@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -12,15 +12,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useNavigate } from "react-router-dom";
-import { deleteAssignment } from "@/services/AssignmentService";
+import DeleteAssignmentDialog from "@/components/instructor/assignment/DeleteAssignmentDialog";
 import { Classroom } from "@/types/Classroom";
 import { Assignment } from "@/types/Assignment";
-import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { apiErrorMessage } from "@/lib/apiError";
 import { formatDayTime } from "@/lib/dates";
-import { keys, useReload } from "@/hooks/queries";
 
 interface Props {
   classroom: Classroom;
@@ -44,7 +41,7 @@ const AssignmentRow = ({
 }: {
   assignment: Assignment;
   classroomId: number;
-  onDelete: (id: number) => void;
+  onDelete: () => void;
 }) => {
   const navigate = useNavigate();
   const status = getStatus(assignment);
@@ -87,14 +84,14 @@ const AssignmentRow = ({
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity">
+            <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity" aria-label={`Actions for ${assignment.title}`}>
               <MoreHorizontal size={14} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
-              onClick={() => onDelete(assignment.assignmentId)}
+              onClick={onDelete}
             >
               <Trash2 size={13} className="mr-2" />Delete
             </DropdownMenuItem>
@@ -107,17 +104,7 @@ const AssignmentRow = ({
 
 const AssignmentsTab: React.FC<Props> = ({ classroom }) => {
   const navigate = useNavigate();
-  const reload = useReload();
-
-  const handleDelete = async (id: number) => {
-    try {
-      await deleteAssignment(id);
-      await reload(keys.classrooms);
-      toast.success("Assignment deleted");
-    } catch (error) {
-      toast.error(apiErrorMessage(error, "Failed to delete assignment"));
-    }
-  };
+  const [deleteTarget, setDeleteTarget] = useState<Assignment | null>(null);
 
   const assignments = classroom.assignments ?? [];
   const active = assignments.filter(a => getStatus(a) === "active").length;
@@ -161,7 +148,7 @@ const AssignmentsTab: React.FC<Props> = ({ classroom }) => {
               key={a.assignmentId}
               assignment={a}
               classroomId={classroom.id}
-              onDelete={handleDelete}
+              onDelete={() => setDeleteTarget(a)}
             />
           ))}
         </div>
@@ -181,6 +168,8 @@ const AssignmentsTab: React.FC<Props> = ({ classroom }) => {
           </Button>
         </div>
       )}
+
+      <DeleteAssignmentDialog assignment={deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>
   );
 };

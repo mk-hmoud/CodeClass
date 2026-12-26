@@ -16,6 +16,7 @@ import AttendanceTab from "@/components/instructor/classroom/AttendanceTab";
 import LoadError from "@/components/LoadError";
 import Skeleton from "@/components/Skeleton";
 import { useClassroom } from "@/hooks/queries";
+import { useTab } from "@/hooks/useAddress";
 import { colorFor, tint } from "@/lib/colors";
 import { formatDay } from "@/lib/dates";
 
@@ -23,7 +24,7 @@ const InstructorClassroom = () => {
   const { classroomId: classroomParam } = useParams<{ classroomId: string }>();
   const classroomId = Number(classroomParam);
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("assignments");
+  const [activeTab, setActiveTab] = useTab(["assignments", ...(QUIZZES_ENABLED ? ["quizzes"] : []), "students", "groups", "attendance"]);
   const { data: classroom, error, refetch } = useClassroom(classroomId);
   const [copied, setCopied] = useState(false);
 

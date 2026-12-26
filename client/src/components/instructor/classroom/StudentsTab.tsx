@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { apiErrorMessage } from "@/lib/apiError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Mail, Search, Users, Upload, Download, UserPlus, KeyRound, Copy } from "lucide-react";
+import { Mail, Search, Users, Upload, Download, UserPlus, KeyRound, Copy, UserMinus } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { readRoster, credentialsCsv, downloadCsv, RosterRow } from "@/lib/roster";
@@ -19,7 +20,7 @@ import { colorFor, tint } from "@/lib/colors";
 import { formatDay } from "@/lib/dates";
 import { keys, useReload } from "@/hooks/queries";
 import { ClassroomStudent } from "@/types/Classroom";
-import { importClassroomStudents, resetClassroomStudentPassword, ImportStudentsResult } from "@/services/ClassroomService";
+import { importClassroomStudents, removeClassroomStudent, resetClassroomStudentPassword, ImportStudentsResult } from "@/services/ClassroomService";
 
 const copyToClipboard = (text: string, label = "Copied") => {
   navigator.clipboard?.writeText(text).then(
@@ -118,6 +119,25 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId }) => {
     }
   };
 
+  // ── Remove a student ────────────────────────────────────────────────────
+  const [removeTarget, setRemoveTarget] = useState<ClassroomStudent | null>(null);
+  const [removing, setRemoving] = useState(false);
+
+  const runRemove = async () => {
+    if (!removeTarget) return;
+    setRemoving(true);
+    try {
+      await removeClassroomStudent(classroomId, removeTarget.student_id);
+      toast.success(`${removeTarget.name} is no longer in this class`);
+      setRemoveTarget(null);
+      await reload(keys.classrooms);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, "Failed to remove the student"));
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   const filtered = students.filter(
     s =>
       s.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -192,6 +212,16 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId }) => {
                       onClick={() => openReset(s)}
                     >
                       <KeyRound size={13} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                      title="Remove from class"
+                      aria-label={`Remove ${s.name} from the class`}
+                      onClick={() => setRemoveTarget(s)}
+                    >
+                      <UserMinus size={13} />
                     </Button>
                   </div>
                 </div>
@@ -405,6 +435,16 @@ Alan,Turing,23175027`}</pre>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={removeTarget !== null}
+        title={`Remove ${removeTarget?.name ?? "this student"} from the class?`}
+        description="They can no longer open its assignments and leave their lab group. What they submitted and their grades are kept, and are back if you add them again. They can also come back by themselves with the class code."
+        confirmLabel={removing ? "Removing…" : "Remove from class"}
+        loading={removing}
+        onCancel={() => { if (!removing) setRemoveTarget(null); }}
+        onConfirm={() => void runRemove()}
+      />
     </div>
   );
 };

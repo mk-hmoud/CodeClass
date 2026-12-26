@@ -26,5 +26,8 @@ export const importClassroomStudents = (classroomId: number, students: RosterRow
 export const resetClassroomStudentPassword = (classroomId: number, email: string) =>
   api.post<{ email: string; password: string }>(`/classrooms/${classroomId}/students/reset-password`, { email });
 
+/** Takes a student out of the class. What they submitted stays. */
+export const removeClassroomStudent = (classroomId: number, studentId: number) => api.delete(`/classrooms/${classroomId}/students/${studentId}`);
+
 export const toggleClassroomStatus = async (classroomId: number) =>
   (await api.post<{ status: 'active' | 'archived' }>(`/classrooms/${classroomId}/toggle-status`)).status;

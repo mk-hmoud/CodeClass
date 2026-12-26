@@ -1,7 +1,7 @@
 import { tint } from "@/lib/colors";
 import type { LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
-import { GraduationCap, Users, BookOpen, LayoutGrid, FolderOpen, Library as LibraryIcon, Database } from "lucide-react";
+import { GraduationCap, Users, BookOpen, LayoutGrid, FolderOpen, Library as LibraryIcon, Database, ClipboardCheck } from "lucide-react";
 import ClassroomsSection from "@/components/instructor/dashboard/ClassroomSection";
 import ProblemsSection from "@/components/instructor/dashboard/ProblemsSection";
 import LibrariesSection from "@/components/instructor/dashboard/LibrariesSection";
@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useClassrooms } from "@/hooks/queries";
 import { greeting } from "@/lib/dates";
 import { getCurrentUser } from "@/services/AuthService";
+import { useTab } from "@/hooks/useAddress";
 import LoadError from "@/components/LoadError";
 
 const fadeUp = {
@@ -34,11 +35,13 @@ const InstructorDashboard = () => {
   const { data, isPending: isLoading, error, refetch } = useClassrooms();
   const classrooms = data ?? [];
   const loadFailed = !data && error !== null;
+  const [tab, setTab] = useTab(["classrooms", "problems", "libraries", "schema-libraries"]);
   const { user } = getCurrentUser();
   const firstName = user?.first_name || user?.name?.split(' ')[0] || "Instructor";
 
   const active = classrooms.filter(c => c.status !== "archived");
   const totalStudents = classrooms.reduce((s, c) => s + Number(c.students_num || 0), 0);
+  const toGrade = active.reduce((s, c) => s + Number(c.toGrade || 0), 0);
   const totalAssignments = classrooms.reduce((s, c) => s + Number(c.totalAssignments || 0), 0);
 
   return (
@@ -64,15 +67,18 @@ const InstructorDashboard = () => {
             </div>
             <motion.p variants={fadeUp} custom={2} className="text-muted-foreground mb-8">
               {isLoading || loadFailed ? "" : active.length > 0
-                ? `You have ${active.length} active classroom${active.length !== 1 ? "s" : ""} with ${totalStudents} student${totalStudents !== 1 ? "s" : ""} enrolled.`
-                : "Create your first classroom to get started."}
+                ? toGrade > 0
+                  ? `${toGrade} submission${toGrade === 1 ? " waits" : "s wait"} for your grade.`
+                  : "Nothing waits for your grade."
+                : "Create your first class to get started."}
             </motion.p>
 
             {/* Stats row */}
-            <div className="grid grid-cols-3 gap-4">
-              <StatPill icon={LayoutGrid} label="Active Classrooms" value={active.length} color="hsl(var(--primary))" />
-              <StatPill icon={Users} label="Total Students" value={totalStudents} color="hsl(var(--info))" />
-              <StatPill icon={BookOpen} label="Total Assignments" value={totalAssignments} color="hsl(var(--success))" />
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <StatPill icon={ClipboardCheck} label="To grade" value={toGrade} color="hsl(var(--warning))" />
+              <StatPill icon={LayoutGrid} label="Active classes" value={active.length} color="hsl(var(--primary))" />
+              <StatPill icon={Users} label="Students" value={totalStudents} color="hsl(var(--info))" />
+              <StatPill icon={BookOpen} label="Assignments" value={totalAssignments} color="hsl(var(--success))" />
             </div>
           </motion.div>
         </div>
@@ -80,23 +86,23 @@ const InstructorDashboard = () => {
 
       {/* Main content */}
       <div className="max-w-6xl mx-auto px-6 py-8">
-        <Tabs defaultValue="classrooms" className="space-y-6">
+        <Tabs value={tab} onValueChange={setTab} className="space-y-6">
           <TabsList className="bg-muted/50 p-1">
             <TabsTrigger value="classrooms" className="gap-2">
               <FolderOpen size={16} />
-              My Classrooms
+              My classes
             </TabsTrigger>
             <TabsTrigger value="problems" className="gap-2">
               <BookOpen size={16} />
-              Problem Library
+              Problems
             </TabsTrigger>
             <TabsTrigger value="libraries" className="gap-2">
               <LibraryIcon size={16} />
-              Code Libraries
+              Code libraries
             </TabsTrigger>
             <TabsTrigger value="schema-libraries" className="gap-2">
               <Database size={16} />
-              Schema Libraries
+              Schema libraries
             </TabsTrigger>
           </TabsList>
 

@@ -30,7 +30,7 @@ const getStatus = (a: Assignment) => {
 
 const STATUS_META = {
   active:  { label: "Active",  icon: CheckCircle, color: "hsl(var(--success))", bg: "hsl(var(--success) / 0.15)", badge: "bg-success/10 text-success border-success/25" },
-  expired: { label: "Expired", icon: AlertCircle, color: "hsl(var(--destructive))", bg: "hsl(var(--destructive) / 0.15)", badge: "bg-destructive/10 text-destructive border-destructive/25" },
+  expired: { label: "Past due", icon: AlertCircle, color: "hsl(var(--destructive))", bg: "hsl(var(--destructive) / 0.15)", badge: "bg-destructive/10 text-destructive border-destructive/25" },
   open:    { label: "Open",    icon: Clock,        color: "hsl(var(--info))", bg: "hsl(var(--info) / 0.15)", badge: "bg-info/10 text-info border-info/25" },
 };
 
@@ -71,7 +71,12 @@ const AssignmentRow = ({
       </div>
 
       <div className="flex items-center gap-2 shrink-0 ml-3">
-        <Badge className={cn("text-[11px] border hidden sm:flex", meta.badge)}>{meta.label}</Badge>
+        {!!assignment.toGrade && (
+          <Link to={`${path}?tab=submissions&show=to-grade`} className="relative">
+            <Badge variant="warning" className="text-xs">{assignment.toGrade} to grade</Badge>
+          </Link>
+        )}
+        <Badge className={cn("text-xs border hidden sm:flex", meta.badge)}>{meta.label}</Badge>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -109,7 +114,7 @@ const AssignmentsTab: React.FC<Props> = ({ classroom }) => {
           <h2 className="font-semibold text-lg">Assignments</h2>
           <div className="flex items-center gap-1.5 text-xs">
             <span className="px-2 py-0.5 rounded-full bg-success/10 text-success border border-success/20">{active} active</span>
-            {expired > 0 && <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive border border-destructive/20">{expired} expired</span>}
+            {expired > 0 && <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive border border-destructive/20">{expired} past due</span>}
           </div>
         </div>
         <Button
@@ -118,7 +123,7 @@ const AssignmentsTab: React.FC<Props> = ({ classroom }) => {
           onClick={() => navigate(`/instructor/classrooms/${classroom.id}/assignments/create`)}
         >
           <Plus size={14} />
-          New Assignment
+          New assignment
         </Button>
       </div>
 
@@ -130,7 +135,7 @@ const AssignmentsTab: React.FC<Props> = ({ classroom }) => {
             <span className="text-xs font-medium text-muted-foreground">Title</span>
             <div className="flex items-center gap-12 text-xs font-medium text-muted-foreground">
               <span className="hidden sm:block">Status</span>
-              <span>Actions</span>
+              <span className="sr-only">Actions</span>
             </div>
           </div>
 
@@ -149,13 +154,13 @@ const AssignmentsTab: React.FC<Props> = ({ classroom }) => {
             <BookOpen size={20} className="text-muted-foreground" />
           </div>
           <p className="font-medium mb-1">No assignments yet</p>
-          <p className="text-sm text-muted-foreground mb-5">Create your first assignment for this classroom.</p>
+          <p className="text-sm text-muted-foreground mb-5">Create your first assignment for this class.</p>
           <Button
             size="sm"
             onClick={() => navigate(`/instructor/classrooms/${classroom.id}/assignments/create`)}
           >
             <Plus size={14} className="mr-1.5" />
-            Create Assignment
+            Create assignment
           </Button>
         </div>
       )}

@@ -31,6 +31,8 @@ export interface Classroom {
     students?: ClassroomStudent[];
     assignments?: Assignment[];
     totalAssignments: number;
+    /** Submissions that wait for a grade (the instructor's dashboard). */
+    toGrade?: number;
     completedAssignments?:   number;
     uncompletedAssignments?: number;
     announcements?: Announcement[];

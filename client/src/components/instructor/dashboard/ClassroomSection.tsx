@@ -106,6 +106,9 @@ const ClassroomCard = ({
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            {!isArchived && Number(classroom.toGrade) > 0 && (
+              <Badge variant="warning" className="text-xs">{classroom.toGrade} to grade</Badge>
+            )}
             {isArchived && (
               <Badge variant="outline" className="text-xs border-border text-muted-foreground">
                 Archived

@@ -16,9 +16,11 @@ int main(int argc, char *argv[])
     // expected and beneficial here as the actual CPU is consumed by the
     // spawned --cpus=0.5 sandbox container, not this coordinating thread.
     // Default to 4x cores, override via JUDGE_THREADS for tuning without a
-    // rebuild.
+    // rebuild. Anything but a positive number also gives the default: without
+    // workers no job would ever be judged.
     const char *threadsEnv = std::getenv("JUDGE_THREADS");
-    const unsigned int numThreads = threadsEnv ? static_cast<unsigned int>(std::atoi(threadsEnv)) : cores * 4;
+    const int threads = threadsEnv ? std::atoi(threadsEnv) : 0;
+    const unsigned int numThreads = threads > 0 ? static_cast<unsigned int>(threads) : cores * 4;
 
     LOG_INFO("Initializing Judge Engine with " << numThreads << " threads (host has " << cores << " cores).");
     JudgeEngine engine(HOST, PORT, numThreads);

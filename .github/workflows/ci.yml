@@ -25,7 +25,7 @@ jobs:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -45,7 +45,7 @@ jobs:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -66,7 +66,7 @@ jobs:
         ports: ['6379:6379']
         options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 3s --health-retries 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./judge/scripts/fetch_deps.sh --build-hiredis
       - run: cmake -S judge -B judge/build -DCMAKE_BUILD_TYPE=Release && cmake --build judge/build -j"$(nproc)"
       - run: python3 judge/tests/judge_test.py
@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [server, client, judge]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./judge/scripts/fetch_deps.sh
       - name: Write .env
         run: |

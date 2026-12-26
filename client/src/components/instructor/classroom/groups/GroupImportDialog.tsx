@@ -80,7 +80,7 @@ const GroupImportDialog = ({ classroomId, plan, onClose, onImported }: Props) =>
                         <span className="text-xs uppercase tracking-wide bg-muted text-muted-foreground px-1.5 py-0.5 rounded">existing</span>
                       )}
                     </span>
-                    <span className="text-muted-foreground">{b.studentIds.length} students</span>
+                    <span className="text-muted-foreground">{b.studentIds.length} student{b.studentIds.length === 1 ? "" : "s"}</span>
                   </div>
                 );
               })}

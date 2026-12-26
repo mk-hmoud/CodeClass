@@ -171,7 +171,7 @@ const ReviewSet = ({ drafts, setDrafts, kind, outputType, request, savedCount, o
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-medium truncate">{d.title || "Untitled"}</span>
                     {kind === "standard" && (
-                      <span className="block text-xs text-muted-foreground mt-0.5">{d.testCases.length} tests</span>
+                      <span className="block text-xs text-muted-foreground mt-0.5">{d.testCases.length} test{d.testCases.length === 1 ? "" : "s"}</span>
                     )}
                   </span>
                 </button>

@@ -155,7 +155,7 @@ const InstructorAssignment: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 md:shrink-0">
                 {assignment.grading_method !== "Manual" &&
                   assignment.grade_release_mode === "manual" &&
                   !assignment.grades_released_at && (

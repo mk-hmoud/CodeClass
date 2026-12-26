@@ -20,7 +20,7 @@ const PageHeader = ({ title, description, actions, className }: PageHeaderProps)
         ) : null}
       </div>
       {actions ? (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2 md:shrink-0">{actions}</div>
       ) : null}
     </div>
   );

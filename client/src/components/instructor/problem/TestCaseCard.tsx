@@ -50,9 +50,9 @@ const TestCaseCard = ({ row, index, kind, showErrors, schemaLibraries, onChange,
                 row.collapsed ? "" : "rotate-90"
               }`}
             />
-            <h3 className="shrink-0 text-sm font-semibold text-muted-foreground">
+            <h2 className="shrink-0 text-sm font-semibold text-muted-foreground">
               Test Case #{index + 1}
-            </h3>
+            </h2>
             <span
               className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-medium ${
                 row.isPublic

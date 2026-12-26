@@ -67,7 +67,7 @@ const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 className="font-semibold text-lg flex items-center gap-2">
             <Users size={18} />
@@ -77,7 +77,7 @@ const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
             {groups.length}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <RosterButton
             variant="outline"
             className="gap-2"
@@ -110,7 +110,7 @@ const GroupsTab: React.FC<Props> = ({ classroomId, students }) => {
             <code className="text-xs bg-muted px-1 py-0.5 rounded">lab_group</code> column holding
             each student's group number. It creates every group and assigns everyone in one step.
           </p>
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <RosterButton
               className="gap-2"
               onStudents={handleRoster}

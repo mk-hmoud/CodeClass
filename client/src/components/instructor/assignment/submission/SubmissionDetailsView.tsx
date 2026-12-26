@@ -183,7 +183,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
                   <div className="w-3 h-3 rounded-full bg-red-500/70" />
                   <div className="w-3 h-3 rounded-full bg-yellow-500/70" />
                   <div className="w-3 h-3 rounded-full bg-green-500/70" />
-                  <span className="ml-2 text-xs text-white/40 font-mono">{LANGUAGE_LABELS[submission.languageName ?? ""] ?? submission.languageName}</span>
+                  <span className="ml-2 text-xs text-white/70 font-mono">{LANGUAGE_LABELS[submission.languageName ?? ""] ?? submission.languageName}</span>
                 </div>
                 <pre className="overflow-auto text-sm p-4 max-h-[500px] font-mono text-white/85 leading-relaxed">
                   <code>{submission.code}</code>

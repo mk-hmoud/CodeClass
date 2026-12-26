@@ -107,7 +107,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
           <div className="max-w-6xl mx-auto px-6 py-2.5 flex items-center justify-between gap-3 text-sm">
             <span className="flex items-center gap-2">
               <AlertCircle size={15} />
-              <span><span className="font-semibold">Preview</span> — this is exactly what a student sees. Nothing is recorded.</span>
+              <span className="text-foreground"><span className="font-semibold">Preview</span> — this is exactly what a student sees. Nothing is recorded.</span>
             </span>
             <button
               onClick={() => navigate(`/instructor/classrooms/${classroomId}/assignments/${assignmentId}/view`)}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Play, Send, Terminal, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import CaseResults from "./CaseResults";
 import ImageLightbox from "./ImageLightbox";
 import SubmitResults from "./SubmitResults";
@@ -97,10 +97,9 @@ const ResultsPanel = ({ judge, tab, onTabChange, testCases, activeId, onSelect, 
   };
 
   return (
-    <div className="h-full flex flex-col overflow-hidden">
+    <Tabs value={tab} onValueChange={(v) => onTabChange(v as ResultTab)} className="h-full flex flex-col overflow-hidden">
       {/* Panel header */}
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-border shrink-0">
-        <Tabs value={tab} onValueChange={(v) => onTabChange(v as ResultTab)}>
           <TabsList className="h-7 bg-transparent gap-0 p-0">
             <TabsTrigger value="cases" className="h-7 px-2.5 text-xs data-[state=active]:bg-muted data-[state=active]:text-foreground rounded">
               <Terminal size={11} className="mr-1" />Tests
@@ -117,7 +116,6 @@ const ResultsPanel = ({ judge, tab, onTabChange, testCases, activeId, onSelect, 
               <Send size={11} className="mr-1" />Submission
             </TabsTrigger>
           </TabsList>
-        </Tabs>
 
         {tab === "cases" && testResults.length > 0 && (
           <Badge variant={allPassed ? "outline" : "secondary"}
@@ -127,11 +125,11 @@ const ResultsPanel = ({ judge, tab, onTabChange, testCases, activeId, onSelect, 
         )}
       </div>
 
-      <div role="region" aria-label="Results" tabIndex={0} className="flex-1 overflow-y-auto p-3">
+      <TabsContent value={tab} className="mt-0 flex-1 overflow-y-auto p-3">
         {renderBody()}
-      </div>
+      </TabsContent>
       <ImageLightbox image={enlarged} onClose={() => setEnlarged(null)} />
-    </div>
+    </Tabs>
   );
 };
 

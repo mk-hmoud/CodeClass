@@ -124,8 +124,8 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
 
   return (
     <div className="bg-background text-foreground rounded-lg border border-border p-6">
-      <div className="flex justify-between items-center mb-4">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+        <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-xl font-semibold flex items-center gap-2">
             <Book size={20} />
             Problems
@@ -139,7 +139,7 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
             {showProblems ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </Button>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" className="gap-2" onClick={() => setManageOpen(true)}>
             <FolderOpen size={16} />
             Collections

@@ -58,7 +58,7 @@ const SubmitResults = ({ verdict, isImageProblem, onEnlarge }: Props) => {
                 )}
                 <span>Test {idx + 1}</span>
                 {isImage && <span className="text-xs text-muted-foreground">Awaiting review</span>}
-                <span className="ml-auto text-xs opacity-70 flex items-center gap-1">
+                <span className="ml-auto text-xs flex items-center gap-1">
                   <Clock size={10} />{result.executionTime}ms
                 </span>
               </div>

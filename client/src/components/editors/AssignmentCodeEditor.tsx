@@ -43,9 +43,9 @@ const AssignmentCodeEditor: React.FC<AssignmentCodeEditorProps> = ({ language, v
           <div className="w-3 h-3 rounded-full bg-green-500/70" />
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-mono text-white/40">starter_code</span>
-          <span className="text-xs text-white/25">·</span>
-          <span className="text-xs font-medium text-white/50">{displayName}</span>
+          <span className="text-xs font-mono text-white/70">starter_code</span>
+          <span className="text-xs text-white/60">·</span>
+          <span className="text-xs font-medium text-white/70">{displayName}</span>
         </div>
         <div className="w-16" />
       </div>

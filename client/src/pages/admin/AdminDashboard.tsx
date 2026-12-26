@@ -82,7 +82,7 @@ const AdminDashboard: React.FC = () => {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-8">
+    <div className="max-w-6xl mx-auto px-6 py-8 w-full">
       <PageHeader
         title="Admin dashboard"
         description="Manage users and platform settings"

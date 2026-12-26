@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import BackButton from "@/components/BackButton";
 import LoadError from "@/components/LoadError";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import CodePane, { CodePaneHandle } from "./CodePane";
 import EditorHeader from "./EditorHeader";
@@ -21,7 +21,6 @@ import { useIsCompactLayout, useIsPhone } from "@/hooks/use-media-query";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
 import { SHORTCUTS } from "@/lib/shortcuts";
-import { cn } from "@/lib/utils";
 import { getMySubmission } from "@/services/AssignmentService";
 import { Assignment } from "@/types/Assignment";
 import { FullSubmission } from "@/types/Submission";
@@ -37,6 +36,7 @@ interface Props {
 
 /** What a phone shows, as it has room for one panel. */
 type View = "problem" | "code" | "results";
+const PHONE_PANEL = "mt-0 flex-1 min-h-0 data-[state=inactive]:hidden";
 
 /** What the editor opens on: an unfinished draft, else the last submission (so
  *  that coming back shows what was handed in), else the starter code. */
@@ -240,21 +240,19 @@ const Workbench = ({ assignment, preview, onBack, earlier }: Props & { earlier: 
         )}
 
         {isPhone ? (
-          <>
+          <Tabs value={view} onValueChange={(v) => setView(v as View)} className="flex-1 min-h-0 flex flex-col">
             <div className="shrink-0 p-2 border-b border-border">
-              <Tabs value={view} onValueChange={(v) => setView(v as View)}>
-                <TabsList className="grid grid-cols-3 w-full">
-                  <TabsTrigger value="problem">Problem</TabsTrigger>
-                  <TabsTrigger value="code">Code</TabsTrigger>
-                  <TabsTrigger value="results">Results</TabsTrigger>
-                </TabsList>
-              </Tabs>
+              <TabsList className="grid grid-cols-3 w-full">
+                <TabsTrigger value="problem">Problem</TabsTrigger>
+                <TabsTrigger value="code">Code</TabsTrigger>
+                <TabsTrigger value="results">Results</TabsTrigger>
+              </TabsList>
             </div>
             {/* All three stay mounted, so switching loses nothing. */}
-            <div className={cn("flex-1 min-h-0", view !== "problem" && "hidden")}>{problemPanel}</div>
-            <div className={cn("flex-1 min-h-0", view !== "code" && "hidden")}>{editorColumn}</div>
-            <div className={cn("flex-1 min-h-0", view !== "results" && "hidden")}>{resultsPanel}</div>
-          </>
+            <TabsContent forceMount value="problem" className={PHONE_PANEL}>{problemPanel}</TabsContent>
+            <TabsContent forceMount value="code" className={PHONE_PANEL}>{editorColumn}</TabsContent>
+            <TabsContent forceMount value="results" className={PHONE_PANEL}>{resultsPanel}</TabsContent>
+          </Tabs>
         ) : (
           <div className="flex-1 overflow-hidden">
             <ResizablePanelGroup direction={isCompact ? "vertical" : "horizontal"} className="h-full">

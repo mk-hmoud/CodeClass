@@ -60,7 +60,7 @@ const SchemaLibrariesSection = () => {
 
   return (
     <div className="bg-background text-foreground rounded-lg border border-border p-6">
-      <div className="flex justify-between items-center mb-4">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
         <div className="flex items-center gap-2">
           <h2 className="text-xl font-semibold flex items-center gap-2">
             <Database size={20} />

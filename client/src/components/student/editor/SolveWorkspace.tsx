@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import BackButton from "@/components/BackButton";
 import LoadError from "@/components/LoadError";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import CodePane, { CodePaneHandle } from "./CodePane";
 import EditorHeader from "./EditorHeader";
@@ -16,9 +17,11 @@ import SystemsPane, { SystemsPaneHandle } from "./SystemsPane";
 import { useDraft } from "./useDraft";
 import { useJudge, Work } from "./useJudge";
 import { keys, useReload, useRemainingAttempts } from "@/hooks/queries";
-import { useIsCompactLayout } from "@/hooks/use-media-query";
+import { useIsCompactLayout, useIsPhone } from "@/hooks/use-media-query";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
+import { SHORTCUTS } from "@/lib/shortcuts";
+import { cn } from "@/lib/utils";
 import { getMySubmission } from "@/services/AssignmentService";
 import { Assignment } from "@/types/Assignment";
 import { FullSubmission } from "@/types/Submission";
@@ -31,6 +34,9 @@ interface Props {
   preview: boolean;
   onBack: () => void;
 }
+
+/** What a phone shows, as it has room for one panel. */
+type View = "problem" | "code" | "results";
 
 /** What the editor opens on: an unfinished draft, else the last submission (so
  *  that coming back shows what was handed in), else the starter code. */
@@ -50,6 +56,10 @@ const startFrom = (assignment: Assignment, submission: FullSubmission | null, dr
 const Workbench = ({ assignment, preview, onBack, earlier }: Props & { earlier: FullSubmission | null }) => {
   const { assignmentId, problem } = assignment;
   const isCompact = useIsCompactLayout();
+  // Decided once: changing it, as when a phone is turned, would start the editor anew.
+  const phoneNow = useIsPhone();
+  const [isPhone] = useState(phoneNow);
+  const [view, setView] = useState<View>("problem");
   const reload = useReload();
   const isSystems = problem?.runtime === "systems";
   const isImageProblem = problem?.outputType === "image";
@@ -126,6 +136,7 @@ const Workbench = ({ assignment, preview, onBack, earlier }: Props & { earlier: 
 
   const handleRun = async () => {
     if (judge.isWorking) return;
+    setView("results");
     setResultTab("run");
     if (await judge.run()) setActiveCase(testCases[0]?.testCaseId);
   };
@@ -135,6 +146,7 @@ const Workbench = ({ assignment, preview, onBack, earlier }: Props & { earlier: 
       toast.error("No submission attempts remaining");
       return;
     }
+    setView("results");
     setResultTab("submit");
     await judge.submit();
     // The server decides what counts as an attempt, so ask it.
@@ -162,10 +174,60 @@ const Workbench = ({ assignment, preview, onBack, earlier }: Props & { earlier: 
     toast.info(isSystems ? "File reset to its starter code" : "Code reset to default");
   };
 
+  const problemPanel = <ProblemPanel assignment={assignment} remainingAttempts={remainingAttempts} />;
+  const resultsPanel = (
+    <ResultsPanel
+      judge={judge}
+      tab={resultTab}
+      onTabChange={setResultTab}
+      testCases={testCases}
+      activeId={activeCase}
+      onSelect={setActiveCase}
+      isImageProblem={isImageProblem}
+    />
+  );
+  const editorColumn = (
+    <div className="h-full flex flex-col">
+      <EditorToolbar
+        isSystems={isSystems}
+        languages={languages}
+        language={language}
+        onLanguageChange={handleLanguageChange}
+        onReset={() => setAskReset(true)}
+        judge={judge}
+        canSubmit={remainingAttempts === null || remainingAttempts > 0}
+        onRun={handleRun}
+        onSubmit={handleSubmit}
+      />
+      {isSystems ? (
+        <SystemsPane
+          ref={systemsPane}
+          files={problem?.files ?? []}
+          initialFiles={start.files}
+          onChange={() => setSaveStatus("unsaved")}
+        />
+      ) : (
+        <CodePane
+          ref={codePane}
+          initialCode={start.code}
+          language={language}
+          onChange={() => setSaveStatus("unsaved")}
+          onRun={handleRun}
+          onSubmit={handleSubmit}
+        />
+      )}
+      <div className="hidden sm:flex items-center gap-4 px-3 py-1 border-t border-border bg-muted/30 text-xs text-muted-foreground shrink-0">
+        <span>{isSystems ? "C (systems)" : (LANGUAGE_LABELS[language] ?? language)}</span>
+        {!isSystems && <span className="ml-auto">{SHORTCUTS.run} to run · {SHORTCUTS.submit} to submit</span>}
+      </div>
+    </div>
+  );
+
   return (
     <TooltipProvider>
       <div className="h-full flex flex-col bg-background overflow-hidden">
         <EditorHeader
+          assignmentTitle={assignment.title}
           title={problem?.title ?? assignment.title}
           preview={preview}
           remainingAttempts={remainingAttempts}
@@ -177,70 +239,41 @@ const Workbench = ({ assignment, preview, onBack, earlier }: Props & { earlier: 
           <SubmissionBar submission={submission} maxPoints={maxPoints} releaseMode={assignment.grade_release_mode} />
         )}
 
-        <div className="flex-1 overflow-hidden">
-          <ResizablePanelGroup direction={isCompact ? "vertical" : "horizontal"} className="h-full">
-            {/* Left column (top, when stacked) */}
-            <ResizablePanel defaultSize={isCompact ? 45 : 38} minSize={isCompact ? 25 : 22} maxSize={isCompact ? 70 : 55}>
-              <ResizablePanelGroup direction="vertical" className="h-full">
-                <ResizablePanel defaultSize={58} minSize={25}>
-                  <ProblemPanel assignment={assignment} remainingAttempts={remainingAttempts} />
-                </ResizablePanel>
-                <ResizableHandle withHandle />
-                <ResizablePanel defaultSize={42} minSize={22}>
-                  <ResultsPanel
-                    judge={judge}
-                    tab={resultTab}
-                    onTabChange={setResultTab}
-                    testCases={testCases}
-                    activeId={activeCase}
-                    onSelect={setActiveCase}
-                    isImageProblem={isImageProblem}
-                  />
-                </ResizablePanel>
-              </ResizablePanelGroup>
-            </ResizablePanel>
+        {isPhone ? (
+          <>
+            <div className="shrink-0 p-2 border-b border-border">
+              <Tabs value={view} onValueChange={(v) => setView(v as View)}>
+                <TabsList className="grid grid-cols-3 w-full">
+                  <TabsTrigger value="problem">Problem</TabsTrigger>
+                  <TabsTrigger value="code">Code</TabsTrigger>
+                  <TabsTrigger value="results">Results</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+            {/* All three stay mounted, so switching loses nothing. */}
+            <div className={cn("flex-1 min-h-0", view !== "problem" && "hidden")}>{problemPanel}</div>
+            <div className={cn("flex-1 min-h-0", view !== "code" && "hidden")}>{editorColumn}</div>
+            <div className={cn("flex-1 min-h-0", view !== "results" && "hidden")}>{resultsPanel}</div>
+          </>
+        ) : (
+          <div className="flex-1 overflow-hidden">
+            <ResizablePanelGroup direction={isCompact ? "vertical" : "horizontal"} className="h-full">
+              {/* Left column (top, when stacked) */}
+              <ResizablePanel defaultSize={isCompact ? 45 : 38} minSize={isCompact ? 25 : 22} maxSize={isCompact ? 70 : 55}>
+                <ResizablePanelGroup direction="vertical" className="h-full">
+                  <ResizablePanel defaultSize={58} minSize={25}>{problemPanel}</ResizablePanel>
+                  <ResizableHandle withHandle />
+                  <ResizablePanel defaultSize={42} minSize={22}>{resultsPanel}</ResizablePanel>
+                </ResizablePanelGroup>
+              </ResizablePanel>
 
-            <ResizableHandle withHandle />
+              <ResizableHandle withHandle />
 
-            {/* Editor column (bottom, when stacked) */}
-            <ResizablePanel defaultSize={isCompact ? 55 : 62} minSize={isCompact ? 30 : 35}>
-              <div className="h-full flex flex-col">
-                <EditorToolbar
-                  isSystems={isSystems}
-                  languages={languages}
-                  language={language}
-                  onLanguageChange={handleLanguageChange}
-                  onReset={() => setAskReset(true)}
-                  judge={judge}
-                  canSubmit={remainingAttempts === null || remainingAttempts > 0}
-                  onRun={handleRun}
-                  onSubmit={handleSubmit}
-                />
-                {isSystems ? (
-                  <SystemsPane
-                    ref={systemsPane}
-                    files={problem?.files ?? []}
-                    initialFiles={start.files}
-                    onChange={() => setSaveStatus("unsaved")}
-                  />
-                ) : (
-                  <CodePane
-                    ref={codePane}
-                    initialCode={start.code}
-                    language={language}
-                    onChange={() => setSaveStatus("unsaved")}
-                    onRun={handleRun}
-                    onSubmit={handleSubmit}
-                  />
-                )}
-                <div className="flex items-center gap-4 px-3 py-0.5 border-t border-border bg-muted/30 text-[10px] text-muted-foreground shrink-0">
-                  <span>{isSystems ? "C (systems)" : (LANGUAGE_LABELS[language] ?? language)}</span>
-                  <span className="ml-auto">⌘↵ Run · ⌘⇧↵ Submit</span>
-                </div>
-              </div>
-            </ResizablePanel>
-          </ResizablePanelGroup>
-        </div>
+              {/* Editor column (bottom, when stacked) */}
+              <ResizablePanel defaultSize={isCompact ? 55 : 62} minSize={isCompact ? 30 : 35}>{editorColumn}</ResizablePanel>
+            </ResizablePanelGroup>
+          </div>
+        )}
       </div>
 
       <ConfirmDialog

@@ -172,7 +172,7 @@ describe("what the editor opens on", () => {
   it("does not show a grade that is not released", async () => {
     server.getMySubmission.mockResolvedValue({ ...earlier, finalScore: null, autoScore: null, gradesReleased: false });
     await open();
-    expect(screen.getByText("Grade pending release")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for grade")).toBeInTheDocument();
   });
 });
 
@@ -314,7 +314,7 @@ describe("Submit", () => {
     expect(server.submit).toHaveBeenCalledWith(7, "final", "python", undefined, 21);
     expect(await screen.findByText("1 attempt left")).toBeInTheDocument();
     expect(draft()).toBeNull();
-    expect(screen.getByText("Pending review")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for grade")).toBeInTheDocument();
     expect(server.getMyProgress).toHaveBeenCalledTimes(2); // The list of problems shows it too.
   });
 

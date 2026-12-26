@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useJudge } from "./useJudge";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
 
 interface Props {
@@ -21,7 +22,7 @@ interface Props {
 const EditorToolbar = ({ isSystems, languages, language, onLanguageChange, onReset, judge, canSubmit, onRun, onSubmit }: Props) => {
   const { isRunning, isSubmitting, isWorking } = judge;
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border bg-background shrink-0">
+    <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-border bg-background shrink-0">
       {isSystems ? (
         <span className="text-xs font-medium text-muted-foreground px-1">Systems · C</span>
       ) : (
@@ -64,7 +65,7 @@ const EditorToolbar = ({ isSystems, languages, language, onLanguageChange, onRes
             Run
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Run code <kbd className="ml-1 text-[10px] bg-muted px-1 rounded">⌘↵</kbd></TooltipContent>
+        <TooltipContent>Run code{!isSystems && <kbd className="ml-1 text-xs bg-muted px-1 rounded">{SHORTCUTS.run}</kbd>}</TooltipContent>
       </Tooltip>
 
       <Tooltip>
@@ -81,7 +82,7 @@ const EditorToolbar = ({ isSystems, languages, language, onLanguageChange, onRes
             Submit
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Submit <kbd className="ml-1 text-[10px] bg-muted px-1 rounded">⌘⇧↵</kbd></TooltipContent>
+        <TooltipContent>Submit{!isSystems && <kbd className="ml-1 text-xs bg-muted px-1 rounded">{SHORTCUTS.submit}</kbd>}</TooltipContent>
       </Tooltip>
     </div>
   );

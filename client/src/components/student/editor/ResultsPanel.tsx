@@ -73,7 +73,16 @@ const ResultsPanel = ({ judge, tab, onTabChange, testCases, activeId, onSelect, 
       );
     }
     if (tab === "submit" && verdict.status === "completed") {
-      return <SubmitResults verdict={verdict} isImageProblem={isImageProblem} onEnlarge={setEnlarged} />;
+      return (
+        <>
+          <p role="status" className={cn("mb-4 text-sm font-semibold", isImageProblem ? "text-foreground" : allPassed ? "text-success" : "text-destructive")}>
+            {isImageProblem
+              ? `Submitted: a picture for ${passed} of ${totalTests} tests`
+              : `Submitted: ${passed} of ${totalTests} tests passed`}
+          </p>
+          <SubmitResults verdict={verdict} isImageProblem={isImageProblem} onEnlarge={setEnlarged} />
+        </>
+      );
     }
     return (
       <CaseResults
@@ -94,10 +103,10 @@ const ResultsPanel = ({ judge, tab, onTabChange, testCases, activeId, onSelect, 
         <Tabs value={tab} onValueChange={(v) => onTabChange(v as ResultTab)}>
           <TabsList className="h-7 bg-transparent gap-0 p-0">
             <TabsTrigger value="cases" className="h-7 px-2.5 text-xs data-[state=active]:bg-muted data-[state=active]:text-foreground rounded">
-              <Terminal size={11} className="mr-1" />Cases
+              <Terminal size={11} className="mr-1" />Tests
             </TabsTrigger>
             <TabsTrigger value="run" className="h-7 px-2.5 text-xs data-[state=active]:bg-muted data-[state=active]:text-foreground rounded">
-              <Play size={11} className="mr-1" />Run
+              <Play size={11} className="mr-1" />Run result
               {runVerdict.status === "completed" && (
                 <span className={cn("ml-1 text-[10px] font-bold", runPassed === runVerdict.metrics?.totalTests ? "text-success" : "text-destructive")}>
                   {runPassed}/{runVerdict.metrics?.totalTests}
@@ -105,7 +114,7 @@ const ResultsPanel = ({ judge, tab, onTabChange, testCases, activeId, onSelect, 
               )}
             </TabsTrigger>
             <TabsTrigger value="submit" className="h-7 px-2.5 text-xs data-[state=active]:bg-muted data-[state=active]:text-foreground rounded">
-              <Send size={11} className="mr-1" />Submit
+              <Send size={11} className="mr-1" />Submission
             </TabsTrigger>
           </TabsList>
         </Tabs>

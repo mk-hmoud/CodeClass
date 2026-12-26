@@ -1,6 +1,8 @@
 import { Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatDayTime } from "@/lib/dates";
+import { formatScore, scoreColor } from "@/lib/scores";
+import { cn } from "@/lib/utils";
 import { Assignment } from "@/types/Assignment";
 import { FullSubmission } from "@/types/Submission";
 
@@ -22,19 +24,19 @@ const SubmissionBar = ({ submission, maxPoints, releaseMode }: Props) => (
       submission.gradesReleased === false ? (
         <Badge variant="outline" className="text-[10px] h-4 px-1.5">
           {releaseMode === "on_deadline"
-            ? "Grade releases after the deadline"
-            : "Grade pending release"}
+            ? "Grade shown after the deadline"
+            : "Waiting for grade"}
         </Badge>
       ) : submission.gradingStatus === "graded" ? (
-        <Badge variant="success" className="text-[10px] h-4 px-1.5">
-          {submission.finalScore}/{maxPoints ?? "—"}
+        <Badge variant="outline" className={cn("text-xs px-1.5", scoreColor(submission.finalScore, maxPoints))}>
+          {formatScore(submission.finalScore)}/{maxPoints ?? "—"}
         </Badge>
       ) : submission.gradingStatus === "system graded" ? (
-        <Badge className="text-[10px] h-4 px-1.5 bg-primary/15 text-primary border-primary/30 border">
-          {submission.autoScore}/{maxPoints ?? "—"}
+        <Badge variant="outline" className={cn("text-xs px-1.5", scoreColor(submission.autoScore, maxPoints))}>
+          {formatScore(submission.autoScore)}/{maxPoints ?? "—"}
         </Badge>
       ) : (
-        <Badge variant="warning" className="text-[10px] h-4 px-1.5">Pending review</Badge>
+        <Badge variant="warning" className="text-[10px] h-4 px-1.5">Waiting for grade</Badge>
       )}
     </div>
     {submission.feedback && (

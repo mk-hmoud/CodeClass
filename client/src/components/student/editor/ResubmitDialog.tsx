@@ -3,6 +3,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { formatDayTime } from "@/lib/dates";
+import { formatScore } from "@/lib/scores";
 import { FullSubmission } from "@/types/Submission";
 
 const whatIsReplaced = (submission: FullSubmission, maxPoints?: number): string => {
@@ -14,7 +15,7 @@ const whatIsReplaced = (submission: FullSubmission, maxPoints?: number): string 
   const score = submission.finalScore ?? submission.autoScore ?? submission.manualScore ?? 0;
   const graded = submission.gradesReleased === false
     ? "and it's been graded, but the grade isn't released to you yet"
-    : `and it's been graded (${score}/${maxPoints ?? "—"})`;
+    : `and it's been graded (${formatScore(score)}/${maxPoints ?? "—"})`;
   return `${already} ${graded}. The new submission replaces it, together with its grade and feedback. ${keeps}`;
 };
 

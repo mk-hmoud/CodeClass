@@ -1,4 +1,5 @@
 import React from "react";
+import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/services/AuthService";
 
 const initialsOf = (first?: string, last?: string) =>
@@ -21,7 +22,7 @@ const StudentIdentityBadge: React.FC<{ className?: string }> = ({ className = ""
 
   return (
     <div
-      className={`flex items-center gap-2 pl-3 ml-1 border-l border-border ${className}`}
+      className={cn("flex items-center gap-2 pl-3 ml-1 border-l border-border", className)}
       title={name ? `${name}${studentNumber ? ` · ${studentNumber}` : ""}` : studentNumber}
     >
       <div className="w-7 h-7 rounded-full bg-primary/10 text-primary text-[10px] font-bold flex items-center justify-center shrink-0">

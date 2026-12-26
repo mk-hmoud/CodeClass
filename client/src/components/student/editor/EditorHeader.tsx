@@ -27,6 +27,8 @@ const SaveState = ({ status }: { status: SaveStatus }) => {
 };
 
 interface Props {
+  /** Shown before the title when the assignment has another name than the problem. */
+  assignmentTitle: string;
   title: string;
   preview: boolean;
   remainingAttempts: number | null;
@@ -35,7 +37,7 @@ interface Props {
   onBack: () => void;
 }
 
-const EditorHeader = ({ title, preview, remainingAttempts, saveStatus, onSave, onBack }: Props) => (
+const EditorHeader = ({ assignmentTitle, title, preview, remainingAttempts, saveStatus, onSave, onBack }: Props) => (
   <header className="shrink-0 flex items-center gap-3 px-3 py-2 border-b border-border bg-background">
     <Tooltip>
       <TooltipTrigger asChild>
@@ -47,7 +49,12 @@ const EditorHeader = ({ title, preview, remainingAttempts, saveStatus, onSave, o
     </Tooltip>
 
     <div className="flex items-center gap-2 min-w-0 flex-1">
-      <ChevronRight size={14} className="text-muted-foreground shrink-0" />
+      {assignmentTitle !== title && (
+        <>
+          <span className="hidden sm:inline text-sm text-muted-foreground truncate shrink-[2]">{assignmentTitle}</span>
+          <ChevronRight size={14} className="hidden sm:inline text-muted-foreground shrink-0" />
+        </>
+      )}
       <h1 className="font-semibold text-sm truncate">{title}</h1>
       {preview && (
         <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-warning/15 text-warning border border-warning/40">
@@ -67,7 +74,7 @@ const EditorHeader = ({ title, preview, remainingAttempts, saveStatus, onSave, o
         </TooltipTrigger>
         <TooltipContent>Save draft</TooltipContent>
       </Tooltip>
-      {!preview && <StudentIdentityBadge />}
+      {!preview && <StudentIdentityBadge className="hidden sm:flex" />}
     </div>
   </header>
 );

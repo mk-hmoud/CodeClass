@@ -62,11 +62,11 @@ const Navbar = () => {
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button aria-label={`${displayName}: open the menu`} className="flex items-center gap-2 ml-1 rounded-lg px-2 py-1.5 hover:bg-muted transition-colors">
+                <button className="flex items-center gap-2 ml-1 rounded-lg px-2 py-1.5 hover:bg-muted transition-colors">
                   <div className="w-7 h-7 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center">
                     <span aria-hidden="true" className="text-xs font-semibold text-primary">{initial}</span>
                   </div>
-                  <span className="hidden sm:block text-sm font-medium">{displayName}</span>
+                  <span className="sr-only sm:not-sr-only text-sm font-medium">{displayName}</span>
                   <ChevronDown size={14} className="text-muted-foreground" />
                 </button>
               </DropdownMenuTrigger>

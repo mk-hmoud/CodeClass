@@ -111,7 +111,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
             </span>
             <button
               onClick={() => navigate(`/instructor/classrooms/${classroomId}/assignments/${assignmentId}/view`)}
-              className="font-medium hover:underline shrink-0"
+              className="font-medium text-foreground underline underline-offset-2 shrink-0"
             >
               Exit preview
             </button>

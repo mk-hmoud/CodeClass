@@ -137,6 +137,7 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId }) => {
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             <Input
               placeholder="Search…"
+              aria-label="Search students"
               value={search}
               onChange={e => setSearch(e.target.value)}
               className="pl-8 h-8 text-sm"
@@ -178,17 +179,16 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId }) => {
                     <p className="text-sm font-medium truncate">{s.name}</p>
                     <p className="text-xs text-muted-foreground truncate">{s.email}</p>
                   </div>
-                  <div className="ml-2 flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
-                    <a href={`mailto:${s.email}`} title="Send email">
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground">
-                        <Mail size={13} />
-                      </Button>
-                    </a>
+                  <div className="ml-2 flex items-center">
+                    <Button asChild variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground" aria-label={`Send an email to ${s.name}`}>
+                      <a href={`mailto:${s.email}`} title="Send email"><Mail size={13} /></a>
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7 text-muted-foreground hover:text-foreground"
                       title="Reset password"
+                      aria-label={`Reset the password of ${s.name}`}
                       onClick={() => openReset(s)}
                     >
                       <KeyRound size={13} />
@@ -315,7 +315,7 @@ Alan,Turing,23175027`}</pre>
                   <p className="text-xs text-muted-foreground">{result.credentials[0].email}</p>
                   <div className="mt-2 flex items-center gap-2">
                     <code className="flex-1 text-sm bg-muted/60 rounded px-2 py-1 font-mono">{result.credentials[0].password}</code>
-                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => copyToClipboard(result.credentials[0].password, "Password copied")} title="Copy password">
+                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => copyToClipboard(result.credentials[0].password, "Password copied")} aria-label="Copy password">
                       <Copy size={14} />
                     </Button>
                   </div>
@@ -381,7 +381,7 @@ Alan,Turing,23175027`}</pre>
                 {newPassword && (
                   <div className="mt-2 flex items-center gap-2">
                     <code className="flex-1 text-sm bg-muted/60 rounded px-2 py-1 font-mono">{newPassword}</code>
-                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => copyToClipboard(newPassword, "Password copied")} title="Copy password">
+                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => copyToClipboard(newPassword, "Password copied")} aria-label="Copy password">
                       <Copy size={14} />
                     </Button>
                   </div>

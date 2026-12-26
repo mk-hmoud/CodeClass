@@ -26,7 +26,7 @@ const EditorToolbar = ({ isSystems, languages, language, onLanguageChange, onRes
         <span className="text-xs font-medium text-muted-foreground px-1">Systems · C</span>
       ) : (
         <Select value={language} onValueChange={onLanguageChange}>
-          <SelectTrigger className="h-7 w-36 text-xs border-border">
+          <SelectTrigger aria-label="Language" className="h-7 w-36 text-xs border-border">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

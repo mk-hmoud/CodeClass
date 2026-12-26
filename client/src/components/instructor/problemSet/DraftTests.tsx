@@ -36,7 +36,7 @@ const DraftTests = ({ tests, isSql, onChange }: Props) => {
                 <label className="flex items-center gap-1.5 text-xs cursor-pointer">
                   <Checkbox checked={t.isPublic} onCheckedChange={(c) => update(idx, { isPublic: c === true })} /> Public
                 </label>
-                <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => onChange(tests.filter((_, i) => i !== idx))}>
+                <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => onChange(tests.filter((_, i) => i !== idx))} aria-label={`Delete test ${idx + 1}`}>
                   <Trash2 size={13} className="text-destructive" />
                 </Button>
               </div>
@@ -44,11 +44,11 @@ const DraftTests = ({ tests, isSql, onChange }: Props) => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               <div>
                 <Label className="text-xs">{isSql ? "Setup SQL" : "Input (stdin)"}</Label>
-                <Textarea value={t.input} onChange={(e) => update(idx, { input: e.target.value })} className="mt-1 font-mono text-xs min-h-[60px]" />
+                <Textarea aria-label={`${isSql ? "Setup SQL" : "Input"} of test ${idx + 1}`} value={t.input} onChange={(e) => update(idx, { input: e.target.value })} className="mt-1 font-mono text-xs min-h-[60px]" />
               </div>
               <div>
                 <Label className="text-xs">Expected output</Label>
-                <Textarea value={t.expectedOutput} onChange={(e) => update(idx, { expectedOutput: e.target.value })} className="mt-1 font-mono text-xs min-h-[60px]" />
+                <Textarea aria-label={`Expected output of test ${idx + 1}`} value={t.expectedOutput} onChange={(e) => update(idx, { expectedOutput: e.target.value })} className="mt-1 font-mono text-xs min-h-[60px]" />
               </div>
             </div>
           </div>

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Plus, Eye, Trash2, MoreHorizontal,
+  Plus, Trash2, MoreHorizontal,
   Clock, CheckCircle, AlertCircle, BookOpen,
 } from "lucide-react";
 import {
@@ -11,7 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import DeleteAssignmentDialog from "@/components/instructor/assignment/DeleteAssignmentDialog";
 import { Classroom } from "@/types/Classroom";
 import { Assignment } from "@/types/Assignment";
@@ -43,26 +43,26 @@ const AssignmentRow = ({
   classroomId: number;
   onDelete: () => void;
 }) => {
-  const navigate = useNavigate();
   const status = getStatus(assignment);
   const meta = STATUS_META[status as keyof typeof STATUS_META];
   const StatusIcon = meta.icon;
 
-  const goToAssignment = () => navigate(`/instructor/classrooms/${classroomId}/assignments/${assignment.assignmentId}/view`);
+  const path = `/instructor/classrooms/${classroomId}/assignments/${assignment.assignmentId}/view`;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      onClick={goToAssignment}
-      className="flex items-center justify-between px-4 py-3.5 border-b border-border last:border-0 hover:bg-muted/30 transition-colors group cursor-pointer"
+      className="relative flex items-center justify-between px-4 py-3.5 border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
     >
       <div className="flex items-center gap-3 min-w-0">
         <div className="rounded-lg p-1.5 shrink-0" style={{ backgroundColor: meta.bg }}>
           <StatusIcon size={13} style={{ color: meta.color }} />
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-medium truncate">{assignment.title}</p>
+          <p className="text-sm font-medium truncate">
+            <Link to={path} className="after:absolute after:inset-0 hover:text-primary">{assignment.title}</Link>
+          </p>
           <p className="text-xs text-muted-foreground mt-0.5">
             {assignment.dueDate ? `Due ${formatDayTime(assignment.dueDate)}` : "No due date"}
             {assignment.points != null && ` · ${assignment.points} pts`}
@@ -70,21 +70,12 @@ const AssignmentRow = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0 ml-3" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-2 shrink-0 ml-3">
         <Badge className={cn("text-[11px] border hidden sm:flex", meta.badge)}>{meta.label}</Badge>
-
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 opacity-60 hover:opacity-100"
-          onClick={goToAssignment}
-        >
-          <Eye size={14} />
-        </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity" aria-label={`Actions for ${assignment.title}`}>
+            <Button variant="ghost" size="icon" className="relative h-7 w-7 text-muted-foreground" aria-label={`Actions for ${assignment.title}`}>
               <MoreHorizontal size={14} />
             </Button>
           </DropdownMenuTrigger>

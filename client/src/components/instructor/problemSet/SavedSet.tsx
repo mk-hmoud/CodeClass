@@ -37,7 +37,7 @@ const SavedSet = ({ problems, onStartOver }: { problems: SavedProblem[]; onStart
         <p className="text-sm font-medium">Create an assignment with these</p>
         <div className="flex items-center gap-2">
           <Select value={targetClassroom} onValueChange={setTargetClassroom}>
-            <SelectTrigger className="flex-1"><SelectValue placeholder="Choose a classroom…" /></SelectTrigger>
+            <SelectTrigger aria-label="Class" className="flex-1"><SelectValue placeholder="Choose a classroom…" /></SelectTrigger>
             <SelectContent>
               {classrooms.map((c) => (
                 <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>

@@ -45,6 +45,7 @@ const SubmitResults = ({ verdict, isImageProblem, onEnlarge }: Props) => {
                 {isImage ? (
                   <button
                     type="button"
+                    aria-label="Enlarge the picture"
                     onClick={() => onEnlarge(result.actual!)}
                     className="w-6 h-6 rounded border border-border overflow-hidden bg-checkerboard shrink-0 hover:ring-2 hover:ring-primary/50 transition-shadow"
                   >

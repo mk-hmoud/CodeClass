@@ -1,11 +1,12 @@
 import { useRef } from "react";
-import { Button, ButtonProps } from "@/components/ui/button";
+import { Button, type ButtonProps } from "@/components/ui/button";
 import { readRoster, RosterRow } from "@/lib/roster";
 
-interface Props extends Omit<ButtonProps, "onClick"> {
+type Props = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & Pick<ButtonProps, "variant"> & {
+  size?: "default" | "sm";
   /** Gets the students in the file. Not called for a file that cannot be used; the user is told why. */
   onStudents: (students: RosterRow[]) => void;
-}
+};
 
 /** A button that asks for a roster CSV and hands its students on. */
 const RosterButton = ({ onStudents, ...button }: Props) => {

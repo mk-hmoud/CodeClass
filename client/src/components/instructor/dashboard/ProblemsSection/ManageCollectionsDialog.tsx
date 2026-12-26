@@ -54,6 +54,7 @@ const ManageCollectionsDialog: React.FC<Props> = ({
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") create(); }}
             placeholder="New collection name…"
+            aria-label="New collection name"
           />
           <Button onClick={create} disabled={busy || !newName.trim()} className="gap-1.5 shrink-0">
             <Plus size={15} /> Add
@@ -73,12 +74,13 @@ const ManageCollectionsDialog: React.FC<Props> = ({
                       onChange={(e) => setEditName(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter") saveRename(c.collectionId); if (e.key === "Escape") setEditingId(null); }}
                       className="h-8"
+                      aria-label="Collection name"
                       autoFocus
                     />
-                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => saveRename(c.collectionId)} disabled={busy}>
+                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => saveRename(c.collectionId)} disabled={busy} aria-label="Save the name">
                       <Check size={15} className="text-success" />
                     </Button>
-                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setEditingId(null)}>
+                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setEditingId(null)} aria-label="Cancel">
                       <X size={15} />
                     </Button>
                   </>
@@ -86,10 +88,10 @@ const ManageCollectionsDialog: React.FC<Props> = ({
                   <>
                     <span className="flex-1 min-w-0 truncate text-sm">{c.name}</span>
                     <span className="text-xs text-muted-foreground shrink-0">{c.problemCount}</span>
-                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setEditingId(c.collectionId); setEditName(c.name); }}>
+                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setEditingId(c.collectionId); setEditName(c.name); }} aria-label={`Rename ${c.name}`}>
                       <Pencil size={14} />
                     </Button>
-                    <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => onDelete(c.collectionId)}>
+                    <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => onDelete(c.collectionId)} aria-label={`Delete ${c.name}`}>
                       <Trash2 size={14} />
                     </Button>
                   </>

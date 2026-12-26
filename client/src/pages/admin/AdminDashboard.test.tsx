@@ -74,7 +74,7 @@ it("enrols the students picked by search, by hand and from a roster", async () =
   admin.adminBulkEnrollStudents.mockResolvedValue({ enrolled: 2, notFound: 0 });
   await open();
   tab("Classrooms");
-  fireEvent.click(await screen.findByTitle("Enroll Students"));
+  fireEvent.click(await screen.findByTitle("Add students"));
   const dialog = within(await screen.findByRole("dialog"));
 
   // Select all only takes the ones found, and leaves earlier picks alone.
@@ -91,7 +91,7 @@ it("enrols the students picked by search, by hand and from a roster", async () =
   expect(admin.adminBulkEnrollStudents).toHaveBeenCalledWith(9, ["100@eul.edu.tr", "101@eul.edu.tr"]);
 
   // The next time starts empty.
-  fireEvent.click(await screen.findByTitle("Enroll Students"));
+  fireEvent.click(await screen.findByTitle("Add students"));
   expect(await screen.findByRole("button", { name: "Enroll 0 Students" })).toBeInTheDocument();
 });
 

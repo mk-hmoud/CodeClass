@@ -62,6 +62,7 @@ const ImportSet = ({ text, onTextChange, onLoaded }: Props) => {
           </label>
         </div>
         <Textarea
+          aria-label="Problem set as JSON"
           value={text}
           onChange={(e) => onTextChange(e.target.value)}
           className="mt-1.5 min-h-[220px] font-mono text-xs"

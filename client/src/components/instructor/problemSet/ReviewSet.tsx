@@ -210,8 +210,9 @@ const ReviewSet = ({ drafts, setDrafts, kind, outputType, request, savedCount, o
               </div>
 
               <div>
-                <Label className="text-sm">Title</Label>
+                <Label htmlFor="draft-title" className="text-sm">Title</Label>
                 <Input
+                  id="draft-title"
                   value={selected.title}
                   onChange={(e) => patch(selected.id, { title: e.target.value })}
                   className="mt-1.5"

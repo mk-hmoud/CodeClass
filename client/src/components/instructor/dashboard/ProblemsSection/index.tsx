@@ -171,6 +171,7 @@ const ProblemsSection = ({ activeTab }: ProblemsSectionProps) => {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search problems…"
+                aria-label="Search problems"
                 className="pl-9"
               />
             </div>

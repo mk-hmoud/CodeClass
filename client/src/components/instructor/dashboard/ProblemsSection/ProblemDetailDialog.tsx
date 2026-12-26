@@ -203,6 +203,7 @@ const ProblemDetailDialog = ({
                             type="button"
                             onClick={() => handleRemoveTag(tag)}
                             className="ml-1 hover:text-destructive"
+                            aria-label={`Remove tag ${tag}`}
                           >
                             <X size={12} />
                           </button>
@@ -216,6 +217,7 @@ const ProblemDetailDialog = ({
                         value={newTag}
                         onChange={(e) => setNewTag(e.target.value)}
                         placeholder="Add a tag"
+                        aria-label="New tag"
                         onKeyDown={(e) => e.key === "Enter" && handleAddTag()}
                       />
                       <Button type="button" onClick={handleAddTag} size="sm">
@@ -348,6 +350,7 @@ const ProblemDetailDialog = ({
                             type="button"
                             variant="ghost"
                             size="sm"
+                            aria-label={`Delete test case ${index + 1}`}
                             onClick={() => handleRemoveTestCase(index)}
                             className="h-7 w-7 p-0 text-destructive"
                           >

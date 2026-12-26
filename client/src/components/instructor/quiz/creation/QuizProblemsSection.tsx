@@ -99,7 +99,7 @@ const QuizProblemsSection: React.FC<QuizProblemsSectionProps> = ({ form, selecte
                                     )}
                                 />
                             </div>
-                            <Button type="button" variant="ghost" size="icon" onClick={() => handleRemoveProblem(index)}>
+                            <Button type="button" variant="ghost" size="icon" aria-label={`Remove problem ${index + 1}`} onClick={() => handleRemoveProblem(index)}>
                                 <X className="h-4 w-4 text-destructive" />
                             </Button>
                         </div>

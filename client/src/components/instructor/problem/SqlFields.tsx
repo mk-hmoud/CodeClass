@@ -53,7 +53,7 @@ export const SetupField = ({ row, index, isSql, schemaLibraries, onChange }: Fie
           value={row.schemaLibraryId ? String(row.schemaLibraryId) : undefined}
           onValueChange={(value) => onChange({ schemaLibraryId: Number(value) })}
         >
-          <SelectTrigger className="mt-1">
+          <SelectTrigger aria-label="Schema library" className="mt-1">
             <SelectValue placeholder="Select a schema library" />
           </SelectTrigger>
           <SelectContent>

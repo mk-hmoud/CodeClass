@@ -52,7 +52,7 @@ const GenerateSet = ({ request, onChange, onDrafted }: Props) => {
         <div>
           <Label className="text-sm">How many</Label>
           <Select value={String(request.count)} onValueChange={(v) => onChange({ count: Number(v) })}>
-            <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="How many" className="mt-1.5"><SelectValue /></SelectTrigger>
             <SelectContent>
               {[2, 3, 4, 5, 6, 7, 8].map((n) => (
                 <SelectItem key={n} value={String(n)}>{n} problems</SelectItem>
@@ -63,7 +63,7 @@ const GenerateSet = ({ request, onChange, onDrafted }: Props) => {
         <div>
           <Label className="text-sm">Kind</Label>
           <Select value={request.kind} onValueChange={(v) => onChange({ kind: v as Kind })}>
-            <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Kind" className="mt-1.5"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="standard">Standard</SelectItem>
               <SelectItem value="systems">Systems (C)</SelectItem>
@@ -74,7 +74,7 @@ const GenerateSet = ({ request, onChange, onDrafted }: Props) => {
           <div>
             <Label className="text-sm">Output</Label>
             <Select value={request.outputType} onValueChange={(v) => onChange({ outputType: v as SetRequest["outputType"] })}>
-              <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Output" className="mt-1.5"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="text">Text (stdout)</SelectItem>
                 <SelectItem value="sql">SQL</SelectItem>

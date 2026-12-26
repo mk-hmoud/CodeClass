@@ -149,6 +149,7 @@ const QuizzesTab: React.FC<QuizzesTabProps> = ({ classroomId }) => {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`View ${quiz.title}`}
                           onClick={() =>
                             navigate(`/instructor/classrooms/${classroomId}/quizes/${quiz.quizId}/view`)
                           }
@@ -157,7 +158,7 @@ const QuizzesTab: React.FC<QuizzesTabProps> = ({ classroomId }) => {
                         </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
+                            <Button variant="ghost" size="icon" aria-label={`Actions for ${quiz.title}`}>
                               <MoreHorizontal size={16} />
                             </Button>
                           </DropdownMenuTrigger>

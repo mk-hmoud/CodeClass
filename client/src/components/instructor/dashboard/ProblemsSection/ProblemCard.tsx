@@ -42,10 +42,9 @@ const ProblemCard: React.FC<ProblemCardProps> = ({
   return (
     <Card
       className={cn(
-        "group bg-card border-border cursor-pointer hover:border-primary/40 hover:bg-muted/40 transition-colors flex flex-col h-full",
+        "relative bg-card border-border hover:border-primary/40 hover:bg-muted/40 transition-colors flex flex-col h-full",
         selectable && selected && "border-primary ring-1 ring-primary/40 bg-primary/5"
       )}
-      onClick={handleClick}
     >
       <CardContent className="p-4 flex flex-col gap-2 flex-1">
         <div className="flex items-start justify-between gap-2">
@@ -54,21 +53,25 @@ const ProblemCard: React.FC<ProblemCardProps> = ({
               <Checkbox
                 checked={selected}
                 onCheckedChange={() => onToggleSelect?.(problem.problemId)}
-                onClick={(e) => e.stopPropagation()}
                 className="mt-0.5 shrink-0"
                 aria-label={`Select ${problem.title}`}
               />
             )}
-            <h3 className="text-sm font-semibold leading-snug line-clamp-2 flex-1">{problem.title}</h3>
+            <h3 className="text-sm font-semibold leading-snug flex-1 min-w-0">
+              {/* The button covers the whole card. */}
+              <button type="button" onClick={handleClick} className="text-left line-clamp-2 after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
+                {problem.title}
+              </button>
+            </h3>
           </div>
           {!selectable && (
-            <div className="flex gap-1 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+            <div className="relative z-10 flex gap-1 shrink-0">
               <Button
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7"
-                aria-label="Edit problem"
-                onClick={(e) => { e.stopPropagation(); onEdit(problem, e); }}
+                aria-label={`Edit ${problem.title}`}
+                onClick={(e) => onEdit(problem, e)}
               >
                 <Edit size={14} />
               </Button>
@@ -76,8 +79,8 @@ const ProblemCard: React.FC<ProblemCardProps> = ({
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 text-destructive"
-                aria-label="Delete problem"
-                onClick={(e) => { e.stopPropagation(); onDelete(problem, e); }}
+                aria-label={`Delete ${problem.title}`}
+                onClick={(e) => onDelete(problem, e)}
               >
                 <Trash size={14} />
               </Button>

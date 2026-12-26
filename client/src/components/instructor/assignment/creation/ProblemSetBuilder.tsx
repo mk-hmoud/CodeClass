@@ -300,18 +300,19 @@ const ProblemRow: React.FC<RowProps> = ({
             value={item.points}
             onChange={(e) => onPoints(Number(e.target.value))}
             className="h-8 w-16 text-sm"
+            aria-label={`Points for ${item.problem.title}`}
           />
           <span className="text-xs text-muted-foreground">pts</span>
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
-          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onToggleExpand}>
+          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onToggleExpand} aria-expanded={expanded} aria-label={`Settings of ${item.problem.title}`}>
             <ChevronDown size={15} className={`transition-transform ${expanded ? "rotate-180" : ""}`} />
           </Button>
           <button
             type="button"
             onClick={onRemove}
             className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-            aria-label="Remove problem"
+            aria-label={`Remove ${item.problem.title}`}
           >
             <X size={15} />
           </button>
@@ -423,6 +424,7 @@ const ProblemRow: React.FC<RowProps> = ({
                         <label className="text-[11px] text-muted-foreground">Input (original: {tc.input || "(none)"})</label>
                         <Textarea
                           className="mt-1 min-h-[52px] text-xs"
+                          aria-label={`Input instead of ${tc.input || "none"}`}
                           value={item.overrides[tc.testCaseId!]?.input ?? ""}
                           onChange={(e) => onOverride(tc.testCaseId!, "input", e.target.value)}
                           placeholder="Keep original"
@@ -432,6 +434,7 @@ const ProblemRow: React.FC<RowProps> = ({
                         <label className="text-[11px] text-muted-foreground">Expected (original: {tc.expectedOutput ?? ""})</label>
                         <Textarea
                           className="mt-1 min-h-[52px] text-xs"
+                          aria-label={`Expected output instead of ${tc.expectedOutput ?? "none"}`}
                           value={item.overrides[tc.testCaseId!]?.expectedOutput ?? ""}
                           onChange={(e) => onOverride(tc.testCaseId!, "expectedOutput", e.target.value)}
                           placeholder="Keep original"

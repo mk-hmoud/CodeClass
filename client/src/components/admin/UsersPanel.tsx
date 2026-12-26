@@ -64,7 +64,8 @@ const UsersPanel = ({ users, loading }: { users: UserSummary[]; loading: boolean
                     size="icon"
                     onClick={() => handleChangePassword(user)}
                     className="h-8 w-8 text-info hover:text-info hover:bg-info/10"
-                    title="Change Password"
+                    title="Change password"
+                    aria-label={`Change the password of ${user.email}`}
                   >
                     <Key size={16} />
                   </Button>
@@ -74,6 +75,7 @@ const UsersPanel = ({ users, loading }: { users: UserSummary[]; loading: boolean
                     onClick={() => handleDelete(user)}
                     className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                     title="Delete user"
+                    aria-label={`Delete ${user.email}`}
                   >
                     <Trash2 size={16} />
                   </Button>

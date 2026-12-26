@@ -104,12 +104,12 @@ const SystemsAuthoring = forwardRef<SystemsAuthoringHandle>((_props, ref) => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <Label>Build command</Label>
-          <Input value={buildCommand} onChange={e => setBuildCommand(e.target.value)} className="mt-1 font-mono text-sm" placeholder="gcc main.c util.c -pthread -o app" />
+          <Input aria-label="Build command" value={buildCommand} onChange={e => setBuildCommand(e.target.value)} className="mt-1 font-mono text-sm" placeholder="gcc main.c util.c -pthread -o app" />
           <p className="text-xs text-muted-foreground mt-1">Runs in the submission directory. The toolchain has gcc/g++, make, coreutils.</p>
         </div>
         <div>
           <Label>Entry point</Label>
-          <Input value={entrypoint} onChange={e => setEntrypoint(e.target.value)} className="mt-1 font-mono text-sm" placeholder="./app" />
+          <Input aria-label="Entry point" value={entrypoint} onChange={e => setEntrypoint(e.target.value)} className="mt-1 font-mono text-sm" placeholder="./app" />
           <p className="text-xs text-muted-foreground mt-1">The binary run for each test case.</p>
         </div>
       </div>
@@ -128,20 +128,20 @@ const SystemsAuthoring = forwardRef<SystemsAuthoringHandle>((_props, ref) => {
           {files.map((f, i) => (
             <div key={i} className="border border-border rounded-md p-3 space-y-2">
               <div className="flex items-center gap-2">
-                <Input value={f.path} onChange={e => upFile(i, "path", e.target.value)} placeholder="path, e.g. main.c" className="font-mono text-sm" />
+                <Input aria-label={`Path of file ${i + 1}`} value={f.path} onChange={e => upFile(i, "path", e.target.value)} placeholder="path, e.g. main.c" className="font-mono text-sm" />
                 <Select value={f.role} onValueChange={v => upFile(i, "role", v)}>
-                  <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label={`Role of file ${i + 1}`} className="w-32"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="template">template</SelectItem>
                     <SelectItem value="readonly">readonly</SelectItem>
                     <SelectItem value="hidden">hidden</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button type="button" size="icon" variant="ghost" onClick={() => setFiles(files.filter((_, idx) => idx !== i))}>
+                <Button type="button" size="icon" variant="ghost" aria-label={`Delete file ${f.path || i + 1}`} onClick={() => setFiles(files.filter((_, idx) => idx !== i))}>
                   <Trash2 size={14} className="text-destructive" />
                 </Button>
               </div>
-              <Textarea value={f.content} onChange={e => upFile(i, "content", e.target.value)} className="font-mono text-xs min-h-[90px]" placeholder="file contents" />
+              <Textarea aria-label={`Contents of file ${i + 1}`} value={f.content} onChange={e => upFile(i, "content", e.target.value)} className="font-mono text-xs min-h-[90px]" placeholder="file contents" />
             </div>
           ))}
         </div>
@@ -164,14 +164,14 @@ const SystemsAuthoring = forwardRef<SystemsAuthoringHandle>((_props, ref) => {
                     <Checkbox checked={t.isPublic} onCheckedChange={c => upTest(i, "isPublic", c === true)} /> Public
                   </label>
                   <Select value={t.compare} onValueChange={v => upTest(i, "compare", v)}>
-                    <SelectTrigger className="w-28 h-7 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label={`How test ${i + 1} compares output`} className="w-28 h-7 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="exact">exact</SelectItem>
                       <SelectItem value="unordered">unordered</SelectItem>
                     </SelectContent>
                   </Select>
                   {tests.length > 1 && (
-                    <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => setTests(tests.filter((_, idx) => idx !== i))}>
+                    <Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete test ${i + 1}`} onClick={() => setTests(tests.filter((_, idx) => idx !== i))}>
                       <Trash2 size={13} className="text-destructive" />
                     </Button>
                   )}
@@ -180,7 +180,7 @@ const SystemsAuthoring = forwardRef<SystemsAuthoringHandle>((_props, ref) => {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                 <div>
                   <Label className="text-xs">stdin</Label>
-                  <Textarea value={t.stdin} onChange={e => upTest(i, "stdin", e.target.value)} className="mt-1 font-mono text-xs min-h-[60px]" placeholder="fed to the program" />
+                  <Textarea aria-label={`Input of test ${i + 1}`} value={t.stdin} onChange={e => upTest(i, "stdin", e.target.value)} className="mt-1 font-mono text-xs min-h-[60px]" placeholder="fed to the program" />
                 </div>
                 <div>
                   <Label className="text-xs">env (KEY=VALUE per line)</Label>

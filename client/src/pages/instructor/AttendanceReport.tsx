@@ -57,7 +57,7 @@ const AttendanceReport = () => {
         <CardContent className="p-4 flex items-end gap-4">
           <div className="flex-1 max-w-xs">
             <Select value={sessionId} onValueChange={setSessionId}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Lab session">
                 <SelectValue placeholder="Select a lab session" />
               </SelectTrigger>
               <SelectContent>

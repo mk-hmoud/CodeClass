@@ -21,7 +21,7 @@ import {
   Archive, RotateCcw, ChevronRight, LayoutGrid,
 } from "lucide-react";
 import { Label } from "@/components/ui/label";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -62,13 +62,13 @@ const FilterTab = ({ label, active, onClick }: { label: string; active: boolean;
 // ── Classroom card ────────────────────────────────────────────────────────────
 const ClassroomCard = ({
   classroom,
-  onNavigate,
+  path,
   onArchive,
   onDelete,
   onAddAssignment,
 }: {
   classroom: Classroom;
-  onNavigate: () => void;
+  path: string;
   onArchive: () => void;
   onDelete: () => void;
   onAddAssignment: () => void;
@@ -80,14 +80,13 @@ const ClassroomCard = ({
     <motion.div
       variants={fadeUp}
       whileHover={{ y: -2, boxShadow: "0 4px 12px hsl(var(--foreground) / 0.08)", transition: { type: "tween", duration: 0.15 } }}
-      className="group relative bg-card border border-border rounded-xl overflow-hidden"
+      className="relative bg-card border border-border rounded-xl overflow-hidden"
       style={{ borderLeftWidth: 4, borderLeftColor: accent }}
     >
-      {/* Clickable top area */}
-      <div className="p-5 cursor-pointer" onClick={onNavigate}>
+      <div className="p-5">
         {/* Header */}
-        <div className="flex items-start justify-between mb-4">
-          <div className="flex items-center gap-3">
+        <div className="flex items-start justify-between gap-2 mb-4">
+          <div className="flex items-center gap-3 min-w-0">
             <div
               className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold shrink-0"
               style={{ backgroundColor: tint(accent), color: accent }}
@@ -95,8 +94,9 @@ const ClassroomCard = ({
               {classroom.name.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <h3 className="font-semibold text-sm leading-tight truncate max-w-[160px]">
-                {classroom.name}
+              <h3 className="font-semibold text-sm leading-tight line-clamp-2 break-words">
+                {/* The link covers the whole card. */}
+                <Link to={path} className="after:absolute after:inset-0 hover:text-primary">{classroom.name}</Link>
               </h3>
               {classroom.code && (
                 <span className="text-xs font-mono text-muted-foreground">
@@ -112,28 +112,29 @@ const ClassroomCard = ({
               </Badge>
             )}
             <DropdownMenu>
-              <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+              <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="relative h-7 w-7 text-muted-foreground"
+                  aria-label={`Actions for ${classroom.name}`}
                 >
                   <MoreVertical size={15} />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onAddAssignment(); }}>
+                <DropdownMenuItem onClick={onAddAssignment}>
                   <Plus size={14} className="mr-2" />
                   Add Assignment
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onArchive(); }}>
+                <DropdownMenuItem onClick={onArchive}>
                   {isArchived
                     ? <><RotateCcw size={14} className="mr-2" />Restore</>
                     : <><Archive size={14} className="mr-2" />Archive</>}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
-                  onClick={(e) => { e.stopPropagation(); onDelete(); }}
+                  onClick={onDelete}
                 >
                   <Trash size={14} className="mr-2" />
                   Delete
@@ -158,16 +159,13 @@ const ClassroomCard = ({
 
       {/* Footer CTA */}
       <div className="border-t border-border px-5 py-3 flex items-center justify-between">
-        <button
-          onClick={onNavigate}
-          className="text-xs font-medium flex items-center gap-1 text-primary hover:underline"
-        >
-          Open classroom
+        <span className="text-xs font-medium flex items-center gap-1 text-primary">
+          Open class
           <ChevronRight size={13} />
-        </button>
+        </span>
         <button
-          onClick={(e) => { e.stopPropagation(); onAddAssignment(); }}
-          className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+          onClick={onAddAssignment}
+          className="relative text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
         >
           <Plus size={12} />
           Assignment
@@ -296,7 +294,8 @@ const ClassroomsSection = ({ classrooms, isLoading }: ClassroomsSectionProps) =>
         <div className="relative flex-1 max-w-xs">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
           <Input
-            placeholder="Search classrooms…"
+            aria-label="Search classes"
+            placeholder="Search classes…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9"
@@ -327,7 +326,7 @@ const ClassroomsSection = ({ classrooms, isLoading }: ClassroomsSectionProps) =>
             <ClassroomCard
               key={classroom.id}
               classroom={classroom}
-              onNavigate={() => navigate(`/instructor/classrooms/${classroom.id}/view`)}
+              path={`/instructor/classrooms/${classroom.id}/view`}
               onAddAssignment={() => navigate(`/instructor/classrooms/${classroom.id}/assignments/create`)}
               onArchive={() => handleArchive(classroom)}
               onDelete={() => { setSelectedClassroom(classroom); setDeleteDialogOpen(true); }}

@@ -62,7 +62,8 @@ const ClassroomsPanel = ({ classrooms, users, loading }: Props) => {
                     size="icon"
                     onClick={() => setEnrollInto(c.classroom_id)}
                     className="h-8 w-8 text-info hover:text-info hover:bg-info/10"
-                    title="Enroll Students"
+                    title="Add students"
+                    aria-label={`Add students to ${c.classroom_name}`}
                   >
                     <UserPlus size={16} />
                   </Button>
@@ -71,7 +72,8 @@ const ClassroomsPanel = ({ classrooms, users, loading }: Props) => {
                     size="icon"
                     onClick={() => handleDelete(c.classroom_id, c.classroom_name)}
                     className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                    title="Delete classroom"
+                    title="Delete class"
+                    aria-label={`Delete ${c.classroom_name}`}
                   >
                     <Trash2 size={16} />
                   </Button>

@@ -39,7 +39,7 @@ const EditorHeader = ({ title, preview, remainingAttempts, saveStatus, onSave, o
   <header className="shrink-0 flex items-center gap-3 px-3 py-2 border-b border-border bg-background">
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={onBack}>
+        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={onBack} aria-label="Back to assignment">
           <ArrowLeft size={16} />
         </Button>
       </TooltipTrigger>
@@ -61,7 +61,7 @@ const EditorHeader = ({ title, preview, remainingAttempts, saveStatus, onSave, o
       <SaveState status={saveStatus} />
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onSave}>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onSave} aria-label="Save draft">
             <Save size={14} />
           </Button>
         </TooltipTrigger>

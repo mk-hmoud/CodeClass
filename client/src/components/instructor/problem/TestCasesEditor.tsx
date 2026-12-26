@@ -14,12 +14,13 @@ interface Props {
   rows: TestCaseRow[];
   setRows: Dispatch<SetStateAction<TestCaseRow[]>>;
   kind: OutputKind;
+  showErrors: boolean;
   /** The title and description as they are now. */
   getProblem: () => { title: string; description: string };
 }
 
 /** The test cases of a standard problem. */
-const TestCasesEditor = ({ rows, setRows, kind, getProblem }: Props) => {
+const TestCasesEditor = ({ rows, setRows, kind, showErrors, getProblem }: Props) => {
   const aiEnabled = useAiEnabled();
   const [aiOpen, setAiOpen] = useState(false);
   const schemaLibraries = useSchemaLibraries({ enabled: kind === "sql", failed: "Failed to load schema libraries" }).data ?? [];
@@ -61,14 +62,14 @@ const TestCasesEditor = ({ rows, setRows, kind, getProblem }: Props) => {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-2">
         <Label>
           Test Cases <span className="text-destructive">*</span>
           <span className="ml-2 text-xs font-normal text-muted-foreground">
             {rows.length} total
           </span>
         </Label>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {rows.length > 1 && (
             <Button
               type="button"
@@ -146,6 +147,7 @@ const TestCasesEditor = ({ rows, setRows, kind, getProblem }: Props) => {
           row={row}
           index={index}
           kind={kind}
+          showErrors={showErrors}
           schemaLibraries={schemaLibraries}
           onChange={(next) => change(row.id, next)}
           onClone={() => clone(row.id)}

@@ -47,6 +47,7 @@ const ProblemCreation = () => {
   const [isSystems, setIsSystems] = useState(false);
   const systemsRef = useRef<SystemsAuthoringHandle>(null);
   const [rows, setRows] = useState(() => [newRow()]);
+  const [showTestErrors, setShowTestErrors] = useState(false);
   const [draftOpen, setDraftOpen] = useState(false);
 
   const form = useForm<FormValues>({
@@ -82,7 +83,11 @@ const ProblemCreation = () => {
       problem = { ...details, ...systems };
     } else {
       if (kind !== "image" && rows.some((row) => !row.expectedOutput.trim())) {
-        toast.error("Please provide expected output for all test cases");
+        setShowTestErrors(true);
+        // An error inside a collapsed test case would not be seen.
+        setRows((prev) => prev.map((row) => (row.expectedOutput.trim() ? row : { ...row, collapsed: false })));
+        toast.error("Every test case needs an expected output");
+        setTimeout(() => document.querySelector("[data-form-error]")?.scrollIntoView({ block: "center" }));
         return;
       }
       problem = { ...details, outputType: kind === "sql" ? "text" : kind, testCases: rows.map((row) => toTestCase(row, kind)) };
@@ -274,7 +279,7 @@ const ProblemCreation = () => {
 
           {isSystems
             ? <SystemsAuthoring ref={systemsRef} />
-            : <TestCasesEditor rows={rows} setRows={setRows} kind={kind} getProblem={form.getValues} />}
+            : <TestCasesEditor rows={rows} setRows={setRows} kind={kind} showErrors={showTestErrors} getProblem={form.getValues} />}
 
           <div className="flex justify-end gap-4 pt-6">
             <Button

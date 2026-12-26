@@ -44,11 +44,15 @@ interface Props {
   /** True when the assignment targets a specific lab group; enables per-problem
    *  test-case overrides for that group. */
   hasGroup: boolean;
+  /** What is wrong with the set as a whole. */
+  error?: string | null;
+  /** Given once the rows should say that they lack a language. */
+  needsLanguage?: (item: ProblemSetItem) => boolean;
 }
 
 const isSystems = (p: Problem) => p.runtime === "systems";
 
-const ProblemSetBuilder: React.FC<Props> = ({ value, onChange, languages, hasGroup }) => {
+const ProblemSetBuilder: React.FC<Props> = ({ value, onChange, languages, hasGroup, error, needsLanguage }) => {
   const bank = useProblems("Failed to load your problems. Reload the page before creating the assignment.").data ?? [];
   const libraries = useLibraries("Failed to load code libraries").data ?? [];
   const collections = useCollections().data ?? [];
@@ -129,6 +133,7 @@ const ProblemSetBuilder: React.FC<Props> = ({ value, onChange, languages, hasGro
                 languages={languages}
                 libraries={libraries}
                 hasGroup={hasGroup}
+                error={needsLanguage?.(item) ? "Pick at least one language." : null}
                 expanded={expanded.has(item.problem.problemId)}
                 onToggleExpand={() => toggleExpand(item.problem.problemId)}
                 onPoints={(pts) => patch(item.problem.problemId, { points: pts })}
@@ -151,6 +156,7 @@ const ProblemSetBuilder: React.FC<Props> = ({ value, onChange, languages, hasGro
           </Reorder.Group>
         )}
 
+        {error && <p data-form-error="" role="alert" className="text-sm font-medium text-destructive">{error}</p>}
         <Button type="button" variant="outline" className="w-full gap-2" onClick={() => setPickerOpen(true)}>
           <Plus size={15} /> Add problems
         </Button>
@@ -245,6 +251,7 @@ interface RowProps {
   languages: Language[] | undefined;
   libraries: Library[];
   hasGroup: boolean;
+  error: string | null;
   expanded: boolean;
   onToggleExpand: () => void;
   onPoints: (pts: number) => void;
@@ -256,7 +263,7 @@ interface RowProps {
 }
 
 const ProblemRow: React.FC<RowProps> = ({
-  item, index, languages, libraries, hasGroup, expanded, onToggleExpand, onPoints, onLibraries, onRemove, onToggleLang, onCode, onOverride,
+  item, index, languages, libraries, hasGroup, error, expanded, onToggleExpand, onPoints, onLibraries, onRemove, onToggleLang, onCode, onOverride,
 }) => {
   const controls = useDragControls();
   const systems = isSystems(item.problem);
@@ -268,7 +275,7 @@ const ProblemRow: React.FC<RowProps> = ({
       dragControls={controls}
       className="rounded-lg border border-border bg-card"
     >
-      <div className="flex items-center gap-3 px-4 py-3.5">
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 px-4 py-3.5">
         <button
           type="button"
           onPointerDown={(e) => controls.start(e)}
@@ -319,6 +326,12 @@ const ProblemRow: React.FC<RowProps> = ({
         </div>
       </div>
 
+      {error && (
+        <p data-form-error="" role="alert" className="px-4 pb-3 text-sm font-medium text-destructive">
+          {error}{" "}
+          {!expanded && <button type="button" onClick={onToggleExpand} className="underline">Choose</button>}
+        </p>
+      )}
       <Collapsible open={expanded}>
         <CollapsibleContent>
           <div className="border-t border-border px-3 py-3 space-y-3">

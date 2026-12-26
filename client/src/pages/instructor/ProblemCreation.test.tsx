@@ -71,7 +71,7 @@ describe("test cases", () => {
     fireEvent.click(screen.getByTitle("Remove this test case"));
     expect(toast.error).toHaveBeenCalledWith("At least one test case is required");
     press("Create Problem");
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Please provide expected output for all test cases"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Every test case needs an expected output"));
     expect(problems.createProblem).not.toHaveBeenCalled();
   });
 

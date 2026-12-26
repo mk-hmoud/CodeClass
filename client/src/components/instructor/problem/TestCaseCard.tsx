@@ -23,13 +23,15 @@ interface Props {
   row: TestCaseRow;
   index: number;
   kind: OutputKind;
+  /** Whether to say what is missing: after the first try to save. */
+  showErrors: boolean;
   schemaLibraries: SchemaLibrary[];
   onChange: (next: Partial<TestCaseRow>) => void;
   onClone: () => void;
   onRemove: () => void;
 }
 
-const TestCaseCard = ({ row, index, kind, schemaLibraries, onChange, onClone, onRemove }: Props) => {
+const TestCaseCard = ({ row, index, kind, showErrors, schemaLibraries, onChange, onClone, onRemove }: Props) => {
   const isSql = kind === "sql";
   const { isRunning, generate } = useReferenceQuery(row, schemaLibraries, onChange);
 
@@ -74,6 +76,7 @@ const TestCaseCard = ({ row, index, kind, schemaLibraries, onChange, onClone, on
               onClick={onClone}
               className="h-8 w-8 p-0 text-muted-foreground"
               title="Duplicate this test case"
+              aria-label={`Duplicate test case ${index + 1}`}
             >
               <Copy size={14} />
             </Button>
@@ -84,6 +87,7 @@ const TestCaseCard = ({ row, index, kind, schemaLibraries, onChange, onClone, on
               onClick={onRemove}
               className="h-8 w-8 p-0 text-destructive"
               title="Remove this test case"
+              aria-label={`Remove test case ${index + 1}`}
             >
               <Trash size={14} />
             </Button>
@@ -115,8 +119,8 @@ const TestCaseCard = ({ row, index, kind, schemaLibraries, onChange, onClone, on
                 disabled={kind === "image"}
                 className="mt-1 min-h-[80px] font-mono text-sm"
               />
-              {kind !== "image" && !row.expectedOutput && (
-                <p className="text-destructive text-sm mt-1">
+              {showErrors && kind !== "image" && !row.expectedOutput.trim() && (
+                <p data-form-error="" className="text-destructive text-sm mt-1">
                   Expected output is required
                 </p>
               )}

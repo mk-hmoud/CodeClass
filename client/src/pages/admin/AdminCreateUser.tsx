@@ -2,9 +2,10 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Check, Eye, EyeOff, UserPlus, X, GraduationCap, Wand2 } from "lucide-react";
+import { Check, UserPlus, X, GraduationCap, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -17,10 +18,10 @@ const AdminCreateUser: React.FC = () => {
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  // A new password field that shows its text for each password made here.
+  const [generated, setGenerated] = useState(0);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [role, setRole] = useState<"instructor" | "student">("student");
   const [strength, setStrength] = useState<Record<string, boolean>>({
     length: false, lowercase: false, uppercase: false, number: false, special: false,
@@ -46,7 +47,7 @@ const AdminCreateUser: React.FC = () => {
     const pwd = generatePassword();
     setPassword(pwd);
     setConfirmPassword(pwd);
-    setShowPassword(true);
+    setGenerated((n) => n + 1);
     toast.success("Random password generated!");
   };
 
@@ -97,9 +98,9 @@ const AdminCreateUser: React.FC = () => {
               <h1 className="text-2xl font-bold mb-1">Create User</h1>
               <p className="text-sm text-muted-foreground">Add a new student or instructor</p>
             </div>
-            <Link to="/admin/dashboard" className="text-sm text-muted-foreground hover:text-foreground">
-              <Button variant="ghost" size="icon"><X size={18} /></Button>
-            </Link>
+            <Button asChild variant="ghost" size="icon" aria-label="Close" className="text-muted-foreground">
+              <Link to="/admin/dashboard"><X size={18} /></Link>
+            </Button>
           </div>
 
           {error && (
@@ -166,21 +167,16 @@ const AdminCreateUser: React.FC = () => {
                   Generate
                 </button>
               </div>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  autoComplete="new-password"
-                  disabled={isLoading}
-                />
-                <button type="button" tabIndex={-1} onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors">
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
+              <PasswordInput
+                key={generated}
+                initiallyShown={generated > 0}
+                id="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                autoComplete="new-password"
+                disabled={isLoading}
+              />
 
               {/* Strength bar */}
               {password && (
@@ -211,24 +207,17 @@ const AdminCreateUser: React.FC = () => {
 
             <div className="space-y-1.5">
               <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <div className="relative">
-                <Input
-                  id="confirmPassword"
-                  type={showConfirmPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={confirmPassword}
-                  onChange={e => setConfirmPassword(e.target.value)}
-                  autoComplete="new-password"
-                  disabled={isLoading}
-                  className={cn(
-                    confirmPassword && password !== confirmPassword && "border-destructive focus-visible:ring-destructive"
-                  )}
-                />
-                <button type="button" tabIndex={-1} onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors">
-                  {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
+              <PasswordInput
+                id="confirmPassword"
+                placeholder="••••••••"
+                value={confirmPassword}
+                onChange={e => setConfirmPassword(e.target.value)}
+                autoComplete="new-password"
+                disabled={isLoading}
+                className={cn(
+                  confirmPassword && password !== confirmPassword && "border-destructive focus-visible:ring-destructive"
+                )}
+              />
               {confirmPassword && password !== confirmPassword && (
                 <p className="text-xs text-destructive">Passwords don't match</p>
               )}

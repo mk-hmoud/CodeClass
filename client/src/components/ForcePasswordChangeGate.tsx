@@ -2,8 +2,9 @@ import React, { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { Check, Eye, EyeOff, KeyRound, X } from "lucide-react";
+import { Check, KeyRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/apiError";
 import { cn } from "@/lib/utils";
@@ -29,7 +30,6 @@ const ForcePasswordChangeGate: React.FC = () => {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showNew, setShowNew] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -119,24 +119,13 @@ const ForcePasswordChangeGate: React.FC = () => {
 
           <div className="space-y-1.5">
             <Label htmlFor="fpc-new">New password</Label>
-            <div className="relative">
-              <Input
-                id="fpc-new"
-                type={showNew ? "text" : "password"}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                autoComplete="new-password"
-                disabled={saving}
-              />
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={() => setShowNew(!showNew)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
+            <PasswordInput
+              id="fpc-new"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              autoComplete="new-password"
+              disabled={saving}
+            />
             {newPassword && (
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 pt-1">
                 {PASSWORD_REQS.map((req) => (

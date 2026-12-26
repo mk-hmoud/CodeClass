@@ -2,7 +2,7 @@ import { colorFor, tint } from "@/lib/colors";
 import React, { useState } from "react";
 import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate } from "react-router-dom";
@@ -130,9 +130,8 @@ const Profile = () => {
             <form onSubmit={handleChangePassword} className="p-5 space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="currentPassword" className="text-xs">Current Password</Label>
-                <Input
+                <PasswordInput
                   id="currentPassword"
-                  type="password"
                   placeholder="••••••••"
                   value={currentPassword}
                   onChange={e => setCurrentPassword(e.target.value)}
@@ -141,9 +140,8 @@ const Profile = () => {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="newPassword" className="text-xs">New Password</Label>
-                <Input
+                <PasswordInput
                   id="newPassword"
-                  type="password"
                   placeholder="••••••••"
                   value={newPassword}
                   onChange={e => setNewPassword(e.target.value)}
@@ -166,9 +164,8 @@ const Profile = () => {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="confirmPassword" className="text-xs">Confirm New Password</Label>
-                <Input
+                <PasswordInput
                   id="confirmPassword"
-                  type="password"
                   placeholder="••••••••"
                   value={confirmPassword}
                   onChange={e => setConfirmPassword(e.target.value)}

@@ -1,18 +1,9 @@
-import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Eye, EyeOff, LogIn, Sun, Moon, Zap, BarChart3, Users } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Zap, BarChart3, Users } from "lucide-react";
 import { motion } from "framer-motion";
-import { toast } from "sonner";
-import { apiErrorMessage } from "@/lib/apiError";
-import { cn } from "@/lib/utils";
 import Logo from "@/components/Logo";
-import { loginUser } from "@/services/AuthService";
-import { useTheme } from "@/contexts/ThemeContext";
-import { dashboardPathForRole } from "@/lib/authToken";
+import LoginForm from "@/components/LoginForm";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const FEATURES = [
   { icon: Zap, label: "Multi-language code execution", desc: "Python, C++, and JavaScript, run in isolated sandboxes." },
@@ -31,56 +22,11 @@ const CODE_LINES = [
 ];
 
 const Home = () => {
-  const { theme, toggleTheme } = useTheme();
-  const navigate = useNavigate();
-
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [shake, setShake] = useState(false);
-
-  const triggerShake = () => {
-    setShake(true);
-    setTimeout(() => setShake(false), 600);
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-
-    if (!email || !password) {
-      setError("Email and password are required");
-      triggerShake();
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("Please enter a valid email address");
-      triggerShake();
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      const user = await loginUser({ email, password });
-      toast.success("Welcome back!");
-      navigate(dashboardPathForRole(user.role));
-    } catch (err) {
-      setError(apiErrorMessage(err, "Could not reach the server. Please try again."));
-      triggerShake();
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-background relative overflow-hidden">
+    <main className="min-h-screen flex flex-col md:flex-row bg-background relative overflow-hidden">
       {/* Theme toggle */}
       <div className="absolute top-4 right-4 z-20">
-        <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-8 w-8">
-          {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-        </Button>
+        <ThemeToggle />
       </div>
 
       {/* ── Left panel: branding + features ─────────────────────────────── */}
@@ -126,6 +72,7 @@ const Home = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
           className="relative z-10 mt-10 hidden md:block"
+          aria-hidden="true"
         >
           <div className="rounded-xl border border-border bg-card/80 backdrop-blur-sm overflow-hidden">
             <div className="flex items-center gap-1.5 px-4 py-2.5 border-b border-border bg-muted/40">
@@ -160,76 +107,14 @@ const Home = () => {
             <p className="text-sm text-muted-foreground">Sign in to your account to continue</p>
           </div>
 
-          {error && (
-            <Alert variant="destructive" className={cn("mb-5", shake && "animate-shake")}>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-                disabled={isLoading}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between items-center">
-                <Label htmlFor="password">Password</Label>
-                <button
-                  type="button"
-                  className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-                  onClick={() => toast.info("Password reset not yet implemented")}
-                >
-                  Forgot password?
-                </button>
-              </div>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  disabled={isLoading}
-                />
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            <Button type="submit" className="w-full gap-2" disabled={isLoading}>
-              {isLoading
-                ? <div className="h-4 w-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                : <LogIn size={16} />}
-              {isLoading ? "Signing in…" : "Sign in"}
-            </Button>
-          </form>
-
-          <div className="mt-6 text-center text-sm text-muted-foreground">
-            {/* Sign up link removed per admin flow */}
-          </div>
+          <LoginForm />
 
           <p className="text-center text-xs text-muted-foreground mt-10">
             © {new Date().getFullYear()} CodeClass. All rights reserved.
           </p>
         </motion.div>
       </div>
-    </div>
+    </main>
   );
 };
 

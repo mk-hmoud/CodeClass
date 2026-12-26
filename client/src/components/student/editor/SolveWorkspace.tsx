@@ -17,6 +17,7 @@ import { useDraft } from "./useDraft";
 import { useJudge, Work } from "./useJudge";
 import { keys, useReload, useRemainingAttempts } from "@/hooks/queries";
 import { useIsCompactLayout } from "@/hooks/use-media-query";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
 import { getMySubmission } from "@/services/AssignmentService";
 import { Assignment } from "@/types/Assignment";
@@ -85,6 +86,7 @@ const Workbench = ({ assignment, preview, onBack, earlier }: Props & { earlier: 
   // null means unlimited. An instructor who previews has none, nor a submission.
   const remainingAttempts = useRemainingAttempts(assignmentId, !preview, problem?.problemId).data ?? null;
   const [submission, setSubmission] = useState(earlier);
+  const [askReset, setAskReset] = useState(false);
   const [askResubmit, setAskResubmit] = useState(false);
   // An earlier submission shows its result at once, without submitting again.
   const [resultTab, setResultTab] = useState<ResultTab>(earlier ? "submit" : "cases");
@@ -154,6 +156,7 @@ const Workbench = ({ assignment, preview, onBack, earlier }: Props & { earlier: 
   };
 
   const handleReset = () => {
+    setAskReset(false);
     if (isSystems) systemsPane.current?.resetActiveFile();
     else codePane.current?.setCode(starterCode(language));
     toast.info(isSystems ? "File reset to its starter code" : "Code reset to default");
@@ -207,7 +210,7 @@ const Workbench = ({ assignment, preview, onBack, earlier }: Props & { earlier: 
                   languages={languages}
                   language={language}
                   onLanguageChange={handleLanguageChange}
-                  onReset={handleReset}
+                  onReset={() => setAskReset(true)}
                   judge={judge}
                   canSubmit={remainingAttempts === null || remainingAttempts > 0}
                   onRun={handleRun}
@@ -240,6 +243,15 @@ const Workbench = ({ assignment, preview, onBack, earlier }: Props & { earlier: 
         </div>
       </div>
 
+      <ConfirmDialog
+        open={askReset}
+        title={isSystems ? "Reset this file?" : "Reset your code?"}
+        description={`${isSystems ? "What you wrote in the open file" : "What you wrote"} is replaced with the starter code. Copy it first if you may want it back.`}
+        confirmLabel={isSystems ? "Reset file" : "Reset code"}
+        cancelLabel="Keep my code"
+        onCancel={() => setAskReset(false)}
+        onConfirm={handleReset}
+      />
       {submission && (
         <ResubmitDialog
           open={askResubmit}

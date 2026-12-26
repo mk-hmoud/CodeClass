@@ -435,3 +435,16 @@ it("goes back to the class when the assignment cannot be opened", async () => {
   await waitFor(() => expect(address()).toBe("/student/classrooms/4/view"));
   expect(toast.error).toHaveBeenCalledWith("Assignment not found");
 });
+
+it("asks before a reset replaces the student's code", async () => {
+  await open();
+  type("my work");
+  press("Reset code");
+  expect(await screen.findByRole("dialog")).toHaveTextContent("replaced with the starter code");
+  press("Keep my code");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(code()).toBe("my work");
+  press("Reset code");
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Reset code" }));
+  await waitFor(() => expect(code()).toBe("# python start"));
+});

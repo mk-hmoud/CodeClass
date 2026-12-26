@@ -40,7 +40,7 @@ const EditorToolbar = ({ isSystems, languages, language, onLanguageChange, onRes
       )}
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={onReset}>
+          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={onReset} aria-label={isSystems ? "Reset file" : "Reset code"}>
             <RotateCcw size={13} />
           </Button>
         </TooltipTrigger>

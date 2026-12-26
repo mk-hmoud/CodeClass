@@ -82,6 +82,62 @@ describe('attendance', () => {
   });
 });
 
+describe('students and groups of another class', () => {
+  const setup = async () => {
+    const fx = await createFullClass();
+    const other = await createFullClass();
+    return { fx, other, token: tokenFor('instructor', fx.instructor), outsider: other.student.roleId };
+  };
+  const refusal = 'Some of these students are not in this class. Reload the page and try again.';
+
+  it('cannot be put in a lab group', async () => {
+    const { fx, token, outsider } = await setup();
+    const roster = async () => (await api('GET', `/api/groups?classroomId=${fx.classroomId}`, token)).body.data.map((g: any) => g.roster);
+    await api('PUT', `/api/groups/${fx.groupId}/roster`, token, { studentIds: [fx.student.roleId] });
+    for (const res of [
+      await api('PUT', `/api/groups/${fx.groupId}/roster`, token, { studentIds: [fx.student.roleId, outsider] }),
+      await api('POST', '/api/groups/import-rosters', token, { classroomId: fx.classroomId, buckets: [{ groupNumber: 1, studentIds: [] }, { groupNumber: 2, studentIds: [outsider] }] }),
+    ]) {
+      expect([res.status, res.body.message]).toEqual([400, refusal]);
+    }
+    expect(await roster()).toEqual([[fx.student.roleId]]);
+  });
+
+  it('cannot be marked present', async () => {
+    const { fx, token, outsider } = await setup();
+    const records = [fx.student.roleId, outsider].map((studentId) => ({ studentId, status: 'present' }));
+    const res = await api('PUT', `/api/attendance/sessions/${fx.labSessionId}`, token, { records });
+    expect([res.status, res.body.message]).toEqual([400, refusal]);
+    expect((await pool.query('SELECT 1 FROM lab_attendance WHERE session_id = $1', [fx.labSessionId])).rows).toEqual([]);
+  });
+
+  it('are not shown by an attendance session', async () => {
+    const { fx, other, token } = await setup();
+    const res = await api('POST', '/api/attendance/sessions', token, { classroomId: fx.classroomId, groupId: other.groupId, sessionDate: '2026-02-03' });
+    expect([res.status, res.body.message]).toEqual([404, 'Group not found']);
+  });
+});
+
+it('opening the same attendance day several times at once makes one session', async () => {
+  const fx = await createFullClass();
+  const token = tokenFor('instructor', fx.instructor);
+  for (const groupId of [null, fx.groupId]) {
+    const opened = await Promise.all(
+      Array.from({ length: 8 }, () => api('POST', '/api/attendance/sessions', token, { classroomId: fx.classroomId, groupId, sessionDate: '2026-02-04' }))
+    );
+    expect(opened.map((r) => r.status)).toEqual(Array(8).fill(200));
+    expect(new Set(opened.map((r) => r.body.data.sessionId)).size).toBe(1);
+  }
+});
+
+it('remaining attempts are only told to a student who can open the assignment', async () => {
+  const fx = await createAssignment({ maxSubmissions: 3 });
+  const path = `/api/assignments/${fx.assignmentId}/remaining-attempts`;
+  expect((await api('GET', path, tokenFor('student', fx.student))).body.data).toEqual({ remainingAttempts: 3 });
+  const res = await api('GET', path, tokenFor('student', await createUser('student')));
+  expect([res.status, res.body.message]).toEqual([404, 'Assignment not found']);
+});
+
 describe('dashboards', () => {
   it('list a class with its counts, for the instructor and the student', async () => {
     const fx = await createFullClass();

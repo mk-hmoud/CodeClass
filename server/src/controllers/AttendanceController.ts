@@ -7,6 +7,8 @@ import {
   listSessions,
   saveAttendance,
 } from '../models/AttendanceModel';
+import { assertStudentsInClassroom } from '../models/enrollment';
+import { getGroupById } from '../models/GroupModel';
 import { attendance, labSession } from '../schemas/classroom';
 import { badRequest, notFound } from '../utils/errors';
 import { handler } from '../utils/handler';
@@ -15,12 +17,17 @@ import { bodyOf, parseId } from '../utils/input';
 export const findOrCreateSessionController = handler('Failed to load session', async (req, res) => {
   const { classroomId, groupId, sessionDate } = bodyOf(req, labSession);
   await assertOwner(req, 'classroom', classroomId);
+  if (groupId && (await getGroupById(groupId))?.classroomId !== classroomId) throw notFound('Group not found');
   const session = await findOrCreateSession(classroomId, groupId ?? null, sessionDate);
   res.json({ success: true, data: session });
 });
 
 export const saveAttendanceController = handler('Failed to save attendance', async (req, res) => {
-  await saveAttendance(Number(req.params.sessionId), bodyOf(req, attendance).records);
+  const { records } = bodyOf(req, attendance);
+  const session = await getSessionById(Number(req.params.sessionId));
+  if (!session) throw notFound('Session not found');
+  await assertStudentsInClassroom(session.classroomId, records.map((r) => r.studentId));
+  await saveAttendance(session.sessionId, records);
   res.json({ success: true, message: 'Attendance saved successfully' });
 });
 

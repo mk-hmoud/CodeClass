@@ -2,6 +2,7 @@ import pool, { withTransaction } from "../config/db";
 import logger from "../config/logger";
 import { LabGroupInput, RosterBucket } from "../schemas/classroom";
 import { LabGroup } from "../types";
+import { assertStudentsInClassroom } from "./enrollment";
 
 export const getClassroomInstructorId = async (
   classroomId: number
@@ -104,6 +105,7 @@ export const setGroupRoster = async (
   classroomId: number,
   studentIds: number[]
 ): Promise<void> => {
+  await assertStudentsInClassroom(classroomId, studentIds);
   await withTransaction(async (client) => {
     await client.query(`DELETE FROM lab_group_enrollments WHERE group_id = $1`, [groupId]);
 
@@ -139,6 +141,7 @@ export const importGroupRosters = async (
   buckets: RosterBucket[]
 ): Promise<{ created: string[]; assignments: { name: string; count: number }[] }> => {
   const fn = "importGroupRosters";
+  await assertStudentsInClassroom(classroomId, buckets.flatMap((b) => b.studentIds));
   const result = await withTransaction(async (client) => {
     const { rows: existing } = await client.query(
       `SELECT group_id, name FROM lab_groups WHERE classroom_id = $1`,

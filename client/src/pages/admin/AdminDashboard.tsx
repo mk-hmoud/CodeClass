@@ -11,6 +11,7 @@ import PageHeader from "@/components/PageHeader";
 import RosterButton from "@/components/RosterButton";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useTab } from "@/hooks/useAddress";
 import { keys, useAllClassrooms, useAllUsers, useMaintenance, usePlatformCounts, useReload } from "@/hooks/queries";
 import { apiErrorMessage } from "@/lib/apiError";
 import { localDateIso } from "@/lib/localDate";
@@ -27,6 +28,7 @@ const AdminDashboard: React.FC = () => {
   const loadError = queries.find((q) => !q.data && q.error)?.error;
   const reload = useReload();
   const reloadAll = () => reload(keys.admin);
+  const [tab, setTab] = useTab(["users", "classrooms", "analytics", "maintenance"]);
   const [isWorking, setIsWorking] = useState(false); // on a roster
   const isLoading = isWorking || queries.some((q) => q.isPending);
   const [lastCredentials, setLastCredentials] = useState<StudentCredential[]>([]);
@@ -80,7 +82,7 @@ const AdminDashboard: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto px-6 py-8">
       <PageHeader
-        title="Admin Dashboard"
+        title="Admin dashboard"
         description="Manage users and platform settings"
         className="mb-8"
         actions={
@@ -110,12 +112,9 @@ const AdminDashboard: React.FC = () => {
                 Save list again ({lastCredentials.length})
               </Button>
             )}
-            <Link to="/admin/users/create">
-              <Button className="gap-2">
-                <PlusCircle size={16} />
-                Create User
-              </Button>
-            </Link>
+            <Button asChild className="gap-2">
+              <Link to="/admin/users/create"><PlusCircle size={16} />Create user</Link>
+            </Button>
           </>
         }
       />
@@ -123,10 +122,10 @@ const AdminDashboard: React.FC = () => {
       {loadError ? (
         <LoadError what="the platform data" error={loadError} onRetry={reloadAll} />
       ) : (
-        <Tabs defaultValue="users" className="space-y-6">
+        <Tabs value={tab} onValueChange={setTab} className="space-y-6">
           <TabsList>
             <TabsTrigger value="users" className="gap-2"><UsersIcon size={16}/> Users</TabsTrigger>
-            <TabsTrigger value="classrooms" className="gap-2"><BookOpen size={16}/> Classrooms</TabsTrigger>
+            <TabsTrigger value="classrooms" className="gap-2"><BookOpen size={16}/> Classes</TabsTrigger>
             <TabsTrigger value="analytics" className="gap-2"><BarChart size={16}/> Analytics</TabsTrigger>
             <TabsTrigger value="maintenance" className="gap-2"><Settings size={16}/> Maintenance</TabsTrigger>
           </TabsList>

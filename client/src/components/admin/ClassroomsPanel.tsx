@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import AdminPanel, { AdminTable } from "./AdminPanel";
 import EnrollStudentsDialog from "./EnrollStudentsDialog";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { keys, useReload } from "@/hooks/queries";
 import { apiErrorMessage } from "@/lib/apiError";
 import { cn } from "@/lib/utils";
@@ -19,14 +20,21 @@ const ClassroomsPanel = ({ classrooms, users, loading }: Props) => {
   const reload = useReload();
   const [enrollInto, setEnrollInto] = useState<number | null>(null);
 
-  const handleDelete = async (id: number, name: string) => {
-    if (!window.confirm(`Are you sure you want to delete classroom ${name}?`)) return;
+  const [toDelete, setToDelete] = useState<ClassroomSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
     try {
-      await deleteClassroomAdmin(id);
-      toast.success(`Classroom ${name} deleted successfully`);
+      await deleteClassroomAdmin(toDelete.classroom_id);
+      toast.success(`Class ${toDelete.classroom_name} deleted`);
+      setToDelete(null);
       void reload(keys.admin);
     } catch (error) {
-      toast.error(apiErrorMessage(error, "Failed to delete classroom"));
+      toast.error(apiErrorMessage(error, "Failed to delete the class"));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -34,10 +42,10 @@ const ClassroomsPanel = ({ classrooms, users, loading }: Props) => {
     <>
       <AdminPanel
         icon={BookOpen}
-        title="All Classrooms"
-        description="Oversight of all platform classrooms."
+        title="All classes"
+        description="Every class on the platform."
         loading={loading}
-        empty={classrooms.length === 0 && "No classrooms found."}
+        empty={classrooms.length === 0 && "No classes yet."}
       >
         <AdminTable columns={["Name", "Code", "Instructor", "Students", "Status"]}>
           {classrooms.map((c) => (
@@ -70,7 +78,7 @@ const ClassroomsPanel = ({ classrooms, users, loading }: Props) => {
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => handleDelete(c.classroom_id, c.classroom_name)}
+                    onClick={() => setToDelete(c)}
                     className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                     title="Delete class"
                     aria-label={`Delete ${c.classroom_name}`}
@@ -83,6 +91,15 @@ const ClassroomsPanel = ({ classrooms, users, loading }: Props) => {
           ))}
         </AdminTable>
       </AdminPanel>
+      <ConfirmDialog
+        open={toDelete !== null}
+        title={`Delete ${toDelete?.classroom_name ?? "this class"}?`}
+        description="Its assignments, submissions and grades are deleted too. This cannot be undone."
+        confirmLabel={deleting ? "Deleting…" : "Delete class"}
+        loading={deleting}
+        onCancel={() => { if (!deleting) setToDelete(null); }}
+        onConfirm={() => void handleDelete()}
+      />
       <EnrollStudentsDialog classroomId={enrollInto} users={users} onClose={() => setEnrollInto(null)} />
     </>
   );

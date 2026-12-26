@@ -54,7 +54,7 @@ const EnrollStudentsForm = ({ classroomId, users, onClose }: FormProps) => {
   // the platform, which no amount of searching makes tractable. The roster CSV
   // already names exactly the right cohort, so reuse it as the selection: match
   // each row back to the account bulk import created and tick those boxes. The
-  // admin still reviews and presses Enroll -- this only replaces the clicking.
+  // admin still reviews and presses Add -- this only replaces the clicking.
   const selectRoster = (rows: RosterRow[]) => {
     const wanted = new Set(rows.map(r => STUDENT_EMAIL_FOR(r.student_number)));
     const known = new Set(users.filter(u => u.role === "student").map(u => u.email));
@@ -81,11 +81,11 @@ const EnrollStudentsForm = ({ classroomId, users, onClose }: FormProps) => {
     try {
       const { enrolled } = await adminBulkEnrollStudents(classroomId, [...selected]);
       const already = selected.size - enrolled;
-      toast.success(`Enrolled ${enrolled} student${enrolled === 1 ? "" : "s"}` + (already > 0 ? `; ${already} already in the class.` : "."));
+      toast.success(`Added ${enrolled} student${enrolled === 1 ? "" : "s"}` + (already > 0 ? `; ${already} already in the class.` : "."));
       onClose();
       void reload(keys.admin);
     } catch (error) {
-      toast.error(apiErrorMessage(error, "Failed to enroll the students"));
+      toast.error(apiErrorMessage(error, "Failed to add the students"));
     }
     setEnrolling(false);
   };
@@ -94,7 +94,7 @@ const EnrollStudentsForm = ({ classroomId, users, onClose }: FormProps) => {
     <>
       <div className="flex-1 overflow-hidden flex flex-col gap-4 py-4">
         <div className="flex items-center gap-2">
-          <Input placeholder="Search students..." value={search} onChange={e => setSearch(e.target.value)} />
+          <Input aria-label="Search students" placeholder="Search students..." value={search} onChange={e => setSearch(e.target.value)} />
           <RosterButton variant="outline" className="shrink-0 gap-2" onStudents={selectRoster} disabled={enrolling}>
             <Upload size={15} />
             From roster
@@ -136,7 +136,7 @@ const EnrollStudentsForm = ({ classroomId, users, onClose }: FormProps) => {
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button onClick={handleEnroll} disabled={enrolling}>Enroll {selected.size} Students</Button>
+        <Button onClick={handleEnroll} disabled={enrolling || selected.size === 0}>Add {selected.size} student{selected.size === 1 ? "" : "s"}</Button>
       </DialogFooter>
     </>
   );
@@ -147,9 +147,9 @@ const EnrollStudentsDialog = ({ classroomId, users, onClose }: Omit<FormProps, "
   <Dialog open={classroomId !== null} onOpenChange={(open) => !open && onClose()}>
     <DialogContent className="sm:max-w-md max-h-[80vh] flex flex-col">
       <DialogHeader>
-        <DialogTitle>Enroll Students</DialogTitle>
+        <DialogTitle>Add students</DialogTitle>
         <DialogDescription>
-          Select students to enroll in this classroom.
+          Pick who joins this class.
         </DialogDescription>
       </DialogHeader>
       {classroomId !== null && <EnrollStudentsForm classroomId={classroomId} users={users} onClose={onClose} />}

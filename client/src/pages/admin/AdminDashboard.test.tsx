@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderPage } from "@/test/page";
+import { choose, renderPage } from "@/test/page";
 
 const admin = vi.hoisted(() => ({
   fetchAllUsers: vi.fn(), fetchAllClassroomsAdmin: vi.fn(), fetchPlatformAnalytics: vi.fn(), getMaintenanceStatus: vi.fn(),
@@ -41,14 +41,36 @@ const credential = { first_name: "Di", last_name: "X", student_number: "103", em
 it("lists the users and never offers to delete an admin", async () => {
   await open();
   expect(within(screen.getByText("root@x").closest("tr")!).queryByTitle("Delete user")).toBeNull();
-  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
   const remove = within(screen.getByText("ines@x").closest("tr")!).getByTitle("Delete user");
   fireEvent.click(remove);
+  expect(await screen.findByRole("dialog")).toHaveTextContent("ines@x and everything that belongs to them is deleted.");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(admin.deleteUser).not.toHaveBeenCalled();
   fireEvent.click(remove);
+  fireEvent.click(await screen.findByRole("button", { name: "Delete user" }));
   await waitFor(() => expect(admin.fetchAllUsers).toHaveBeenCalledTimes(2));
   expect(admin.deleteUser).toHaveBeenCalledWith(2);
-  confirm.mockRestore();
+});
+
+it("finds users by student number and role", async () => {
+  await open();
+  fireEvent.change(screen.getByLabelText("Search users"), { target: { value: "101" } });
+  expect(screen.getByText("1 of 5 users")).toBeInTheDocument();
+  expect(screen.getByText("101@eul.edu.tr")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Search users"), { target: { value: "" } });
+  await choose(screen.getByRole("combobox", { name: "Role" }), "Students");
+  expect(screen.getByText("3 of 5 users")).toBeInTheDocument();
+});
+
+it("changes a password only to one that fits the rules", async () => {
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Change the password of ines@x" }));
+  const save = () => screen.getByRole("button", { name: "Change password" });
+  fireEvent.change(await screen.findByLabelText("New password"), { target: { value: "short" } });
+  expect(save()).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("New password"), { target: { value: "Long-enough-1!" } });
+  fireEvent.click(save());
+  await waitFor(() => expect(admin.adminChangeUserPassword).toHaveBeenCalledWith(2, "Long-enough-1!"));
 });
 
 it("saves the one-time passwords of an import, and again on request", async () => {
@@ -73,7 +95,7 @@ it("resets the passwords of a roster and says who has no account", async () => {
 it("enrols the students picked by search, by hand and from a roster", async () => {
   admin.adminBulkEnrollStudents.mockResolvedValue({ enrolled: 2, notFound: 0 });
   await open();
-  tab("Classrooms");
+  tab("Classes");
   fireEvent.click(await screen.findByTitle("Add students"));
   const dialog = within(await screen.findByRole("dialog"));
 
@@ -86,13 +108,13 @@ it("enrols the students picked by search, by hand and from a roster", async () =
   // A roster replaces the selection.
   pick(document.querySelector('[role="dialog"] input[type="file"]')!, `${header}Ada,X,100\nBo,X,101\nNew,X,999`);
   await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("Selected 2 of 3")));
-  fireEvent.click(dialog.getByRole("button", { name: "Enroll 2 Students" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Add 2 students" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(admin.adminBulkEnrollStudents).toHaveBeenCalledWith(9, ["100@eul.edu.tr", "101@eul.edu.tr"]);
 
   // The next time starts empty.
   fireEvent.click(await screen.findByTitle("Add students"));
-  expect(await screen.findByRole("button", { name: "Enroll 0 Students" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Add 0 students" })).toBeDisabled();
 });
 
 it("shows the counts and switches maintenance mode", async () => {

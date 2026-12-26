@@ -1,7 +1,7 @@
 import { ReactElement } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { createMemoryRouter, Route, RouterProvider, Routes, useLocation } from "react-router-dom";
 import { makeQueryClient } from "@/lib/queryClient";
 
 // Browser features that jsdom lacks and the ui components call.
@@ -23,18 +23,22 @@ Blob.prototype.text ??= function (this: Blob) {
 const Address = () => <output data-testid="address">{useLocation().pathname + useLocation().search}</output>;
 
 /** Shows a page at `address`, with `path` as its route. */
-export const renderPage = (page: ReactElement, address = "/", path = "*") =>
-  render(
+export const renderPage = (page: ReactElement, address = "/", path = "*") => {
+  const routes = (
+    <>
+      <Routes>
+        <Route path={path} element={page} />
+        {path !== "*" && <Route path="*" element={<p>Another page</p>} />}
+      </Routes>
+      <Address />
+    </>
+  );
+  return render(
     <QueryClientProvider client={makeQueryClient()}>
-      <MemoryRouter initialEntries={[address]}>
-        <Routes>
-          <Route path={path} element={page} />
-          {path !== "*" && <Route path="*" element={<p>Another page</p>} />}
-        </Routes>
-        <Address />
-      </MemoryRouter>
+      <RouterProvider router={createMemoryRouter([{ path: "*", element: routes }], { initialEntries: [address] })} />
     </QueryClientProvider>
   );
+};
 
 /** The address the page has gone to. */
 export const address = () => screen.getByTestId("address").textContent;

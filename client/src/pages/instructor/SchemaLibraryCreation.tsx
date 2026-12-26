@@ -18,6 +18,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import AssignmentCodeEditor from "@/components/editors/AssignmentCodeEditor";
+import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { apiErrorMessage } from "@/lib/apiError";
 import { createSchemaLibrary } from "@/services/SchemaLibraryService";
 
@@ -41,11 +42,13 @@ const SchemaLibraryCreation = () => {
     },
   });
 
+  const guard = useLeaveGuard(form.formState.isDirty);
+
   const onSubmit = async (data: FormValues) => {
     try {
       await createSchemaLibrary({ name: data.name, description: data.description, setupSql: data.setupSql });
       toast.success(`Schema library "${data.name}" created successfully`);
-      navigate("/instructor/dashboard");
+      guard.leave("/instructor/dashboard");
     } catch (error) {
       toast.error(apiErrorMessage(error, "Could not create the schema library"));
     }
@@ -139,6 +142,7 @@ const SchemaLibraryCreation = () => {
           </div>
         </form>
       </Form>
+      {guard.dialog}
     </div>
   );
 };

@@ -7,6 +7,7 @@ import GenerateSet from "@/components/instructor/problemSet/GenerateSet";
 import ImportSet from "@/components/instructor/problemSet/ImportSet";
 import ReviewSet, { SavedProblem } from "@/components/instructor/problemSet/ReviewSet";
 import SavedSet from "@/components/instructor/problemSet/SavedSet";
+import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { cn } from "@/lib/utils";
 
 /** From a theme or a file to a set of problems: get them, review them, saved. */
@@ -24,6 +25,8 @@ const ProblemSetCreation: React.FC = () => {
 
   const [drafts, setDrafts] = useState<ProblemDraft[]>([]);
   const [saved, setSaved] = useState<SavedProblem[]>([]);
+
+  const guard = useLeaveGuard(phase === "review" || (phase === "form" && !!(request.brief.trim() || importText.trim())));
 
   const changeRequest = (next: Partial<SetRequest>) => setRequest((prev) => ({ ...prev, ...next }));
 
@@ -102,9 +105,10 @@ const ProblemSetCreation: React.FC = () => {
       {phase === "done" && (
         <SavedSet
           problems={saved}
-          onStartOver={() => { setDrafts([]); changeRequest({ brief: "" }); setPhase("form"); }}
+          onStartOver={() => { setDrafts([]); changeRequest({ brief: "" }); setImportText(""); setPhase("form"); }}
         />
       )}
+      {guard.dialog}
     </div>
   );
 };

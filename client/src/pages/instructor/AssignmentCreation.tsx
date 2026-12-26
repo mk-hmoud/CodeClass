@@ -19,6 +19,7 @@ import { AssignmentCreationData } from "@/types/Assignment";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiErrorMessage } from "@/lib/apiError";
 import { keys, useLanguages } from "@/hooks/queries";
+import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 
 const CreateAssignmentPage: React.FC = () => {
   const navigate = useNavigate();
@@ -71,6 +72,7 @@ const CreateAssignmentPage: React.FC = () => {
     },
   });
 
+  const guard = useLeaveGuard(form.formState.isDirty || problemSet.length > 0);
   const watchEnableSubmissionAttempts = form.watch("enable_max_submissions");
   const watchPublishImmediately = form.watch("publish_immediately");
 
@@ -179,7 +181,7 @@ const CreateAssignmentPage: React.FC = () => {
       await createAssignment(payload);
       toast.success("Assignment created successfully");
       setShowConfirmDialog(false);
-      navigate(`/instructor/classrooms/${classroomId}/view`);
+      guard.leave(`/instructor/classrooms/${classroomId}/view`);
     } catch (err) {
       toast.error(apiErrorMessage(err, "Could not create the assignment"));
     }
@@ -239,6 +241,7 @@ const CreateAssignmentPage: React.FC = () => {
         problems={problemSet.map((it) => ({ title: it.problem.title, points: Number(it.points) || 0 }))}
         onConfirm={handleConfirmCreate}
       />
+      {guard.dialog}
     </div>
   );
 };

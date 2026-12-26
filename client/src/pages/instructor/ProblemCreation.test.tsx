@@ -251,3 +251,35 @@ it("stays on the page and says why saving failed", async () => {
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Title taken"));
   expect(address()).toBe("/new");
 });
+
+describe("leaving the page", () => {
+  beforeEach(() => localStorage.setItem("token", "t"));
+
+  it("asks first once something was typed, also in a test case", async () => {
+    await open();
+    set(screen.getByLabelText("Input"), "1");
+    press("Back to Dashboard");
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Leave without saving?");
+    press("Stay here");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(address()).toBe("/new");
+    expect(inputs()).toEqual(["1"]);
+    press("Back to Dashboard");
+    fireEvent.click(await screen.findByRole("button", { name: "Leave page" }));
+    await waitFor(() => expect(address()).toBe("/instructor/dashboard"));
+  });
+
+  it("does not ask after saving", async () => {
+    await open();
+    describeIt();
+    set(screen.getByLabelText(/expected output/i), "1");
+    press("Create Problem");
+    await waitFor(() => expect(address()).toBe("/instructor/dashboard"));
+  });
+
+  it("does not ask when nothing was typed", async () => {
+    await open();
+    press("Back to Dashboard");
+    await waitFor(() => expect(address()).toBe("/instructor/dashboard"));
+  });
+});

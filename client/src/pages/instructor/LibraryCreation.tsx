@@ -19,6 +19,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLanguages } from "@/hooks/queries";
+import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { apiErrorMessage } from "@/lib/apiError";
 import AssignmentCodeEditor from "@/components/editors/AssignmentCodeEditor";
 import { createLibrary } from "@/services/LibraryService";
@@ -46,6 +47,8 @@ const LibraryCreation = () => {
     },
   });
 
+  const guard = useLeaveGuard(form.formState.isDirty || Object.values(contentByLanguage).some((code) => code.trim()));
+
   const handleContentChange = (language: string, value: string | undefined) => {
     setContentByLanguage((prev) => ({
       ...prev,
@@ -69,7 +72,7 @@ const LibraryCreation = () => {
     try {
       await createLibrary({ ...data, files });
       toast.success(`Library "${data.name}" created successfully`);
-      navigate("/instructor/dashboard");
+      guard.leave("/instructor/dashboard");
     } catch (error) {
       toast.error(apiErrorMessage(error, "Could not create the library"));
     }
@@ -174,6 +177,7 @@ const LibraryCreation = () => {
           </div>
         </form>
       </Form>
+      {guard.dialog}
     </div>
   );
 };

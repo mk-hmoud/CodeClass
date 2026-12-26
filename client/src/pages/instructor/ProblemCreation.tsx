@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAiEnabled } from "@/hooks/queries";
+import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { apiErrorMessage } from "@/lib/apiError";
 import { appendRows, newRow, toTestCase } from "@/lib/testCaseRows";
 import { createProblem, GeneratedProblemDraft, NewProblem } from "@/services/ProblemService";
@@ -53,6 +54,9 @@ const ProblemCreation = () => {
     defaultValues: { title: "", description: "", prerequisites: "", learning_outcomes: "", tags: "", kind: "text" },
   });
   const kind = form.watch("kind");
+  // The test cases and the systems files are kept outside the form, so note any typing.
+  const [touched, setTouched] = useState(false);
+  const guard = useLeaveGuard(touched || form.formState.isDirty);
 
   const applyDraft = (draft: GeneratedProblemDraft) => {
     form.setValue("title", draft.title, { shouldValidate: true, shouldDirty: true });
@@ -87,7 +91,7 @@ const ProblemCreation = () => {
     try {
       await createProblem(problem);
       toast.success(`Problem "${problem.title}" created successfully`);
-      navigate("/instructor/dashboard");
+      guard.leave("/instructor/dashboard");
     } catch (error) {
       toast.error(apiErrorMessage(error, "Could not create the problem"));
     }
@@ -106,7 +110,7 @@ const ProblemCreation = () => {
       </div>
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+        <form onSubmit={form.handleSubmit(onSubmit)} onChange={() => setTouched(true)} className="space-y-8">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Label className="text-sm">Problem kind:</Label>
@@ -287,6 +291,7 @@ const ProblemCreation = () => {
           </div>
         </form>
       </Form>
+      {guard.dialog}
 
       <AiDraftDialog
         open={draftOpen}

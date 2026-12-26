@@ -6,10 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiErrorMessage } from "@/lib/apiError";
+import { DAYS } from "@/lib/dates";
 import { createGroup, updateGroup } from "@/services/GroupService";
 import { LabGroup } from "@/types/Group";
 
-export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const NO_DAY_VALUE = "none";
 
 interface FormProps {

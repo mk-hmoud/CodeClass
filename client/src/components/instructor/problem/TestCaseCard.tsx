@@ -4,7 +4,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ReferenceQuery, SetupField, useReferenceQuery } from "./SqlFields";
+import { ReferenceQuery, SetupField } from "./SqlFields";
+import { useReferenceQuery } from "./useReferenceQuery";
 import { OutputKind, TestCaseRow } from "@/lib/testCaseRows";
 import { SchemaLibrary } from "@/types/SchemaLibrary";
 

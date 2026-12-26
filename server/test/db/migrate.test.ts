@@ -122,3 +122,23 @@ describe('2026-12-26_libraries_in_one_place', () => {
     expect(await columns()).toEqual(expected);
   });
 });
+
+it('2026-12-26_one_lab_session_per_day merges doubled sessions and refuses new ones', async () => {
+  const file = fs.readFileSync(path.join(DEFAULT_DB_DIR, 'migrations/2026-12-26_one_lab_session_per_day.sql'), 'utf8');
+  await target.query(fs.readFileSync(path.join(DEFAULT_DB_DIR, 'schema.sql'), 'utf8'));
+  await target.query(`
+    ALTER TABLE lab_sessions DROP CONSTRAINT lab_sessions_classroom_id_group_id_session_date_key;
+    ALTER TABLE lab_sessions ADD UNIQUE (classroom_id, group_id, session_date);
+    INSERT INTO users (user_id, password_hash, first_name, email) VALUES (1, 'x', 'T', 't@test.local'), (2, 'x', 'A', 'a@test.local'), (3, 'x', 'B', 'b@test.local');
+    INSERT INTO instructors (instructor_id, user_id) VALUES (1, 1);
+    INSERT INTO students (student_id, user_id) VALUES (1, 2), (2, 3);
+    INSERT INTO classrooms (classroom_id, instructor_id, classroom_name, classroom_code) VALUES (1, 1, 'C', 'C');
+    INSERT INTO lab_sessions (session_id, classroom_id, session_date) VALUES (1, 1, '2026-01-01'), (2, 1, '2026-01-01'), (3, 1, '2026-01-01'), (4, 1, '2026-01-02');
+    INSERT INTO lab_attendance (session_id, student_id, status, marked_at) VALUES
+      (1, 1, 'absent', '2026-01-01'), (2, 1, 'present', '2026-01-03'), (3, 1, 'excused', '2026-01-02'), (3, 2, 'present', '2026-01-02'), (4, 1, 'absent', '2026-01-02');`);
+  await target.query(file);
+  await target.query(file);
+  const { rows } = await target.query(`SELECT session_id, student_id, status FROM lab_attendance ORDER BY 1, 2`);
+  expect(rows.map((r) => Object.values(r))).toEqual([[1, 1, 'present'], [1, 2, 'present'], [4, 1, 'absent']]);
+  await expect(target.query(`INSERT INTO lab_sessions (classroom_id, session_date) VALUES (1, '2026-01-01')`)).rejects.toThrow(/duplicate key/);
+});

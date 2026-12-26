@@ -256,7 +256,8 @@ CREATE TABLE lab_sessions (
   created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (classroom_id) REFERENCES classrooms(classroom_id) ON DELETE CASCADE,
   FOREIGN KEY (group_id) REFERENCES lab_groups(group_id) ON DELETE CASCADE,
-  UNIQUE (classroom_id, group_id, session_date)
+  -- A session without a group is for the whole class: also one per day.
+  UNIQUE NULLS NOT DISTINCT (classroom_id, group_id, session_date)
 );
 
 CREATE TABLE lab_attendance (

@@ -7,26 +7,18 @@ export const findOrCreateSession = async (
   groupId: number | null,
   sessionDate: string
 ): Promise<LabSession> => {
-  const existing = await pool.query(
-    `SELECT session_id, classroom_id, group_id, session_date, start_time, end_time, created_at
-     FROM lab_sessions
-     WHERE classroom_id = $1 AND session_date = $3
-       AND group_id IS NOT DISTINCT FROM $2`,
-    [classroomId, groupId, sessionDate]
+  const sessionKey = [classroomId, groupId, sessionDate];
+  await pool.query(
+    `INSERT INTO lab_sessions (classroom_id, group_id, session_date) VALUES ($1, $2, $3)
+     ON CONFLICT (classroom_id, group_id, session_date) DO NOTHING`,
+    sessionKey
   );
-
-  let sessionRow;
-  if (existing.rows.length > 0) {
-    sessionRow = existing.rows[0];
-  } else {
-    const inserted = await pool.query(
-      `INSERT INTO lab_sessions (classroom_id, group_id, session_date)
-       VALUES ($1, $2, $3)
-       RETURNING session_id, classroom_id, group_id, session_date, start_time, end_time, created_at`,
-      [classroomId, groupId, sessionDate]
-    );
-    sessionRow = inserted.rows[0];
-  }
+  const { rows: [sessionRow] } = await pool.query(
+    `SELECT session_id, classroom_id, group_id, session_date, start_time, end_time, created_at
+       FROM lab_sessions
+      WHERE classroom_id = $1 AND group_id IS NOT DISTINCT FROM $2 AND session_date = $3`,
+    sessionKey
+  );
 
   const rosterQuery = groupId
     ? `SELECT s.student_id, u.first_name, u.last_name, u.email, la.status

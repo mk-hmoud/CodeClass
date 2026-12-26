@@ -74,7 +74,7 @@ const ScheduleSection: React.FC<ScheduleSectionProps> = ({
                 <FormItem>
                   <div className="flex items-center gap-2">
                     <FormLabel
-                      className={watchPublishImmediately ? "text-gray-500" : ""}
+                      className={watchPublishImmediately ? "text-muted-foreground" : ""}
                     >
                       Publish Date <span className="text-destructive">*</span>
                     </FormLabel>
@@ -130,7 +130,7 @@ const ScheduleSection: React.FC<ScheduleSectionProps> = ({
                 <FormItem>
                   <div className="flex items-center gap-2">
                     <FormLabel
-                      className={watchPublishImmediately ? "text-gray-500" : ""}
+                      className={watchPublishImmediately ? "text-muted-foreground" : ""}
                     >
                       Publish Time <span className="text-destructive">*</span>
                     </FormLabel>

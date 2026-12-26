@@ -83,7 +83,7 @@ const ProblemDetail: React.FC<{ problem: Problem; points?: number }> = ({ proble
         <Section icon={Tag} title="Tags">
           <div className="flex flex-wrap gap-1.5">
             {tagList.map((tag, i) => (
-              <Badge key={i} variant="outline" className="text-[11px] border-violet-500/30 text-violet-600 bg-violet-500/8">
+              <Badge key={i} variant="outline" className="text-[11px] border-info/30 text-info bg-info/10">
                 {tag}
               </Badge>
             ))}
@@ -99,7 +99,7 @@ const ProblemDetail: React.FC<{ problem: Problem; points?: number }> = ({ proble
                 <div className="flex justify-between items-center px-4 py-2.5 bg-muted/30 border-b border-border">
                   <span className="text-xs font-medium text-muted-foreground">Test Case #{index + 1}</span>
                   {testCase.isPublic && (
-                    <Badge variant="outline" className="text-[11px] border-green-500/30 text-green-600 bg-green-500/8 gap-1">
+                    <Badge variant="outline" className="text-[11px] border-success/30 text-success bg-success/10 gap-1">
                       <Eye size={10} />Public
                     </Badge>
                   )}

@@ -1,3 +1,4 @@
+import { colorFor, tint } from "@/lib/colors";
 import React, { useState } from "react";
 import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button";
@@ -56,8 +57,7 @@ const Profile = () => {
     ? new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" }).format(new Date(user.iat * 1000))
     : null;
 
-  const ACCENT_COLORS = ["#3b82f6", "#8b5cf6", "#10b981", "#f59e0b", "#ef4444", "#06b6d4"];
-  const accent = ACCENT_COLORS[(user.email?.charCodeAt(0) ?? 0) % ACCENT_COLORS.length];
+  const accent = colorFor(user.email?.charCodeAt(0) ?? 0);
 
   const INFO_ROWS = [
 
@@ -85,7 +85,7 @@ const Profile = () => {
           <div className="flex items-center gap-5 p-6 bg-card border border-border rounded-lg">
             <div
               className="w-16 h-16 rounded-xl flex items-center justify-center text-2xl font-bold shrink-0"
-              style={{ backgroundColor: accent + "20", color: accent }}
+              style={{ backgroundColor: tint(accent), color: accent }}
             >
               {initial}
             </div>
@@ -94,7 +94,7 @@ const Profile = () => {
               <p className="text-sm text-muted-foreground truncate">{user.email}</p>
               <Badge
                 className="mt-1.5 capitalize text-xs"
-                style={{ backgroundColor: accent + "18", color: accent, borderColor: accent + "30" }}
+                style={{ backgroundColor: tint(accent), color: accent, borderColor: tint(accent) }}
                 variant="outline"
               >
                 <Shield size={10} className="mr-1" />
@@ -155,8 +155,8 @@ const Profile = () => {
                       <div key={req.id} className="flex items-center gap-1.5 text-xs">
                         {req.regex.test(newPassword)
                           ? <Check size={11} className="text-success shrink-0" />
-                          : <X size={11} className="text-orange-400 shrink-0" />}
-                        <span className={req.regex.test(newPassword) ? "text-muted-foreground" : "text-orange-400"}>
+                          : <X size={11} className="text-warning shrink-0" />}
+                        <span className={req.regex.test(newPassword) ? "text-muted-foreground" : "text-warning"}>
                           {req.text}
                         </span>
                       </div>

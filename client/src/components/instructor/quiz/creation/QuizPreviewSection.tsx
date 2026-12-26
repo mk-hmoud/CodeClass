@@ -39,7 +39,7 @@ const QuizPreviewSection: React.FC<QuizPreviewSectionProps> = ({ form, selectedP
         
         <div className="space-y-4">
           <h3 className="font-semibold">Questions:</h3>
-          {formData.problems.length === 0 && <p className="text-sm text-gray-500">No problems have been added to the preview.</p>}
+          {formData.problems.length === 0 && <p className="text-sm text-muted-foreground">No problems have been added to the preview.</p>}
           {formData.problems.map((q, i) => {
             const problemDetails = selectedProblems.find(p => p.problemId === q.problemId);
             return (

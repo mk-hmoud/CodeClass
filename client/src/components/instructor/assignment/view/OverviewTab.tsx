@@ -43,15 +43,15 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ assignment }) => {
           <div className="border-t border-border pt-5">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Languages Allowed</p>
             <div className="flex items-start gap-2">
-              <div className="w-7 h-7 rounded-md bg-green-500/10 flex items-center justify-center shrink-0 mt-0.5">
-                <Code size={13} className="text-green-600" />
+              <div className="w-7 h-7 rounded-md bg-success/10 flex items-center justify-center shrink-0 mt-0.5">
+                <Code size={13} className="text-success" />
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(assignment.languages ?? []).map((lang, idx) => (
                   <Badge
                     key={idx}
                     variant="outline"
-                    className="text-[11px] border-green-500/30 text-green-600 bg-green-500/8"
+                    className="text-[11px] border-success/30 text-success bg-success/10"
                   >
                     {LANGUAGE_LABELS[lang.language.name] ?? lang.language.name}
                   </Badge>

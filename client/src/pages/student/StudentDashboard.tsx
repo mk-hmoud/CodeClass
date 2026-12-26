@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { Classroom } from "@/types/Classroom";
 import { joinClassroom } from "@/services/ClassroomService";
 import { keys, useClassrooms, useReload, useUpcomingDeadlines } from "@/hooks/queries";
-import { colorFor } from "@/lib/colors";
+import { colorFor, tint } from "@/lib/colors";
 import { greeting, hoursUntil, timeAgo } from "@/lib/dates";
 import { CodeDraft, getAllCodeDrafts } from "@/utils/CodeDraftManager";
 import { apiErrorMessage } from "@/lib/apiError";
@@ -33,7 +33,7 @@ const fadeUp = {
 const StatCard = ({ icon: Icon, label, value, color, custom }: { icon: LucideIcon; label: string; value: number; color: string; custom: number }) => (
   <motion.div variants={fadeUp} custom={custom}
     className="bg-card border border-border rounded-xl p-4 flex items-center gap-4">
-    <div className="rounded-lg p-2.5 shrink-0" style={{ backgroundColor: color + "20" }}>
+    <div className="rounded-lg p-2.5 shrink-0" style={{ backgroundColor: tint(color) }}>
       <Icon size={20} style={{ color }} />
     </div>
     <div>
@@ -61,7 +61,7 @@ const ClassroomCard = ({ classroom, index, onClick }: { classroom: Classroom; in
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold shrink-0"
-              style={{ backgroundColor: accent + "18", color: accent }}>
+              style={{ backgroundColor: tint(accent), color: accent }}>
               {classroom.name.charAt(0).toUpperCase()}
             </div>
             <div>
@@ -73,7 +73,7 @@ const ClassroomCard = ({ classroom, index, onClick }: { classroom: Classroom; in
           </div>
           {pending > 0 && (
             <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full"
-              style={{ backgroundColor: "#f59e0b20", color: "#f59e0b" }}>
+              style={{ backgroundColor: tint("hsl(var(--warning))"), color: "hsl(var(--warning))" }}>
               {pending} pending
             </span>
           )}
@@ -83,11 +83,11 @@ const ClassroomCard = ({ classroom, index, onClick }: { classroom: Classroom; in
         <div className="mb-3">
           <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
             <span>Progress</span>
-            <span className="font-medium" style={{ color: accent }}>{completion}%</span>
+            <span className="font-medium text-foreground">{completion}%</span>
           </div>
           <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-            <div className="h-full rounded-full transition-all duration-500"
-              style={{ width: `${completion}%`, backgroundColor: accent }} />
+            <div className="h-full rounded-full bg-primary transition-all duration-500"
+              style={{ width: `${completion}%` }} />
           </div>
         </div>
 
@@ -101,8 +101,8 @@ const ClassroomCard = ({ classroom, index, onClick }: { classroom: Classroom; in
 
       {/* Footer */}
       <div className="px-5 py-3 border-t border-border bg-muted/20 flex items-center justify-between">
-        <span className="text-xs font-medium" style={{ color: accent }}>Open classroom</span>
-        <ChevronRight size={14} className="text-muted-foreground group-hover:translate-x-0.5 transition-transform" style={{ color: accent }} />
+        <span className="text-xs font-medium text-primary">Open classroom</span>
+        <ChevronRight size={14} className="text-primary group-hover:translate-x-0.5 transition-transform" />
       </div>
     </motion.div>
   );
@@ -196,10 +196,10 @@ const StudentDashboard = () => {
         {/* ── Stats row ────────────────────────────────────────────────── */}
         <motion.div initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.05 } } }}
           className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard icon={Layers} label="Classrooms" value={classrooms.length} color="#3b82f6" custom={0} />
-          <StatCard icon={AlertTriangle} label="Pending" value={totalPending} color="#f59e0b" custom={1} />
-          <StatCard icon={Clock} label="Due in 48h" value={deadlines.length} color="#ef4444" custom={2} />
-          <StatCard icon={FileCode} label="Saved Drafts" value={drafts.length} color="#8b5cf6" custom={3} />
+          <StatCard icon={Layers} label="Classrooms" value={classrooms.length} color="hsl(var(--primary))" custom={0} />
+          <StatCard icon={AlertTriangle} label="Pending" value={totalPending} color="hsl(var(--warning))" custom={1} />
+          <StatCard icon={Clock} label="Due in 48h" value={deadlines.length} color="hsl(var(--destructive))" custom={2} />
+          <StatCard icon={FileCode} label="Saved Drafts" value={drafts.length} color="hsl(var(--info))" custom={3} />
         </motion.div>
 
         {/* ── Main content grid ─────────────────────────────────────────── */}

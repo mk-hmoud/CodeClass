@@ -24,7 +24,7 @@ interface SubmissionDetailsViewProps {
 const GRADING_META: Record<string, { label: string; className: string }> = {
   Automatic: { label: "Automatic Grading", className: "bg-primary/15 text-primary border-primary/30 border text-[11px]" },
   Manual:    { label: "Manual Grading",    className: "bg-warning/15 text-warning border-warning/30 border text-[11px]" },
-  Hybrid:    { label: "Hybrid Grading",    className: "bg-violet-500/15 text-violet-600 border-violet-500/30 border text-[11px]" },
+  Hybrid:    { label: "Hybrid Grading",    className: "bg-info/15 text-info border-info/30 border text-[11px]" },
 };
 
 const STATUS_META: Record<string, { label: string; className: string }> = {
@@ -174,7 +174,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
             </TabsList>
 
             <TabsContent value="code" className="mt-3">
-              <div className="bg-[#1e1e1e] border border-border rounded-xl overflow-hidden">
+              <div className="bg-[#0b111e] border border-border rounded-xl overflow-hidden">
                 <div className="flex items-center gap-1.5 px-4 py-2.5 border-b border-white/8">
                   <div className="w-3 h-3 rounded-full bg-red-500/70" />
                   <div className="w-3 h-3 rounded-full bg-yellow-500/70" />

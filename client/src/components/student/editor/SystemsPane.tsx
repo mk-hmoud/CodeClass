@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import * as monaco from "@/lib/monaco";
+import { DARK_THEME } from "@/lib/editorTheme";
 import { Lock, FileCode } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";
@@ -76,7 +77,7 @@ const SystemsPane = forwardRef<SystemsPaneHandle, Props>(
       }
       editorRef.current = monaco.editor.create(hostRef.current, {
         model: modelsRef.current[activePath],
-        theme: theme === "dark" ? "vs-dark" : "vs",
+        theme: theme === "dark" ? DARK_THEME : "vs",
         minimap: { enabled: false },
         scrollBeyondLastLine: false,
         fontFamily: "'JetBrains Mono', 'Fira Code', Menlo, Monaco, monospace",
@@ -99,7 +100,7 @@ const SystemsPane = forwardRef<SystemsPaneHandle, Props>(
       ed.updateOptions({ readOnly: !editablePaths.has(activePath) });
     }, [activePath, editablePaths]);
 
-    useEffect(() => { monaco.editor.setTheme(theme === "dark" ? "vs-dark" : "vs"); }, [theme]);
+    useEffect(() => { monaco.editor.setTheme(theme === "dark" ? DARK_THEME : "vs"); }, [theme]);
 
     return (
       <div className="flex-1 flex flex-col min-h-0">

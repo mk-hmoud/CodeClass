@@ -54,7 +54,7 @@ const TestCaseCard = ({ row, index, kind, schemaLibraries, onChange, onClone, on
             <span
               className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
                 row.isPublic
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  ? "bg-success/10 text-success"
                   : "bg-muted text-muted-foreground"
               }`}
             >

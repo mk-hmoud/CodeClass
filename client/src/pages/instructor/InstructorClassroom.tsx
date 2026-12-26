@@ -16,7 +16,7 @@ import AttendanceTab from "@/components/instructor/classroom/AttendanceTab";
 import LoadError from "@/components/LoadError";
 import Skeleton from "@/components/Skeleton";
 import { useClassroom } from "@/hooks/queries";
-import { colorFor } from "@/lib/colors";
+import { colorFor, tint } from "@/lib/colors";
 import { formatDay } from "@/lib/dates";
 
 const InstructorClassroom = () => {
@@ -86,7 +86,7 @@ const InstructorClassroom = () => {
               <div className="flex items-center gap-4">
                 <div
                   className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0"
-                  style={{ backgroundColor: accent + "18", color: accent }}
+                  style={{ backgroundColor: tint(accent), color: accent }}
                 >
                   {classroom.name.charAt(0).toUpperCase()}
                 </div>
@@ -114,7 +114,7 @@ const InstructorClassroom = () => {
                     className="flex items-center gap-2 px-3 py-1.5 text-sm font-mono rounded-lg border border-border hover:bg-muted transition-colors"
                   >
                     {copied ? <Check size={14} className="text-success" /> : <Copy size={14} className="text-muted-foreground" />}
-                    <span style={{ color: accent }}>{classroom.code}</span>
+                    <span>{classroom.code}</span>
                   </button>
                 )}
               </div>

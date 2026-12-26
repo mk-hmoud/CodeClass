@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import * as monaco from "@/lib/monaco";
+import { DARK_THEME } from "@/lib/editorTheme";
 import { Button } from "@/components/ui/button";
 import { Play, Send } from "lucide-react";
 import {
@@ -49,7 +50,7 @@ const CodeEditor: React.FC<CodeEditorProps> = ({
       monacoInstance.current = monaco.editor.create(editorRef.current, {
         value: defaultValue,
         language: language,
-        theme: "vs-dark",
+        theme: DARK_THEME,
         minimap: { enabled: false },
         scrollBeyondLastLine: false,
         fontFamily: "Menlo, Monaco, 'Courier New', monospace",

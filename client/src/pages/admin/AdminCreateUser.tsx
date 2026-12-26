@@ -80,7 +80,7 @@ const AdminCreateUser: React.FC = () => {
   const passwordStrengthCount = Object.values(strength).filter(Boolean).length;
   const strengthColor =
     passwordStrengthCount <= 2 ? "bg-destructive" :
-    passwordStrengthCount <= 3 ? "bg-orange-400" :
+    passwordStrengthCount <= 3 ? "bg-warning" :
     passwordStrengthCount === 4 ? "bg-yellow-400" : "bg-green-500";
 
   return (
@@ -198,8 +198,8 @@ const AdminCreateUser: React.FC = () => {
                       <div key={req.id} className="flex items-center gap-1.5 text-xs">
                         {strength[req.id]
                           ? <Check size={11} className="text-success shrink-0" />
-                          : <X size={11} className="text-orange-400 shrink-0" />}
-                        <span className={strength[req.id] ? "text-muted-foreground" : "text-orange-400"}>
+                          : <X size={11} className="text-warning shrink-0" />}
+                        <span className={strength[req.id] ? "text-muted-foreground" : "text-warning"}>
                           {req.text}
                         </span>
                       </div>

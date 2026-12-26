@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { useTheme } from "@/contexts/ThemeContext";
 import * as monaco from "@/lib/monaco";
+import { DARK_THEME } from "@/lib/editorTheme";
 
 export interface CodePaneHandle {
   getCode: () => string;
@@ -38,7 +39,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>((props, ref) => {
     const editor = monaco.editor.create(hostRef.current, {
       value: propsRef.current.initialCode,
       language: propsRef.current.language,
-      theme: theme === "dark" ? "vs-dark" : "vs",
+      theme: theme === "dark" ? DARK_THEME : "vs",
       minimap: { enabled: false },
       scrollBeyondLastLine: false,
       fontFamily: "'JetBrains Mono', 'Fira Code', Menlo, Monaco, 'Courier New', monospace",
@@ -66,7 +67,7 @@ const CodePane = forwardRef<CodePaneHandle, Props>((props, ref) => {
   }, []);
 
   useEffect(() => {
-    monaco.editor.setTheme(theme === "dark" ? "vs-dark" : "vs");
+    monaco.editor.setTheme(theme === "dark" ? DARK_THEME : "vs");
   }, [theme]);
 
   useEffect(() => {

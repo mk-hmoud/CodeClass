@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import LoadError from "@/components/LoadError";
 import Skeleton from "@/components/Skeleton";
 import { useClassroom, useOpenQuizzes } from "@/hooks/queries";
-import { colorFor } from "@/lib/colors";
+import { colorFor, tint } from "@/lib/colors";
 import { formatDayTime, hoursUntil } from "@/lib/dates";
 import { Assignment } from "@/types/Assignment";
 import { QuizListItem } from "@/types/Quiz";
@@ -178,11 +178,11 @@ const QuizCard = ({
 
   return (
     <div className="bg-card border border-primary/20 rounded-xl overflow-hidden hover:border-primary/40 hover:shadow-md transition-all duration-200"
-      style={{ borderLeftWidth: 3, borderLeftColor: "#8b5cf6" }}>
+      style={{ borderLeftWidth: 3, borderLeftColor: "hsl(var(--info))" }}>
       <div className="p-4">
         <div className="flex items-start justify-between gap-2 mb-2">
           <div className="flex items-center gap-2">
-            <Zap size={14} className="text-violet-500 shrink-0" />
+            <Zap size={14} className="text-info shrink-0" />
             <h3 className="font-medium text-sm">{quiz.title}</h3>
           </div>
           {done && <Badge variant="success" className="text-[11px]">Done</Badge>}
@@ -201,7 +201,7 @@ const QuizCard = ({
           onClick={() => onNavigate(path)}
           className={cn(
             "text-xs font-medium transition-colors",
-            done ? "text-success" : inProgress ? "text-warning" : "text-violet-500"
+            done ? "text-success" : inProgress ? "text-warning" : "text-info"
           )}
         >
           {done ? "View Results" : inProgress ? "Resume Quiz" : "Start Quiz →"}
@@ -277,7 +277,7 @@ const StudentClassroom: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 rounded-xl flex items-center justify-center text-lg font-bold shrink-0"
-                style={{ backgroundColor: accent + "20", color: accent }}>
+                style={{ backgroundColor: tint(accent), color: accent }}>
                 {classroom.name.charAt(0).toUpperCase()}
               </div>
               <div>
@@ -293,7 +293,7 @@ const StudentClassroom: React.FC = () => {
                 className="self-start flex items-center gap-2 text-xs font-mono px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors"
               >
                 <span className="text-muted-foreground">Code:</span>
-                <span style={{ color: accent }}>{classroom.code}</span>
+                <span className="text-foreground">{classroom.code}</span>
               </button>
             )}
           </div>
@@ -301,10 +301,10 @@ const StudentClassroom: React.FC = () => {
           {/* Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
             {[
-              { icon: BookOpen, label: "Assignments", value: totalAssignments, color: accent, bg: accent + "18" },
+              { icon: BookOpen, label: "Assignments", value: totalAssignments, color: accent, bg: tint(accent) },
               { icon: CheckCircle, label: "Completed", value: completed, color: "hsl(var(--success))", bg: "hsl(var(--success) / 0.15)" },
               { icon: AlertCircle, label: "Pending", value: pending, color: "hsl(var(--warning))", bg: "hsl(var(--warning) / 0.15)" },
-              { icon: GraduationCap, label: "Completion", value: `${completionPct}%`, color: "#8b5cf6", bg: "#8b5cf618" },
+              { icon: GraduationCap, label: "Completion", value: `${completionPct}%`, color: "hsl(var(--info))", bg: tint("hsl(var(--info))") },
             ].map(({ icon: Icon, label, value, color, bg }) => (
               <div key={label} className="bg-card border border-border rounded-xl p-3 flex items-center gap-3">
                 <div className="rounded-lg p-2 shrink-0" style={{ backgroundColor: bg }}>
@@ -322,11 +322,11 @@ const StudentClassroom: React.FC = () => {
           <div>
             <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
               <span>Overall progress</span>
-              <span style={{ color: accent }}>{completionPct}%</span>
+              <span className="text-foreground">{completionPct}%</span>
             </div>
             <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-              <div className="h-full rounded-full transition-all duration-700"
-                style={{ width: `${completionPct}%`, backgroundColor: accent }} />
+              <div className="h-full rounded-full bg-primary transition-all duration-700"
+                style={{ width: `${completionPct}%` }} />
             </div>
           </div>
         </div>
@@ -339,7 +339,7 @@ const StudentClassroom: React.FC = () => {
         {quizzes.length > 0 && (
           <section>
             <div className="flex items-center gap-2 mb-4">
-              <Zap size={16} className="text-violet-500" />
+              <Zap size={16} className="text-info" />
               <h2 className="font-semibold text-lg">Active Quizzes</h2>
               <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">{quizzes.length}</span>
             </div>

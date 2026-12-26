@@ -140,7 +140,7 @@ const DraftForm = ({ kind, isSystems, replaces, onApply, onClose, loading, setLo
             )}
 
             {replaces && (
-              <p className="text-xs text-amber-600 dark:text-amber-500">
+              <p className="text-xs text-warning">
                 Applying will replace the title and description already in the form{isSystems ? ", and the systems build/files/tests" : ""}.
               </p>
             )}

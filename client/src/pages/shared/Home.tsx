@@ -21,13 +21,13 @@ const FEATURES = [
 ];
 
 const CODE_LINES = [
-  { indent: 0, tokens: [{ t: "def ", c: "text-primary" }, { t: "solve", c: "text-yellow-400" }, { t: "(arr: list[int]) -> int:", c: "text-foreground/80" }] },
+  { indent: 0, tokens: [{ t: "def ", c: "text-primary" }, { t: "solve", c: "text-yellow-700 dark:text-yellow-400" }, { t: "(arr: list[int]) -> int:", c: "text-foreground/80" }] },
   { indent: 1, tokens: [{ t: "# find max subarray sum", c: "text-muted-foreground" }] },
-  { indent: 1, tokens: [{ t: "best = cur = ", c: "text-foreground/80" }, { t: "arr", c: "text-cyan-400" }, { t: "[0]", c: "text-orange-400" }] },
-  { indent: 1, tokens: [{ t: "for ", c: "text-primary" }, { t: "n ", c: "text-cyan-400" }, { t: "in ", c: "text-primary" }, { t: "arr[1:]:", c: "text-foreground/80" }] },
-  { indent: 2, tokens: [{ t: "cur = ", c: "text-foreground/80" }, { t: "max", c: "text-yellow-400" }, { t: "(n, cur + n)", c: "text-foreground/80" }] },
-  { indent: 2, tokens: [{ t: "best = ", c: "text-foreground/80" }, { t: "max", c: "text-yellow-400" }, { t: "(best, cur)", c: "text-foreground/80" }] },
-  { indent: 1, tokens: [{ t: "return ", c: "text-primary" }, { t: "best", c: "text-cyan-400" }] },
+  { indent: 1, tokens: [{ t: "best = cur = ", c: "text-foreground/80" }, { t: "arr", c: "text-cyan-700 dark:text-cyan-400" }, { t: "[0]", c: "text-orange-600 dark:text-orange-400" }] },
+  { indent: 1, tokens: [{ t: "for ", c: "text-primary" }, { t: "n ", c: "text-cyan-700 dark:text-cyan-400" }, { t: "in ", c: "text-primary" }, { t: "arr[1:]:", c: "text-foreground/80" }] },
+  { indent: 2, tokens: [{ t: "cur = ", c: "text-foreground/80" }, { t: "max", c: "text-yellow-700 dark:text-yellow-400" }, { t: "(n, cur + n)", c: "text-foreground/80" }] },
+  { indent: 2, tokens: [{ t: "best = ", c: "text-foreground/80" }, { t: "max", c: "text-yellow-700 dark:text-yellow-400" }, { t: "(best, cur)", c: "text-foreground/80" }] },
+  { indent: 1, tokens: [{ t: "return ", c: "text-primary" }, { t: "best", c: "text-cyan-700 dark:text-cyan-400" }] },
 ];
 
 const Home = () => {

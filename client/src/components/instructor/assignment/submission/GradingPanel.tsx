@@ -33,8 +33,8 @@ const ScoreBlock = ({ label, value, max, sub }: { label: string; value: number; 
 );
 
 const HybridBanner = ({ children }: { children: ReactNode }) => (
-  <div className="p-3 bg-violet-500/8 border border-violet-500/25 rounded-lg">
-    <p className="text-xs font-semibold text-violet-600 mb-0.5">Hybrid Grading</p>
+  <div className="p-3 bg-info/10 border border-info/25 rounded-lg">
+    <p className="text-xs font-semibold text-info mb-0.5">Hybrid Grading</p>
     <p className="text-xs text-muted-foreground">{children}</p>
   </div>
 );
@@ -90,9 +90,9 @@ const GradeForm = ({ submission, gradingType, maxScore, onSubmitGrade, onCancel 
           )}
         />
         {gradingType === "Hybrid" && (
-          <div className="flex items-center justify-between text-sm px-3 py-2 bg-violet-500/8 border border-violet-500/25 rounded-lg">
+          <div className="flex items-center justify-between text-sm px-3 py-2 bg-info/10 border border-info/25 rounded-lg">
             <span className="text-xs text-muted-foreground">Calculated final score</span>
-            <span className="font-bold text-violet-600">
+            <span className="font-bold text-info">
               {typed.trim() === "" ? "—" : average(submission.autoScore ?? 0, Number(typed))}/{maxScore}
             </span>
           </div>
@@ -126,7 +126,7 @@ const SavedGrade = ({ submission, gradingType, maxScore }: Pick<Props, "submissi
     {gradingType === "Hybrid" && (
       <div className="pt-4 border-t border-border">
         <p className="text-xs text-muted-foreground mb-1">Final Score</p>
-        <p className="text-3xl font-bold text-violet-600 tabular-nums">
+        <p className="text-3xl font-bold text-info tabular-nums">
           {submission.finalScore ?? 0}<span className="text-base text-muted-foreground font-normal">/{maxScore}</span>
         </p>
       </div>

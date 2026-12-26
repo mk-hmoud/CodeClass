@@ -65,7 +65,7 @@ const SubmissionSettingsSection: React.FC<SubmissionSettingsSectionProps> = ({
               <div className="flex items-center gap-2">
                 <FormLabel
                   className={
-                    !watchEnableSubmissionAttempts ? "text-gray-500" : ""
+                    !watchEnableSubmissionAttempts ? "text-muted-foreground" : ""
                   }
                 >
                   Number of Attempts

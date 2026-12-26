@@ -77,7 +77,7 @@ const QuizProblemsSection: React.FC<QuizProblemsSectionProps> = ({ form, selecte
                     name="problems"
                     render={() => ( <FormMessage className="mb-4" /> )}
                 />
-                {fields.length === 0 && <p className="text-sm text-center text-gray-500 py-8">No problems added yet.</p>}
+                {fields.length === 0 && <p className="text-sm text-center text-muted-foreground py-8">No problems added yet.</p>}
                 {fields.map((field, index) => {
                     const problemDetails = selectedProblems.find(p => p.problemId === field.problemId);
                     return (

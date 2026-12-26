@@ -25,7 +25,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { colorFor } from "@/lib/colors";
+import { colorFor, tint } from "@/lib/colors";
 import { apiErrorMessage } from "@/lib/apiError";
 import { keys, useReload } from "@/hooks/queries";
 
@@ -90,7 +90,7 @@ const ClassroomCard = ({
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold shrink-0"
-              style={{ backgroundColor: accent + "18", color: accent }}
+              style={{ backgroundColor: tint(accent), color: accent }}
             >
               {classroom.name.charAt(0).toUpperCase()}
             </div>
@@ -160,8 +160,7 @@ const ClassroomCard = ({
       <div className="border-t border-border px-5 py-3 flex items-center justify-between">
         <button
           onClick={onNavigate}
-          className="text-xs font-medium flex items-center gap-1 transition-colors"
-          style={{ color: accent }}
+          className="text-xs font-medium flex items-center gap-1 text-primary hover:underline"
         >
           Open classroom
           <ChevronRight size={13} />

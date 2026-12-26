@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as monaco from "@/lib/monaco";
+import { DARK_THEME } from "@/lib/editorTheme";
 
 interface CodeEditorBaseProps {
   defaultLanguage: string;
@@ -30,7 +31,7 @@ const CodeEditorBase: React.FC<CodeEditorBaseProps> = ({
       monacoInstance.current = monaco.editor.create(editorRef.current, {
         value: defaultValue,
         language: language,
-        theme: "vs-dark",
+        theme: DARK_THEME,
         minimap: { enabled: false },
         scrollBeyondLastLine: false,
         fontFamily: "Menlo, Monaco, 'Courier New', monospace",

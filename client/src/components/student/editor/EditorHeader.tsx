@@ -50,7 +50,7 @@ const EditorHeader = ({ title, preview, remainingAttempts, saveStatus, onSave, o
       <ChevronRight size={14} className="text-muted-foreground shrink-0" />
       <h1 className="font-semibold text-sm truncate">{title}</h1>
       {preview && (
-        <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40">
+        <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-warning/15 text-warning border border-warning/40">
           PREVIEW
         </span>
       )}

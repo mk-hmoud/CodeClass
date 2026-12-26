@@ -12,7 +12,7 @@ import { motion } from "framer-motion";
 import LoadError from "@/components/LoadError";
 import Skeleton from "@/components/Skeleton";
 import { useAssignment, useMyProgress, useRemainingAttempts } from "@/hooks/queries";
-import { colorFor } from "@/lib/colors";
+import { colorFor, tint } from "@/lib/colors";
 import { formatDateTime } from "@/lib/dates";
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
 import { problemStatus } from "@/components/student/ProblemRail";
@@ -96,7 +96,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
   return (
     <div className="flex-1 flex flex-col">
       {preview && (
-        <div className="bg-amber-500/15 border-b border-amber-500/40 text-amber-700 dark:text-amber-300">
+        <div className="bg-warning/15 border-b border-warning/40 text-warning">
           <div className="max-w-6xl mx-auto px-6 py-2.5 flex items-center justify-between gap-3 text-sm">
             <span className="flex items-center gap-2">
               <AlertCircle size={15} />
@@ -190,7 +190,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
               ) : timeLabel ? (
                 <div className="flex items-center gap-2" style={{ color: hoursLeft && hoursLeft < 24 ? "hsl(var(--warning))" : accent }}>
                   <div className="w-8 h-8 rounded-lg flex items-center justify-center"
-                    style={{ backgroundColor: hoursLeft && hoursLeft < 24 ? "hsl(var(--warning) / 0.15)" : accent + "15" }}>
+                    style={{ backgroundColor: hoursLeft && hoursLeft < 24 ? "hsl(var(--warning) / 0.15)" : tint(accent) }}>
                     <Clock size={15} />
                   </div>
                   <div>
@@ -235,7 +235,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                     <p className="text-muted-foreground mb-1.5">Tags</p>
                     <div className="flex flex-wrap gap-1">
                       {tagList.map((tag, i) => (
-                        <Badge key={i} variant="outline" className="text-[11px] border-violet-500/30 text-violet-600 bg-violet-500/8">{tag}</Badge>
+                        <Badge key={i} variant="outline" className="text-[11px] border-info/30 text-info bg-info/10">{tag}</Badge>
                       ))}
                     </div>
                   </div>
@@ -252,7 +252,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                         const raw = al.language.name.toLowerCase();
                         const label = LANGUAGE_LABELS[raw] ?? al.language.name;
                         return (
-                          <Badge key={i} variant="outline" className="text-[11px] border-green-500/30 text-green-600 bg-green-500/8">
+                          <Badge key={i} variant="outline" className="text-[11px] border-success/30 text-success bg-success/10">
                             {label}
                           </Badge>
                         );
@@ -316,7 +316,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                               style={
                                 done
                                   ? { backgroundColor: "hsl(var(--success) / 0.15)", color: "hsl(var(--success))" }
-                                  : { backgroundColor: accent + "18", color: accent }
+                                  : { backgroundColor: tint(accent), color: accent }
                               }
                             >
                               {done ? <Check size={16} /> : i + 1}

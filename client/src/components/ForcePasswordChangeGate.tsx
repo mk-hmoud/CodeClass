@@ -143,8 +143,8 @@ const ForcePasswordChangeGate: React.FC = () => {
                   <div key={req.id} className="flex items-center gap-1.5 text-xs">
                     {met(req.regex)
                       ? <Check size={11} className="text-success shrink-0" />
-                      : <X size={11} className="text-orange-400 shrink-0" />}
-                    <span className={met(req.regex) ? "text-muted-foreground" : "text-orange-400"}>
+                      : <X size={11} className="text-warning shrink-0" />}
+                    <span className={met(req.regex) ? "text-muted-foreground" : "text-warning"}>
                       {req.text}
                     </span>
                   </div>

@@ -1,3 +1,4 @@
+import { tint } from "@/lib/colors";
 import type { LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import { GraduationCap, Users, BookOpen, LayoutGrid, FolderOpen, Library as LibraryIcon, Database } from "lucide-react";
@@ -19,7 +20,7 @@ const fadeUp = {
 const StatPill = ({ icon: Icon, label, value, color }: { icon: LucideIcon; label: string; value: number | string; color: string }) => (
   <motion.div variants={fadeUp} custom={0}
     className="bg-card border border-border rounded-xl p-4 flex items-center gap-3">
-    <div className="rounded-lg p-2.5 shrink-0" style={{ backgroundColor: color + "20" }}>
+    <div className="rounded-lg p-2.5 shrink-0" style={{ backgroundColor: tint(color) }}>
       <Icon size={18} style={{ color }} />
     </div>
     <div>
@@ -69,9 +70,9 @@ const InstructorDashboard = () => {
 
             {/* Stats row */}
             <div className="grid grid-cols-3 gap-4">
-              <StatPill icon={LayoutGrid} label="Active Classrooms" value={active.length} color="#3b82f6" />
-              <StatPill icon={Users} label="Total Students" value={totalStudents} color="#8b5cf6" />
-              <StatPill icon={BookOpen} label="Total Assignments" value={totalAssignments} color="#10b981" />
+              <StatPill icon={LayoutGrid} label="Active Classrooms" value={active.length} color="hsl(var(--primary))" />
+              <StatPill icon={Users} label="Total Students" value={totalStudents} color="hsl(var(--info))" />
+              <StatPill icon={BookOpen} label="Total Assignments" value={totalAssignments} color="hsl(var(--success))" />
             </div>
           </motion.div>
         </div>

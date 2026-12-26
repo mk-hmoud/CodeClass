@@ -15,7 +15,7 @@ import { Mail, Search, Users, Upload, Download, UserPlus, KeyRound, Copy } from 
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { readRoster, credentialsCsv, downloadCsv, RosterRow } from "@/lib/roster";
-import { colorFor } from "@/lib/colors";
+import { colorFor, tint } from "@/lib/colors";
 import { formatDay } from "@/lib/dates";
 import { keys, useReload } from "@/hooks/queries";
 import { ClassroomStudent } from "@/types/Classroom";
@@ -170,7 +170,7 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId }) => {
                 <div className="flex items-center gap-3 min-w-0">
                   <div
                     className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0"
-                    style={{ backgroundColor: color + "20", color }}
+                    style={{ backgroundColor: tint(color), color }}
                   >
                     {initial(s.name)}
                   </div>
@@ -319,10 +319,10 @@ Alan,Turing,23175027`}</pre>
                       <Copy size={14} />
                     </Button>
                   </div>
-                  <p className="text-xs text-amber-700 dark:text-amber-500 mt-2">Shown only once — copy it now.</p>
+                  <p className="text-xs text-warning mt-2">Shown only once — copy it now.</p>
                 </div>
               ) : result.credentials.length > 1 ? (
-                <div className="rounded-lg bg-amber-500/8 border border-amber-500/25 p-3 text-xs text-amber-700 dark:text-amber-500">
+                <div className="rounded-lg bg-warning/10 border border-warning/25 p-3 text-xs text-warning">
                   Download the credentials now — the generated passwords are shown only once and can't be recovered later.
                 </div>
               ) : (

@@ -67,10 +67,6 @@ const config = {
           DEFAULT: "hsl(var(--info))",
           foreground: "hsl(var(--info-foreground))",
         },
-        // Custom colors for the difficulty badges
-        "easy-tag": "#4CAF50",    // Green
-        "medium-tag": "#FF9800",  // Orange
-        "hard-tag": "#F44336",    // Red
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -78,8 +74,9 @@ const config = {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        sans: ["Inter", ...fontFamily.sans],
-        mono: ["Menlo, Monaco, 'Courier New', monospace", ...fontFamily.mono],
+        // The computer's own fonts, so that nothing has to be downloaded.
+        sans: fontFamily.sans,
+        mono: fontFamily.mono,
       },
       keyframes: {
         "accordion-down": {

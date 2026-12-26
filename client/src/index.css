@@ -14,45 +14,55 @@
     --popover: 0 0% 100%;
     --popover-foreground: 224 47% 11%;
 
-    --primary: 210 100% 45%;
+    --primary: 210 100% 40%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 220 14% 93%;
     --secondary-foreground: 224 47% 11%;
 
     --muted: 220 14% 93%;
-    --muted-foreground: 220 9% 46%;
+    --muted-foreground: 220 10% 40%;
 
     --accent: 220 14% 93%;
     --accent-foreground: 224 47% 11%;
 
-    --destructive: 0 72% 51%;
+    --destructive: 0 74% 44%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 142 71% 35%;
+    --success: 142 72% 27%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 32 95% 44%;
+    --warning: 28 95% 33%;
     --warning-foreground: 0 0% 100%;
 
-    --info: 199 89% 42%;
+    --info: 200 90% 32%;
     --info-foreground: 0 0% 100%;
 
     --border: 220 13% 88%;
     --input: 220 13% 88%;
-    --ring: 210 100% 45%;
+    --ring: 210 100% 40%;
 
     --radius: 0.5rem;
+
+    /* One colour per class or person, see lib/colors.ts */
+    --class-0: 217 78% 45%;
+    --class-1: 263 70% 50%;
+    --class-2: 163 94% 24%;
+    --class-3: 23 83% 31%;
+    --class-4: 0 74% 42%;
+    --class-5: 194 70% 27%;
+    --class-6: 243 55% 50%;
+    --class-7: 17 88% 33%;
   }
 
   .dark {
     --background: 224 71% 4%;
     --foreground: 213 31% 91%;
 
-    --card: 224 71% 4%;
+    --card: 224 45% 8%;
     --card-foreground: 213 31% 91%;
 
-    --popover: 224 71% 4%;
+    --popover: 224 45% 8%;
     --popover-foreground: 213 31% 91%;
 
     --primary: 210 100% 66%;
@@ -67,8 +77,8 @@
     --accent: 217.2 32.6% 17.5%;
     --accent-foreground: 210 40% 98%;
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 84% 68%;
+    --destructive-foreground: 0 75% 9%;
 
     --success: 142 65% 45%;
     --success-foreground: 144 61% 8%;
@@ -81,7 +91,17 @@
 
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 224 71% 4%;
+    --ring: 210 100% 66%;
+
+    /* One colour per class or person, see lib/colors.ts */
+    --class-0: 213 94% 68%;
+    --class-1: 255 92% 76%;
+    --class-2: 158 64% 52%;
+    --class-3: 43 96% 56%;
+    --class-4: 0 91% 71%;
+    --class-5: 188 86% 53%;
+    --class-6: 234 89% 74%;
+    --class-7: 27 96% 61%;
   }
 }
 
@@ -109,67 +129,22 @@
   }
   
   ::-webkit-scrollbar-track {
-    background: hsl(224, 71%, 4%, 0.2);
+    background: transparent;
   }
   
   ::-webkit-scrollbar-thumb {
-    background: hsl(217.2, 32.6%, 27.5%);
+    background: hsl(var(--muted-foreground) / 0.4);
     border-radius: 3px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: hsl(217.2, 32.6%, 37.5%);
+    background: hsl(var(--muted-foreground) / 0.6);
   }
 
   /* Monaco editor custom styles */
   .monaco-editor {
     padding: 8px 0;
   }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.3s ease-out forwards;
-}
-
-/* Resizable panels styling */
-.gutter {
-  background-color: hsl(217.2, 32.6%, 17.5%);
-  background-repeat: no-repeat;
-  background-position: 50%;
-}
-
-.gutter.gutter-horizontal {
-  cursor: col-resize;
-  width: 6px;
-  position: relative;
-}
-
-.gutter.gutter-horizontal::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 4px;
-  height: 20px;
-  background-color: hsl(217.2, 32.6%, 27.5%);
-  border-radius: 2px;
-}
-
-.resizable-panel {
-  overflow: hidden;
-  transition: width 0.1s ease;
 }
 
 /* Backdrop for viewing produced images -- makes transparent PNG regions visible. */

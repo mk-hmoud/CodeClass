@@ -11,6 +11,16 @@ import "monaco-editor/esm/vs/language/typescript/monaco.contribution";
 import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 
+import { editor } from "monaco-editor/esm/vs/editor/editor.api";
+import { DARK_THEME } from "./editorTheme";
+
+editor.defineTheme(DARK_THEME, {
+  base: "vs-dark",
+  inherit: true,
+  rules: [],
+  colors: { "editor.background": "#0b111e", "editorGutter.background": "#0b111e" },
+});
+
 self.MonacoEnvironment = {
   getWorker: (_, label) =>
     label === "typescript" || label === "javascript" ? new tsWorker() : new editorWorker(),

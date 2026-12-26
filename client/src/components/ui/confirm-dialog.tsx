@@ -17,6 +17,8 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   loading?: boolean;
+  /** Whether confirming takes something away, which makes the button red. */
+  destructive?: boolean;
 }
 
 const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
@@ -28,6 +30,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
   loading = false,
+  destructive = true,
 }) => {
   return (
     <Dialog open={open} onOpenChange={onCancel}>
@@ -42,7 +45,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           <Button variant="outline" onClick={onCancel} disabled={loading}>
             {cancelLabel}
           </Button>
-          <Button variant="destructive" onClick={onConfirm} disabled={loading}>
+          <Button variant={destructive ? "destructive" : "default"} onClick={onConfirm} disabled={loading}>
             {confirmLabel}
           </Button>
         </DialogFooter>

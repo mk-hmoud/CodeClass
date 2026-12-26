@@ -14,13 +14,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useQueryClient } from "@tanstack/react-query";
-import { GradedSubmission } from "@/types/Submission";
+import { FullSubmission, GradedSubmission } from "@/types/Submission";
 import { motion } from "framer-motion";
 import DeleteAssignmentDialog from "@/components/instructor/assignment/DeleteAssignmentDialog";
 import OverviewTab from "@/components/instructor/assignment/view/OverviewTab";
 import ProblemTab from "@/components/instructor/assignment/view/ProblemTab";
 import SubmissionsTab from "@/components/instructor/assignment/view/SubmissionsTab";
 import ExportTab from "@/components/instructor/assignment/view/ExportTab";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import LoadError from "@/components/LoadError";
 import Skeleton from "@/components/Skeleton";
 import { keys, useAssignment, useReload } from "@/hooks/queries";
@@ -36,12 +37,25 @@ const TABS = [
   { id: "export",      label: "Export" },
 ];
 
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+const whoSeesGrades = (submissions: FullSubmission[]): string => {
+  const students = new Set(submissions.map((s) => s.studentId)).size;
+  const ungraded = submissions.filter((s) => s.gradingStatus !== "graded").length;
+  return [
+    `${plural(students, "student")} will see their grades and feedback.`,
+    ungraded > 0 && `${plural(ungraded, "submission")} still ${ungraded === 1 ? "waits" : "wait"} for a grade; students will see it as soon as it is saved.`,
+    "This cannot be undone.",
+  ].filter(Boolean).join(" ");
+};
+
 const InstructorAssignment: React.FC = () => {
   const { assignmentId: assignmentParam, classroomId } = useParams<{ assignmentId: string; classroomId: string }>();
   const assignmentId = Number(assignmentParam);
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
   const [askDelete, setAskDelete] = useState(false);
+  const [askRelease, setAskRelease] = useState(false);
   const [releasingGrades, setReleasingGrades] = useState(false);
   const { data, error, refetch } = useAssignment(assignmentId);
   const reload = useReload();
@@ -63,6 +77,7 @@ const InstructorAssignment: React.FC = () => {
       await releaseGrades(assignmentId);
       await reload(keys.assignment(assignmentId));
       toast.success("Grades released to students");
+      setAskRelease(false);
     } catch (err) {
       toast.error(apiErrorMessage(err, "Failed to release grades"));
     } finally {
@@ -143,11 +158,10 @@ const InstructorAssignment: React.FC = () => {
                       variant="outline"
                       size="sm"
                       className="gap-1.5"
-                      disabled={releasingGrades}
-                      onClick={handleReleaseGrades}
+                      onClick={() => setAskRelease(true)}
                     >
                       <Megaphone size={14} />
-                      {releasingGrades ? "Releasing…" : "Release Grades"}
+                      Release Grades
                     </Button>
                   )}
                 <Button
@@ -219,6 +233,16 @@ const InstructorAssignment: React.FC = () => {
         </Tabs>
       </div>
 
+      <ConfirmDialog
+        open={askRelease}
+        title="Release grades?"
+        description={whoSeesGrades(submissions)}
+        confirmLabel={releasingGrades ? "Releasing…" : "Release grades"}
+        destructive={false}
+        loading={releasingGrades}
+        onCancel={() => { if (!releasingGrades) setAskRelease(false); }}
+        onConfirm={() => void handleReleaseGrades()}
+      />
       <DeleteAssignmentDialog
         assignment={askDelete ? assignment : null}
         submissionCount={submissions.length}

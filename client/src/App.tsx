@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { MotionConfig } from "framer-motion";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -6,12 +7,7 @@ import { createBrowserRouter, Route, RouterProvider, Routes } from "react-router
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/shared/Home";
 import Login from "./pages/shared/Login";
-
-import InstructorLayout from "./layouts/InstructorLayout";
-
-import StudentLayout from "./layouts/StudentLayout";
-
-import AdminLayout from "./layouts/AdminLayout";
+import AppLayout from "./components/AppLayout";
 import ForcePasswordChangeGate from "./components/ForcePasswordChangeGate";
 import ErrorBoundary from "./components/ErrorBoundary";
 import RequireRole from "./components/RequireRole";
@@ -60,13 +56,13 @@ const Pages = () => (
     <Route path="/maintenance" element={<MaintenancePage />} />
 
     {/* Admin Routes */}
-    <Route path="/admin" element={<RequireRole roles={["admin"]}><AdminLayout /></RequireRole>}>
+    <Route path="/admin" element={<RequireRole roles={["admin"]}><AppLayout /></RequireRole>}>
       <Route path="dashboard" element={<AdminDashboard />} />
       <Route path="users/create" element={<AdminCreateUser />} />
     </Route>
 
     {/* Instructor Routes */}
-    <Route path="/instructor" element={<RequireRole roles={["instructor", "admin"]}><InstructorLayout /></RequireRole>}>
+    <Route path="/instructor" element={<RequireRole roles={["instructor", "admin"]}><AppLayout /></RequireRole>}>
       <Route path="dashboard" element={<InstructorDashboard />} />
       <Route path="classrooms/:classroomId">
         <Route path="view" element={<InstructorClassroom />} />
@@ -100,7 +96,7 @@ const Pages = () => (
     </Route>
 
     {/* Student Routes */}
-    <Route path="/student" element={<RequireRole roles={["student"]}><StudentLayout /></RequireRole>}>
+    <Route path="/student" element={<RequireRole roles={["student"]}><AppLayout /></RequireRole>}>
       <Route path="dashboard" element={<StudentDashboard />} />
       <Route path="classrooms/:classroomId">
         <Route path="view" element={<StudentClassroom />} />
@@ -125,7 +121,7 @@ const Pages = () => (
         full-screen in preview mode (no student layout chrome). */}
     <Route
       path="/instructor/classrooms/:classroomId/assignments/:assignmentId/preview"
-      element={<RequireRole roles={["instructor", "admin"]}><StudentAssignment preview /></RequireRole>}
+      element={<RequireRole roles={["instructor", "admin"]}><main><StudentAssignment preview /></main></RequireRole>}
     />
     <Route
       path="/instructor/classrooms/:classroomId/assignments/:assignmentId/preview/solve"
@@ -144,10 +140,13 @@ const router = createBrowserRouter([{ path: "*", element: <Pages /> }]);
 const App = () => (
   <ThemeProvider>
   <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Sonner />
-      <RouterProvider router={router} />
-    </TooltipProvider>
+    {/* No movement for those who asked their computer for that. */}
+    <MotionConfig reducedMotion="user">
+      <TooltipProvider>
+        <Sonner />
+        <RouterProvider router={router} />
+      </TooltipProvider>
+    </MotionConfig>
   </QueryClientProvider>
   </ThemeProvider>
 );

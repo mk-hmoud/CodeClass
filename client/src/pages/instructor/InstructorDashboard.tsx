@@ -12,6 +12,7 @@ import { greeting } from "@/lib/dates";
 import { getCurrentUser } from "@/services/AuthService";
 import { useTab } from "@/hooks/useAddress";
 import LoadError from "@/components/LoadError";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 16 },
@@ -32,6 +33,7 @@ const StatPill = ({ icon: Icon, label, value, color }: { icon: LucideIcon; label
 );
 
 const InstructorDashboard = () => {
+  usePageTitle("Dashboard");
   const { data, isPending: isLoading, error, refetch } = useClassrooms();
   const classrooms = data ?? [];
   const loadFailed = !data && error !== null;
@@ -108,7 +110,7 @@ const InstructorDashboard = () => {
 
           <TabsContent value="classrooms" className="m-0">
             {loadFailed ? (
-              <LoadError what="your classrooms" error={error} onRetry={refetch} />
+              <LoadError what="your classes" error={error} onRetry={refetch} />
             ) : (
               <ClassroomsSection
                 classrooms={classrooms}

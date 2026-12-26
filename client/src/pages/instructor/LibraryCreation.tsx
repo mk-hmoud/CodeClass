@@ -23,6 +23,7 @@ import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { apiErrorMessage } from "@/lib/apiError";
 import AssignmentCodeEditor from "@/components/editors/AssignmentCodeEditor";
 import { createLibrary } from "@/services/LibraryService";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const formSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -32,6 +33,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 const LibraryCreation = () => {
+  usePageTitle("New code library");
   const navigate = useNavigate();
   const [contentByLanguage, setContentByLanguage] = useState<
     Record<string, string>

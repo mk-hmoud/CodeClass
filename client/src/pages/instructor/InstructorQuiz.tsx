@@ -36,13 +36,13 @@ const InstructorQuiz: React.FC = () => {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "submitted":
-        return <Badge className="bg-primary/15 text-primary border-primary/30 border text-[11px]">Submitted</Badge>;
+        return <Badge className="bg-primary/15 text-primary border-primary/30 border text-xs">Submitted</Badge>;
       case "graded":
-        return <Badge variant="success" className="text-[11px]">Graded</Badge>;
+        return <Badge variant="success" className="text-xs">Graded</Badge>;
       case "in_progress":
-        return <Badge variant="warning" className="text-[11px]">In Progress</Badge>;
+        return <Badge variant="warning" className="text-xs">In Progress</Badge>;
       default:
-        return <Badge variant="outline" className="text-[11px]">{status}</Badge>;
+        return <Badge variant="outline" className="text-xs">{status}</Badge>;
     }
   };
 

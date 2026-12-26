@@ -20,8 +20,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { apiErrorMessage } from "@/lib/apiError";
 import { keys, useLanguages } from "@/hooks/queries";
 import { useLeaveGuard } from "@/hooks/useLeaveGuard";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const CreateAssignmentPage: React.FC = () => {
+  usePageTitle("New assignment");
   const navigate = useNavigate();
   const location = useLocation();
   const client = useQueryClient();

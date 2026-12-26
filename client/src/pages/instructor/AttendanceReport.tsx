@@ -14,6 +14,7 @@ import LoadError from "@/components/LoadError";
 import { useAttendanceReport, useLabSessions } from "@/hooks/queries";
 import { formatDayTime } from "@/lib/dates";
 import { AttendanceReportRow } from "@/types/Attendance";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const statusBadge = (status: AttendanceReportRow["attendanceStatus"]) => {
   if (status === "present") {
@@ -29,6 +30,7 @@ const statusBadge = (status: AttendanceReportRow["attendanceStatus"]) => {
 };
 
 const AttendanceReport = () => {
+  usePageTitle("Attendance");
   const { classroomId, assignmentId } = useParams<{ classroomId: string; assignmentId: string }>();
   const navigate = useNavigate();
   const [sessionId, setSessionId] = useState<string>("");
@@ -64,14 +66,14 @@ const AttendanceReport = () => {
                 {(sessions.data ?? []).map((s) => (
                   <SelectItem key={s.sessionId} value={String(s.sessionId)}>
                     {s.sessionDate}
-                    {s.groupId ? "" : " (Whole Classroom)"}
+                    {s.groupId ? "" : " (Whole class)"}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           {sessions.data?.length === 0 && (
-            <p className="text-sm text-muted-foreground">No lab sessions recorded for this classroom yet.</p>
+            <p className="text-sm text-muted-foreground">No lab sessions recorded for this class yet.</p>
           )}
         </CardContent>
       </Card>

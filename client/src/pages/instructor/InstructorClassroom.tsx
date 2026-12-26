@@ -19,6 +19,7 @@ import { useClassroom } from "@/hooks/queries";
 import { useTab } from "@/hooks/useAddress";
 import { colorFor, tint } from "@/lib/colors";
 import { formatDay } from "@/lib/dates";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const InstructorClassroom = () => {
   const { classroomId: classroomParam } = useParams<{ classroomId: string }>();
@@ -26,6 +27,7 @@ const InstructorClassroom = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useTab(["assignments", ...(QUIZZES_ENABLED ? ["quizzes"] : []), "students", "groups", "attendance"]);
   const { data: classroom, error, refetch } = useClassroom(classroomId);
+  usePageTitle(classroom?.name);
   const [copied, setCopied] = useState(false);
 
   const copyCode = () => {
@@ -40,7 +42,7 @@ const InstructorClassroom = () => {
     return (
       <div className="max-w-6xl mx-auto w-full px-6 py-8 space-y-6">
         <BackButton onClick={() => navigate("/instructor/dashboard")}>Back to Dashboard</BackButton>
-        <LoadError what="this classroom" error={error} onRetry={refetch} />
+        <LoadError what="this class" error={error} onRetry={refetch} />
       </div>
     );
   }
@@ -136,7 +138,7 @@ const InstructorClassroom = () => {
               >
                 {tab.label}
                 {tab.count != null && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground data-[state=active]:bg-primary/15 data-[state=active]:text-primary">
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground data-[state=active]:bg-primary/15 data-[state=active]:text-primary">
                     {tab.count}
                   </span>
                 )}

@@ -8,6 +8,7 @@ import { useAssignment, useMyProgress } from "@/hooks/queries";
 import { useIsCompactLayout } from "@/hooks/use-media-query";
 import { apiErrorMessage } from "@/lib/apiError";
 import { Assignment } from "@/types/Assignment";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 /** The assignment with the chosen problem as its `problem`, which is what the
  *  editor works on. Unchanged when there is no such problem. */
@@ -34,6 +35,7 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
   // it has just loaded, or else waits for the current state.
   const [justLoaded] = useState(() => Date.now() - dataUpdatedAt < JUST_LOADED_MS);
   const assignment = data?.assignment;
+  usePageTitle(assignment?.title);
   const progress = useMyProgress(Number(assignmentId), !preview).data;
 
   // The editor fills the window; only its panels scroll.
@@ -72,7 +74,7 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
   }
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-background">
+    <main className="h-screen flex flex-col overflow-hidden bg-background">
       {isMulti && isCompact && (
         <ProblemRail
           problems={problems}
@@ -102,7 +104,7 @@ const CodeEditorPage = ({ preview = false }: { preview?: boolean } = {}) => {
           />
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

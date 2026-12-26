@@ -19,6 +19,7 @@ import { problemStatus } from "@/components/student/ProblemRail";
 import { formatScore, scoreColor, summarize } from "@/lib/scores";
 import { cn } from "@/lib/utils";
 import Markdown from "@/components/Markdown";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const splitList = (value?: string, delimiter = ";") =>
   value ? value.split(delimiter).map(s => s.trim()).filter(Boolean) : [];
@@ -30,6 +31,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
   const [activeTab, setActiveTab] = useState("description");
   const { data, error, refetch } = useAssignment(assignmentId, preview);
   const assignment = data?.assignment;
+  usePageTitle(assignment?.title);
   // An instructor who previews has no attempts and no progress.
   const remainingAttempts = useRemainingAttempts(assignmentId, !preview).data ?? null;
   const progress = useMyProgress(assignmentId, !preview).data;
@@ -248,7 +250,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                     <p className="text-muted-foreground mb-1.5">Tags</p>
                     <div className="flex flex-wrap gap-1">
                       {tagList.map((tag, i) => (
-                        <Badge key={i} variant="outline" className="text-[11px] border-info/30 text-info bg-info/10">{tag}</Badge>
+                        <Badge key={i} variant="outline" className="text-xs border-info/30 text-info bg-info/10">{tag}</Badge>
                       ))}
                     </div>
                   </div>
@@ -265,7 +267,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                         const raw = al.language.name.toLowerCase();
                         const label = LANGUAGE_LABELS[raw] ?? al.language.name;
                         return (
-                          <Badge key={i} variant="outline" className="text-[11px] border-success/30 text-success bg-success/10">
+                          <Badge key={i} variant="outline" className="text-xs border-success/30 text-success bg-success/10">
                             {label}
                           </Badge>
                         );

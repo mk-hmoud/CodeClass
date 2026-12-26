@@ -23,6 +23,7 @@ import { apiErrorMessage } from "@/lib/apiError";
 import LoadError from "@/components/LoadError";
 import { getCurrentUser } from "@/services/AuthService";
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 16 },
@@ -108,7 +109,7 @@ const ClassroomCard = ({ classroom, index }: { classroom: Classroom; index: numb
 
       {/* Footer */}
       <div className="px-5 py-3 border-t border-border bg-muted/20 flex items-center justify-between">
-        <span className="text-xs font-medium text-primary">Open classroom</span>
+        <span className="text-xs font-medium text-primary">Open class</span>
         <ChevronRight size={14} className="text-primary group-hover:translate-x-0.5 transition-transform" />
       </div>
     </motion.div>
@@ -117,6 +118,7 @@ const ClassroomCard = ({ classroom, index }: { classroom: Classroom; index: numb
 
 // ── Main component ────────────────────────────────────────────────────────────
 const StudentDashboard = () => {
+  usePageTitle("Dashboard");
   const { user } = getCurrentUser();
   const displayName = user?.first_name || user?.name?.split(' ')[0] || "there";
 
@@ -146,9 +148,9 @@ const StudentDashboard = () => {
       await joinClassroom(classCode.trim());
       load();
       setClassCode(""); setJoinOpen(false);
-      toast.success("Joined classroom!");
+      toast.success("You joined the class");
     } catch (e) {
-      toast.error(apiErrorMessage(e, "Failed to join classroom"));
+      toast.error(apiErrorMessage(e, "Failed to join the class"));
     } finally { setJoining(false); }
   };
 
@@ -173,8 +175,8 @@ const StudentDashboard = () => {
               <h1 className="text-3xl font-bold tracking-tight mb-2">{displayName}</h1>
               <p className="text-muted-foreground text-sm">
                 {!classroomsQuery.data ? null : totalPending > 0
-                  ? <>You have <span className="font-semibold text-foreground">{totalPending}</span> assignment{totalPending !== 1 ? "s" : ""} to do across <span className="font-semibold text-foreground">{classrooms.length}</span> classroom{classrooms.length !== 1 ? "s" : ""}.</>
-                  : <>All caught up! Enrolled in <span className="font-semibold text-foreground">{classrooms.length}</span> classroom{classrooms.length !== 1 ? "s" : ""}.</>
+                  ? <>You have <span className="font-semibold text-foreground">{totalPending}</span> assignment{totalPending !== 1 ? "s" : ""} to do across <span className="font-semibold text-foreground">{classrooms.length}</span> class{classrooms.length !== 1 ? "es" : ""}.</>
+                  : <>All caught up! Enrolled in <span className="font-semibold text-foreground">{classrooms.length}</span> class{classrooms.length !== 1 ? "es" : ""}.</>
                 }
               </p>
             </div>
@@ -190,11 +192,11 @@ const StudentDashboard = () => {
             <Dialog open={joinOpen} onOpenChange={setJoinOpen}>
               <DialogTrigger asChild>
                 <Button variant={classrooms.length > 0 ? "outline" : "default"} className="gap-2 shrink-0">
-                  <Plus size={16} /> Join Classroom
+                  <Plus size={16} /> Join class
                 </Button>
               </DialogTrigger>
               <DialogContent>
-                <DialogHeader><DialogTitle>Join a Classroom</DialogTitle></DialogHeader>
+                <DialogHeader><DialogTitle>Join a class</DialogTitle></DialogHeader>
                 <div className="py-4 space-y-2">
                   <Label htmlFor="code">Class Code</Label>
                   <Input id="code" value={classCode} onChange={(e) => setClassCode(e.target.value)}
@@ -218,7 +220,7 @@ const StudentDashboard = () => {
         {/* ── Stats row ────────────────────────────────────────────────── */}
         <motion.div initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.05 } } }}
           className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard icon={Layers} label="Classrooms" value={classrooms.length} color="hsl(var(--primary))" custom={0} />
+          <StatCard icon={Layers} label="Classes" value={classrooms.length} color="hsl(var(--primary))" custom={0} />
           <StatCard icon={AlertTriangle} label="To do" value={totalPending} color="hsl(var(--warning))" custom={1} />
           <StatCard icon={Clock} label="Due in 48 hours" value={deadlines.length} color="hsl(var(--destructive))" custom={2} />
           <StatCard icon={FileCode} label="Saved drafts" value={drafts.length} color="hsl(var(--info))" custom={3} />
@@ -230,7 +232,7 @@ const StudentDashboard = () => {
           {/* ── Classrooms ─────────────────────────────────────────────── */}
           <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-lg">My Classrooms</h2>
+              <h2 className="font-semibold text-lg">My classes</h2>
               <span className="text-xs text-muted-foreground">{classrooms.length} enrolled</span>
             </div>
 
@@ -241,16 +243,16 @@ const StudentDashboard = () => {
                 ))}
               </div>
             ) : !classroomsQuery.data ? (
-              <LoadError what="your classrooms" error={classroomsQuery.error} onRetry={load} />
+              <LoadError what="your classes" error={classroomsQuery.error} onRetry={load} />
             ) : classrooms.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-16 text-center">
                 <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mb-4">
                   <BookOpen size={24} className="text-muted-foreground" />
                 </div>
-                <p className="font-medium mb-1">No classrooms yet</p>
-                <p className="text-sm text-muted-foreground mb-4">Join your first classroom with a code from your instructor.</p>
+                <p className="font-medium mb-1">No classes yet</p>
+                <p className="text-sm text-muted-foreground mb-4">Join your first class with a code from your instructor.</p>
                 <Button onClick={() => setJoinOpen(true)} size="sm" className="gap-2">
-                  <Plus size={14} /> Join Classroom
+                  <Plus size={14} /> Join class
                 </Button>
               </div>
             ) : (

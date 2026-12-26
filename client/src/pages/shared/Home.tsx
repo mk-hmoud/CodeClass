@@ -4,11 +4,12 @@ import { motion } from "framer-motion";
 import Logo from "@/components/Logo";
 import LoginForm from "@/components/LoginForm";
 import ThemeToggle from "@/components/ThemeToggle";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const FEATURES = [
   { icon: Zap, label: "Multi-language code execution", desc: "Python, C++, and JavaScript, run in isolated sandboxes." },
   { icon: BarChart3, label: "Automated grading", desc: "Every submission is run against the test cases and scored automatically." },
-  { icon: Users, label: "Classroom management", desc: "Classrooms, assignments, and per-student tracking." },
+  { icon: Users, label: "Class management", desc: "Classes, assignments, and per-student tracking." },
 ];
 
 const CODE_LINES = [
@@ -22,6 +23,7 @@ const CODE_LINES = [
 ];
 
 const Home = () => {
+  usePageTitle();
   return (
     <main className="min-h-screen flex flex-col md:flex-row bg-background relative overflow-hidden">
       {/* Theme toggle */}
@@ -44,7 +46,7 @@ const Home = () => {
 
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
             <h1 className="text-3xl md:text-4xl font-bold tracking-tight mb-3 leading-tight">
-              Coding assignments, grading, and classroom management.
+              Coding assignments, grading, and class management.
             </h1>
             <p className="text-muted-foreground text-base mb-10 max-w-sm">
               A platform for instructors and students to manage coursework built around code.

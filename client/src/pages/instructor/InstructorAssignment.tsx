@@ -31,6 +31,7 @@ import { formatDateTime } from "@/lib/dates";
 import { releaseGrades } from "@/services/AssignmentService";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/apiError";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const TABS = [
   { id: "overview",    label: "Overview" },
@@ -61,6 +62,7 @@ const InstructorAssignment: React.FC = () => {
   const [askRelease, setAskRelease] = useState(false);
   const [releasingGrades, setReleasingGrades] = useState(false);
   const { data, error, refetch } = useAssignment(assignmentId);
+  usePageTitle(data?.assignment.title);
   const reload = useReload();
   const client = useQueryClient();
 

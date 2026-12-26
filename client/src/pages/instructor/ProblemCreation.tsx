@@ -29,6 +29,7 @@ import { apiErrorMessage } from "@/lib/apiError";
 import { appendRows, newRow, toTestCase } from "@/lib/testCaseRows";
 import { createProblem, GeneratedProblemDraft, NewProblem } from "@/services/ProblemService";
 import SystemsAuthoring, { SystemsAuthoringHandle } from "./SystemsAuthoring";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const formSchema = z.object({
   title: z.string().min(1, "Title is required"),
@@ -42,6 +43,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 const ProblemCreation = () => {
+  usePageTitle("New problem");
   const navigate = useNavigate();
   const aiEnabled = useAiEnabled();
   const [isSystems, setIsSystems] = useState(false);

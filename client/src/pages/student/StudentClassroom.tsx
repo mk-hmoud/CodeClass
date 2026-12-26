@@ -17,6 +17,7 @@ import { formatDayTime, hoursUntil } from "@/lib/dates";
 import { Assignment } from "@/types/Assignment";
 import { QuizListItem } from "@/types/Quiz";
 import { toast } from "sonner";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 type Filter = "all" | "completed" | "pending";
 
@@ -60,13 +61,13 @@ const AssignmentCard = ({
   const statusBadge = completed ? (
     <Badge variant="outline" className="text-xs">Submitted</Badge>
   ) : inProgress ? (
-    <Badge className="bg-primary/10 text-primary border-primary/20 border text-[11px]">{solved} of {problemCount} submitted</Badge>
+    <Badge className="bg-primary/10 text-primary border-primary/20 border text-xs">{solved} of {problemCount} submitted</Badge>
   ) : expired ? (
-    <Badge className="bg-destructive/15 text-destructive border-destructive/30 border text-[11px]">Past due</Badge>
+    <Badge className="bg-destructive/15 text-destructive border-destructive/30 border text-xs">Past due</Badge>
   ) : urgent ? (
-    <Badge variant="warning" className="text-[11px]">Due soon</Badge>
+    <Badge variant="warning" className="text-xs">Due soon</Badge>
   ) : (
-    <Badge className="bg-primary/10 text-primary border-primary/20 border text-[11px]">To do</Badge>
+    <Badge className="bg-primary/10 text-primary border-primary/20 border text-xs">To do</Badge>
   );
 
   const buttonLabel = completed
@@ -181,8 +182,8 @@ const QuizCard = ({
             <Zap size={14} className="text-info shrink-0" />
             <h3 className="font-medium text-sm">{quiz.title}</h3>
           </div>
-          {done && <Badge variant="success" className="text-[11px]">Done</Badge>}
-          {inProgress && <Badge variant="warning" className="text-[11px]">In Progress</Badge>}
+          {done && <Badge variant="success" className="text-xs">Done</Badge>}
+          {inProgress && <Badge variant="warning" className="text-xs">In Progress</Badge>}
         </div>
         <div className="flex items-center gap-4 text-xs text-muted-foreground mb-3">
           <span><span className="font-semibold text-foreground">{quiz.problemCount}</span> problems</span>
@@ -214,6 +215,7 @@ const StudentClassroom: React.FC = () => {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>("all");
   const { data: classroom, error, refetch } = useClassroom(classroomId);
+  usePageTitle(classroom?.name);
   const quizzes = useOpenQuizzes(classroomId);
 
   const filtered = useMemo(() => {
@@ -227,7 +229,7 @@ const StudentClassroom: React.FC = () => {
     return (
       <div className="max-w-6xl mx-auto w-full px-6 py-8 space-y-6">
         <BackButton onClick={() => navigate("/student/dashboard")}>Back to dashboard</BackButton>
-        <LoadError what="this classroom" error={error} onRetry={refetch} />
+        <LoadError what="this class" error={error} onRetry={refetch} />
       </div>
     );
   }
@@ -307,7 +309,7 @@ const StudentClassroom: React.FC = () => {
                   <Icon size={15} style={{ color }} />
                 </div>
                 <div>
-                  <p className="text-[11px] text-muted-foreground">{label}</p>
+                  <p className="text-xs text-muted-foreground">{label}</p>
                   <p className="text-lg font-bold leading-tight">{value}</p>
                 </div>
               </div>
@@ -376,7 +378,7 @@ const StudentClassroom: React.FC = () => {
                 >
                   {f.label}
                   <span className={cn(
-                    "text-[10px] px-1.5 py-0.5 rounded-full",
+                    "text-xs px-1.5 py-0.5 rounded-full",
                     filter === f.id ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
                   )}>
                     {f.count}

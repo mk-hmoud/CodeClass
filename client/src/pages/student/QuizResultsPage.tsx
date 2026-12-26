@@ -168,7 +168,7 @@ const QuizResultsPage: React.FC = () => {
                     {!notAttempted && (
                       <Badge
                         variant="outline"
-                        className={cn("text-[11px] mt-1 border",
+                        className={cn("text-xs mt-1 border",
                           allPassed
                             ? "text-success border-success/30 bg-success/8"
                             : "text-warning border-warning/30 bg-warning/8"

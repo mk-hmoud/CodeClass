@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import Logo from "./Logo";
+import { dashboardPathForRole } from "@/lib/authToken";
 import { logout, isAuthenticated, getCurrentUser } from "@/services/AuthService";
 import { useTheme } from "@/contexts/ThemeContext";
 
@@ -25,11 +26,7 @@ const Navbar = () => {
   const displayName = user?.first_name || user?.name || user?.email?.split('@')[0] || "User";
   const initial = displayName.charAt(0).toUpperCase();
 
-  const dashboardPath = isAdminPath
-    ? "/admin/dashboard"
-    : isInstructorPath
-    ? "/instructor/dashboard"
-    : "/student/dashboard";
+  const dashboardPath = dashboardPathForRole(user?.role);
 
   const handleLogout = () => {
     logout();
@@ -50,7 +47,7 @@ const Navbar = () => {
             variant="ghost"
             size="icon"
             onClick={toggleTheme}
-            aria-label="Toggle theme"
+            aria-label={theme === "dark" ? "Use the light theme" : "Use the dark theme"}
             className="h-8 w-8"
           >
             {theme === "dark"
@@ -60,14 +57,12 @@ const Navbar = () => {
 
           {!loggedIn ? (
             <div className="flex items-center gap-2 ml-1">
-              <Link to="/login">
-                <Button variant="ghost" size="sm">Log in</Button>
-              </Link>
+              <Button asChild variant="ghost" size="sm"><Link to="/login">Log in</Link></Button>
             </div>
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 ml-1 rounded-lg px-2 py-1.5 hover:bg-muted transition-colors">
+                <button aria-label={`Menu of ${displayName}`} className="flex items-center gap-2 ml-1 rounded-lg px-2 py-1.5 hover:bg-muted transition-colors">
                   <div className="w-7 h-7 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center">
                     <span className="text-xs font-semibold text-primary">{initial}</span>
                   </div>

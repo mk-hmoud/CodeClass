@@ -21,6 +21,7 @@ import AssignmentCodeEditor from "@/components/editors/AssignmentCodeEditor";
 import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { apiErrorMessage } from "@/lib/apiError";
 import { createSchemaLibrary } from "@/services/SchemaLibraryService";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const formSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -31,6 +32,7 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 const SchemaLibraryCreation = () => {
+  usePageTitle("New schema library");
   const navigate = useNavigate();
 
   const form = useForm<FormValues>({

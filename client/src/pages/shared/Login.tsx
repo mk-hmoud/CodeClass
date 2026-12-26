@@ -6,8 +6,10 @@ import Logo from "@/components/Logo";
 import LoginForm from "@/components/LoginForm";
 import ThemeToggle from "@/components/ThemeToggle";
 import { SESSION_ENDED_KEY } from "@/services/APIclient";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const Login = () => {
+  usePageTitle("Sign in");
   const [sessionEnded] = useState(() => sessionStorage.getItem(SESSION_ENDED_KEY) === "1");
   useEffect(() => sessionStorage.removeItem(SESSION_ENDED_KEY), []);
 

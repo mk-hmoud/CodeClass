@@ -13,15 +13,15 @@ interface Props {
 
 /** The frame around each tab of the admin page. */
 const AdminPanel = ({ icon: Icon, title, description, loading, empty, children }: Props) => (
-  <Card className="h-[600px] flex flex-col">
-    <CardHeader className="shrink-0">
+  <Card>
+    <CardHeader>
       <div className="flex items-center gap-2">
         <Icon className="text-primary" />
         <CardTitle>{title}</CardTitle>
       </div>
       <CardDescription>{description}</CardDescription>
     </CardHeader>
-    <CardContent className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+    <CardContent>
       {loading ? (
         <div className="flex justify-center p-8">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -37,7 +37,7 @@ const AdminPanel = ({ icon: Icon, title, description, loading, empty, children }
 
 /** The table inside a panel; the last column holds the buttons. */
 export const AdminTable = ({ columns, children }: { columns: string[]; children: React.ReactNode }) => (
-  <div className="rounded-md border overflow-x-auto">
+  <div role="region" aria-label="Table" tabIndex={0} className="rounded-md border overflow-x-auto">
     <table className="w-full text-sm text-left">
       <thead className="bg-muted/50 text-muted-foreground">
         <tr>

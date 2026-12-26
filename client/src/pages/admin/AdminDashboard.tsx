@@ -17,8 +17,10 @@ import { apiErrorMessage } from "@/lib/apiError";
 import { localDateIso } from "@/lib/localDate";
 import { credentialsCsv, downloadCsv, RosterRow } from "@/lib/roster";
 import { adminBulkCreateUsers, adminResetStudentPasswords, StudentCredential } from "@/services/AdminService";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const AdminDashboard: React.FC = () => {
+  usePageTitle("Admin");
   const usersQuery = useAllUsers();
   const classroomsQuery = useAllClassrooms();
   const countsQuery = usePlatformCounts();

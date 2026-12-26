@@ -15,8 +15,10 @@ import { PASSWORD_REQS, passwordMeetsAllRules } from "@/lib/passwordRules";
 import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/apiError";
 import { motion } from "framer-motion";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const Profile = () => {
+  usePageTitle("Profile");
   const navigate = useNavigate();
   const { user } = getCurrentUser();
 
@@ -70,7 +72,7 @@ const Profile = () => {
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Navbar />
 
-      <div className="flex-grow p-6 max-w-2xl mx-auto w-full">
+      <main className="flex-grow p-6 max-w-2xl mx-auto w-full">
         <BackButton onClick={() => navigate(-1)} className="mb-8">
           Back
         </BackButton>
@@ -181,7 +183,7 @@ const Profile = () => {
             </form>
           </div>
         </motion.div>
-      </div>
+      </main>
     </div>
   );
 };

@@ -108,7 +108,7 @@ const ResultsPanel = ({ judge, tab, onTabChange, testCases, activeId, onSelect, 
             <TabsTrigger value="run" className="h-7 px-2.5 text-xs data-[state=active]:bg-muted data-[state=active]:text-foreground rounded">
               <Play size={11} className="mr-1" />Run result
               {runVerdict.status === "completed" && (
-                <span className={cn("ml-1 text-[10px] font-bold", runPassed === runVerdict.metrics?.totalTests ? "text-success" : "text-destructive")}>
+                <span className={cn("ml-1 text-xs font-bold", runPassed === runVerdict.metrics?.totalTests ? "text-success" : "text-destructive")}>
                   {runPassed}/{runVerdict.metrics?.totalTests}
                 </span>
               )}
@@ -121,13 +121,13 @@ const ResultsPanel = ({ judge, tab, onTabChange, testCases, activeId, onSelect, 
 
         {tab === "cases" && testResults.length > 0 && (
           <Badge variant={allPassed ? "outline" : "secondary"}
-            className={cn("text-[10px] h-5 px-1.5", allPassed && "border-success/50 text-success bg-success/10")}>
+            className={cn("text-xs h-5 px-1.5", allPassed && "border-success/50 text-success bg-success/10")}>
             {passed}/{totalTests}
           </Badge>
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3">
+      <div role="region" aria-label="Results" tabIndex={0} className="flex-1 overflow-y-auto p-3">
         {renderBody()}
       </div>
       <ImageLightbox image={enlarged} onClose={() => setEnlarged(null)} />

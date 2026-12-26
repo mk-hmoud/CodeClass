@@ -12,8 +12,10 @@ import { cn } from "@/lib/utils";
 import { adminCreateUser } from "@/services/AdminService";
 import { apiErrorMessage } from "@/lib/apiError";
 import { generatePassword, PASSWORD_REQS } from "@/lib/passwordRules";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const AdminCreateUser: React.FC = () => {
+  usePageTitle("Create user");
   const navigate = useNavigate();
 
   const [name, setName] = useState("");

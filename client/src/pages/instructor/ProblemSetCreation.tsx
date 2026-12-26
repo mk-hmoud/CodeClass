@@ -9,9 +9,11 @@ import ReviewSet, { SavedProblem } from "@/components/instructor/problemSet/Revi
 import SavedSet from "@/components/instructor/problemSet/SavedSet";
 import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { cn } from "@/lib/utils";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 /** From a theme or a file to a set of problems: get them, review them, saved. */
 const ProblemSetCreation: React.FC = () => {
+  usePageTitle("Draft a problem set");
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 

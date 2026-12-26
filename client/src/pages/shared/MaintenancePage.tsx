@@ -1,8 +1,10 @@
 import { Wrench, RotateCcw } from "lucide-react";
 import { getCurrentUser } from "@/services/AuthService";
 import { dashboardPathForRole } from "@/lib/authToken";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const MaintenancePage = () => {
+  usePageTitle("Maintenance");
   const handleTryAgain = () => {
     // Reloading /maintenance itself would just show this same static page again
     // regardless of whether maintenance is actually off now. Navigate back into
@@ -13,7 +15,7 @@ const MaintenancePage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6">
+    <main className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6">
       <div className="text-center max-w-md">
         <div className="flex items-center justify-center gap-2 mb-8 opacity-20">
           <Wrench size={40} className="text-primary" />
@@ -31,7 +33,7 @@ const MaintenancePage = () => {
           Try again
         </button>
       </div>
-    </div>
+    </main>
   );
 };
 

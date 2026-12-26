@@ -24,6 +24,7 @@ export const keys = {
   labSessions: (classroomId: number) => ["classrooms", classroomId, "labSessions"],
   assignment: (assignmentId: number) => ["assignments", assignmentId],
   assignmentDetails: (assignmentId: number, preview = false) => ["assignments", assignmentId, preview ? "preview" : "details"],
+  attempts: (assignmentId: number) => ["assignments", assignmentId, "attempts"],
   progress: (assignmentId: number) => ["assignments", assignmentId, "progress"],
   deadlines: ["deadlines"],
   problems: ["problems"],
@@ -104,10 +105,11 @@ export const useMyProgress = (assignmentId: number, enabled: boolean) =>
     enabled,
   });
 
-export const useRemainingAttempts = (assignmentId: number, enabled: boolean) =>
+/** null means unlimited. Without a problem: as the server counts the whole assignment. */
+export const useRemainingAttempts = (assignmentId: number, enabled: boolean, problemId?: number) =>
   useQuery({
-    queryKey: [...keys.assignment(assignmentId), "attempts"],
-    queryFn: () => assignments.getRemainingAttempts(assignmentId),
+    queryKey: [...keys.attempts(assignmentId), problemId ?? "whole"],
+    queryFn: () => assignments.getRemainingAttempts(assignmentId, problemId),
     enabled,
   });
 

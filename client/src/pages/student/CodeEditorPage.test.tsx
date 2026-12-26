@@ -391,6 +391,7 @@ describe("a problem with several files", () => {
 
   it("runs, saves and hands in the files the student can change", async () => {
     await open();
+    expect(screen.getByText("1 2")).toBeInTheDocument(); // The first case shows before any run.
     type("int main(){}");
     const files = [{ path: "main.c", content: "int main(){}" }];
     press("Run");

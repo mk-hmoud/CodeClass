@@ -5,7 +5,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";
 import { ProblemFile } from "@/types/Problem";
 
-export interface SystemsEditorPaneHandle {
+export interface SystemsPaneHandle {
   getFiles: () => { path: string; content: string }[];
   /** Puts the open file back to its starter text (undo brings the edit back). */
   resetActiveFile: () => void;
@@ -28,7 +28,7 @@ const langFor = (path: string): string => {
 /** The editor body for systems problems: a file-tab strip + a multi-file Monaco
  *  (read-only files locked). Exposes the student's edited files. Rendered inside
  *  the standard editor layout, so it carries no toolbar/results of its own. */
-const SystemsEditorPane = forwardRef<SystemsEditorPaneHandle, Props>(
+const SystemsPane = forwardRef<SystemsPaneHandle, Props>(
   ({ files, initialFiles, onChange }, ref) => {
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
@@ -118,5 +118,5 @@ const SystemsEditorPane = forwardRef<SystemsEditorPaneHandle, Props>(
     );
   }
 );
-SystemsEditorPane.displayName = "SystemsEditorPane";
-export default SystemsEditorPane;
+SystemsPane.displayName = "SystemsPane";
+export default SystemsPane;

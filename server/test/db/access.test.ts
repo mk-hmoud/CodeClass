@@ -286,12 +286,11 @@ describe('private tests never reach a student', () => {
   };
 
   it('in the classroom view', async () => {
-    const { f, pub1, pub2, student } = await setup();
+    const { f, student } = await setup();
     const res = await call('GET', `/api/classrooms/${f.classroomId}`, student);
     expect(res.status).toBe(200);
     expectNothingHidden(res.text);
-    const ids = res.json().data.assignments[0].problem.testCases.map((t: any) => t.testCaseId);
-    expect(ids.sort()).toEqual([pub1, pub2].sort());
+    expect(res.json().data.assignments[0].problem).not.toHaveProperty('testCases');
   });
 
   it('in the assignment view', async () => {

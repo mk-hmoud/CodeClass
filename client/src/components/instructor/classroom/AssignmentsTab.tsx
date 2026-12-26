@@ -109,7 +109,7 @@ const AssignmentsTab: React.FC<Props> = ({ classroom }) => {
   return (
     <div className="space-y-5">
       {/* Header row */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <h2 className="font-semibold text-lg">Assignments</h2>
           <div className="flex items-center gap-1.5 text-xs">

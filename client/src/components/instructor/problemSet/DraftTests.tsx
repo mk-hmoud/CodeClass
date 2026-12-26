@@ -24,7 +24,7 @@ const DraftTests = ({ tests, isSql, onChange }: Props) => {
           <Plus size={14} /> Add test
         </Button>
       </div>
-      <p className="text-[11px] text-muted-foreground mb-2">
+      <p className="text-xs text-muted-foreground mb-2">
         AI-written expected outputs can be wrong — check each before saving.
       </p>
       <div className="space-y-3">

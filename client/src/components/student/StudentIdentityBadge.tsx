@@ -25,13 +25,13 @@ const StudentIdentityBadge: React.FC<{ className?: string }> = ({ className = ""
       className={cn("flex items-center gap-2 pl-3 ml-1 border-l border-border", className)}
       title={name ? `${name}${studentNumber ? ` · ${studentNumber}` : ""}` : studentNumber}
     >
-      <div className="w-7 h-7 rounded-full bg-primary/10 text-primary text-[10px] font-bold flex items-center justify-center shrink-0">
+      <div className="w-7 h-7 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center shrink-0">
         {initialsOf(user.first_name, user.last_name)}
       </div>
       <div className="leading-tight min-w-0 text-right">
         <div className="text-xs font-medium truncate max-w-[160px]">{name || studentNumber}</div>
         {studentNumber && (
-          <div className="text-[10px] text-muted-foreground font-mono truncate">{studentNumber}</div>
+          <div className="text-xs text-muted-foreground font-mono truncate">{studentNumber}</div>
         )}
       </div>
     </div>

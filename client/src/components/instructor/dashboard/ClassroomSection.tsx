@@ -196,7 +196,7 @@ const ClassroomsSection = ({ classrooms, isLoading }: ClassroomsSectionProps) =>
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleCreate = async () => {
-    if (!newName.trim()) { toast.error("Enter a classroom name"); return; }
+    if (!newName.trim()) { toast.error("Enter a class name"); return; }
     setIsSubmitting(true);
     try {
       await createClassroom({ name: newName });
@@ -205,7 +205,7 @@ const ClassroomsSection = ({ classrooms, isLoading }: ClassroomsSectionProps) =>
       setCreateOpen(false);
       toast.success(`"${newName}" created`);
     } catch (error) {
-      toast.error(apiErrorMessage(error, "Failed to create classroom"));
+      toast.error(apiErrorMessage(error, "Failed to create the class"));
     } finally {
       setIsSubmitting(false);
     }
@@ -221,7 +221,7 @@ const ClassroomsSection = ({ classrooms, isLoading }: ClassroomsSectionProps) =>
       setDeleteDialogOpen(false);
       setSelectedClassroom(null);
     } catch (error) {
-      toast.error(apiErrorMessage(error, "Failed to delete classroom"));
+      toast.error(apiErrorMessage(error, "Failed to delete the class"));
     } finally {
       setIsSubmitting(false);
     }
@@ -233,7 +233,7 @@ const ClassroomsSection = ({ classrooms, isLoading }: ClassroomsSectionProps) =>
       await reload(keys.classrooms);
       toast.success(`"${classroom.name}" ${newStatus === "archived" ? "archived" : "restored"}`);
     } catch (error) {
-      toast.error(apiErrorMessage(error, "Unable to update classroom status"));
+      toast.error(apiErrorMessage(error, "Could not archive or restore the class"));
     }
   };
 
@@ -254,7 +254,7 @@ const ClassroomsSection = ({ classrooms, isLoading }: ClassroomsSectionProps) =>
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-2">
           <LayoutGrid size={18} className="text-muted-foreground" />
-          <h2 className="font-semibold text-lg">Classrooms</h2>
+          <h2 className="font-semibold text-lg">Classes</h2>
           <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
             {classrooms.length}
           </span>
@@ -263,15 +263,15 @@ const ClassroomsSection = ({ classrooms, isLoading }: ClassroomsSectionProps) =>
           <DialogTrigger asChild>
             <Button size="sm" className="gap-1.5">
               <Plus size={15} />
-              New Classroom
+              New class
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Create Classroom</DialogTitle>
+              <DialogTitle>Create class</DialogTitle>
             </DialogHeader>
             <div className="py-4">
-              <Label htmlFor="cn">Classroom Name</Label>
+              <Label htmlFor="cn">Class name</Label>
               <Input
                 id="cn"
                 value={newName}
@@ -343,18 +343,18 @@ const ClassroomsSection = ({ classrooms, isLoading }: ClassroomsSectionProps) =>
           </div>
           {searchQuery ? (
             <>
-              <p className="text-muted-foreground mb-4">No classrooms match "{searchQuery}"</p>
+              <p className="text-muted-foreground mb-4">No classes match "{searchQuery}"</p>
               <Button variant="outline" size="sm" onClick={() => setSearchQuery("")}>Clear search</Button>
             </>
           ) : activeTab === "archived" ? (
-            <p className="text-muted-foreground">No archived classrooms</p>
+            <p className="text-muted-foreground">No archived classes</p>
           ) : (
             <>
-              <p className="font-medium mb-1">No classrooms yet</p>
-              <p className="text-sm text-muted-foreground mb-5">Create your first classroom to start teaching.</p>
+              <p className="font-medium mb-1">No classes yet</p>
+              <p className="text-sm text-muted-foreground mb-5">Create your first class to start teaching.</p>
               <Button size="sm" onClick={() => setCreateOpen(true)}>
                 <Plus size={15} className="mr-1.5" />
-                Create Classroom
+                Create class
               </Button>
             </>
           )}
@@ -365,7 +365,7 @@ const ClassroomsSection = ({ classrooms, isLoading }: ClassroomsSectionProps) =>
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Classroom</DialogTitle>
+            <DialogTitle>Delete class</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <p>Are you sure you want to delete <strong>"{selectedClassroom?.name}"</strong>?</p>

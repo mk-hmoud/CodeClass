@@ -30,7 +30,7 @@ describe('a route that fails', () => {
     const error = new Error('relation "x" does not exist');
     const res = await failWith(error);
     expect(res.status).toBe(500);
-    expect(res.body).toMatchObject({ message: 'Failed to fetch classrooms', requestId: expect.any(String) });
+    expect(res.body).toMatchObject({ message: 'Failed to fetch your classes', requestId: expect.any(String) });
     expect(JSON.stringify(res.body)).not.toContain('relation');
     expect(res.causes).toEqual([error]);
   });

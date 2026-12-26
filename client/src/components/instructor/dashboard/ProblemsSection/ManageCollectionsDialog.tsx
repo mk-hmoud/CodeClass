@@ -100,7 +100,7 @@ const ManageCollectionsDialog: React.FC<Props> = ({
             ))
           )}
         </div>
-        <p className="text-[11px] text-muted-foreground">Deleting a collection keeps its problems — it only removes the grouping.</p>
+        <p className="text-xs text-muted-foreground">Deleting a collection keeps its problems — it only removes the grouping.</p>
       </DialogContent>
     </Dialog>
   );

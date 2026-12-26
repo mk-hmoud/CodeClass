@@ -141,7 +141,7 @@ const ReviewSet = ({ drafts, setDrafts, kind, outputType, request, savedCount, o
       <div className="flex items-center justify-between mb-4">
         <div className="text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">{drafts.length}</span> problem{drafts.length === 1 ? "" : "s"} drafted ·{" "}
-          <Badge variant="outline" className="text-[11px] gap-1">
+          <Badge variant="outline" className="text-xs gap-1">
             {kind === "systems" ? <><Terminal size={10} />systems</> : <><FileCode2 size={10} />standard</>}
           </Badge>
         </div>
@@ -167,11 +167,11 @@ const ReviewSet = ({ drafts, setDrafts, kind, outputType, request, savedCount, o
                     d.id === selected?.id ? "bg-primary/10" : "hover:bg-muted"
                   )}
                 >
-                  <span className="text-[11px] font-semibold text-muted-foreground mt-0.5">{i + 1}.</span>
+                  <span className="text-xs font-semibold text-muted-foreground mt-0.5">{i + 1}.</span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-medium truncate">{d.title || "Untitled"}</span>
                     {kind === "standard" && (
-                      <span className="block text-[11px] text-muted-foreground mt-0.5">{d.testCases.length} tests</span>
+                      <span className="block text-xs text-muted-foreground mt-0.5">{d.testCases.length} tests</span>
                     )}
                   </span>
                 </button>

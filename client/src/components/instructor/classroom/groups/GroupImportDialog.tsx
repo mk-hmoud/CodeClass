@@ -75,9 +75,9 @@ const GroupImportDialog = ({ classroomId, plan, onClose, onImported }: Props) =>
                     <span className="flex items-center gap-2">
                       Group-{b.groupNumber}
                       {isNew ? (
-                        <span className="text-[10px] uppercase tracking-wide bg-primary/15 text-primary px-1.5 py-0.5 rounded">new</span>
+                        <span className="text-xs uppercase tracking-wide bg-primary/15 text-primary px-1.5 py-0.5 rounded">new</span>
                       ) : (
-                        <span className="text-[10px] uppercase tracking-wide bg-muted text-muted-foreground px-1.5 py-0.5 rounded">existing</span>
+                        <span className="text-xs uppercase tracking-wide bg-muted text-muted-foreground px-1.5 py-0.5 rounded">existing</span>
                       )}
                     </span>
                     <span className="text-muted-foreground">{b.studentIds.length} students</span>
@@ -89,8 +89,8 @@ const GroupImportDialog = ({ classroomId, plan, onClose, onImported }: Props) =>
             {(plan.unknown > 0 || plan.skipped > 0) && (
               <p className="text-xs text-muted-foreground">
                 {[
-                  plan.unknown > 0 ? `${plan.unknown} row(s) skipped — not enrolled in this classroom` : null,
-                  plan.skipped > 0 ? `${plan.skipped} row(s) had no lab_group value` : null,
+                  plan.unknown > 0 ? `${plan.unknown} row${plan.unknown === 1 ? "" : "s"} skipped — not in this class` : null,
+                  plan.skipped > 0 ? `${plan.skipped} row${plan.skipped === 1 ? "" : "s"} had no lab_group value` : null,
                 ].filter(Boolean).join(" · ")}
               </p>
             )}

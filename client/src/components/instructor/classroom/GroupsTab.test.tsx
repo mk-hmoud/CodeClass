@@ -83,7 +83,7 @@ it("shows what a CSV will do before doing it", async () => {
   fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File([csv], "r.csv")] } });
   const preview = await dialog();
   expect(preview.getByText("1 new")).toBeInTheDocument();
-  expect(preview.getByText("1 row(s) skipped — not enrolled in this classroom · 1 row(s) had no lab_group value")).toBeInTheDocument();
+  expect(preview.getByText("1 row skipped — not in this class · 1 row had no lab_group value")).toBeInTheDocument();
   expect(groups.importGroupRosters).not.toHaveBeenCalled();
   fireEvent.click(preview.getByRole("button", { name: "Import" }));
   await waitFor(() => expect(groups.importGroupRosters).toHaveBeenCalledWith(4, [

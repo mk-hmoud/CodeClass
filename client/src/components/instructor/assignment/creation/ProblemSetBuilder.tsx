@@ -218,8 +218,8 @@ const ProblemSetBuilder: React.FC<Props> = ({ value, onChange, languages, hasGro
                       <span className="flex-1 min-w-0">
                         <span className="flex items-center gap-2">
                           <span className="font-medium truncate">{p.title}</span>
-                          {isSystems(p) && <Badge variant="outline" className="text-[10px] shrink-0">systems</Badge>}
-                          {already && <span className="text-[10px] text-muted-foreground shrink-0">added</span>}
+                          {isSystems(p) && <Badge variant="outline" className="text-xs shrink-0">systems</Badge>}
+                          {already && <span className="text-xs text-muted-foreground shrink-0">added</span>}
                         </span>
                         {p.description && (
                           <span className="block text-xs text-muted-foreground truncate mt-0.5">{p.description}</span>
@@ -290,11 +290,11 @@ const ProblemRow: React.FC<RowProps> = ({
         <div className="flex-1 min-w-0">
           <div className="text-sm font-medium truncate">{item.problem.title}</div>
           <div className="flex items-center gap-2 mt-1.5">
-            <Badge variant="outline" className="text-[10px]">
+            <Badge variant="outline" className="text-xs">
               {systems ? <><Terminal size={10} className="mr-1" />systems</> : <><FileCode2 size={10} className="mr-1" />standard</>}
             </Badge>
             {!systems && item.languages.length > 0 && (
-              <span className="text-[10px] text-muted-foreground truncate">
+              <span className="text-xs text-muted-foreground truncate">
                 {item.languages.map((l) => LANGUAGE_LABELS[l] ?? l).join(", ")}
               </span>
             )}
@@ -384,7 +384,7 @@ const ProblemRow: React.FC<RowProps> = ({
                     )}
                   </p>
                   {libraries.length === 0 ? (
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       No libraries yet — create one from the instructor dashboard's
                       "Libraries" tab.
                     </p>
@@ -415,7 +415,7 @@ const ProblemRow: React.FC<RowProps> = ({
                       })}
                     </div>
                   )}
-                  <p className="text-[11px] text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     Optional helper code available to this problem's submissions when
                     grading. Pick several — their code is concatenated in the order
                     you select them.
@@ -429,12 +429,12 @@ const ProblemRow: React.FC<RowProps> = ({
                 <div className="flex items-center gap-1.5 text-xs font-medium mb-1">
                   <Users size={12} /> Test-case overrides for the selected group
                 </div>
-                <p className="text-[11px] text-muted-foreground mb-2">Leave a field blank to keep the problem's original value.</p>
+                <p className="text-xs text-muted-foreground mb-2">Leave a field blank to keep the problem's original value.</p>
                 <div className="space-y-2">
                   {item.problem.testCases!.map((tc) => (
                     <div key={tc.testCaseId} className="rounded-md border border-border p-2 grid grid-cols-1 md:grid-cols-2 gap-2">
                       <div>
-                        <label className="text-[11px] text-muted-foreground">Input (original: {tc.input || "(none)"})</label>
+                        <label className="text-xs text-muted-foreground">Input (original: {tc.input || "(none)"})</label>
                         <Textarea
                           className="mt-1 min-h-[52px] text-xs"
                           aria-label={`Input instead of ${tc.input || "none"}`}
@@ -444,7 +444,7 @@ const ProblemRow: React.FC<RowProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] text-muted-foreground">Expected (original: {tc.expectedOutput ?? ""})</label>
+                        <label className="text-xs text-muted-foreground">Expected (original: {tc.expectedOutput ?? ""})</label>
                         <Textarea
                           className="mt-1 min-h-[52px] text-xs"
                           aria-label={`Expected output instead of ${tc.expectedOutput ?? "none"}`}

@@ -103,7 +103,7 @@ const MarkdownEditor: React.FC<Props> = ({
               {uploading ? "Uploading…" : "Image"}
             </button>
           )}
-          <span className="text-[11px] text-muted-foreground pr-1">Markdown &amp; $math$</span>
+          <span className="text-xs text-muted-foreground pr-1">Markdown &amp; $math$</span>
         </div>
       </div>
 

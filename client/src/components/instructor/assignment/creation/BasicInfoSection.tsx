@@ -202,10 +202,10 @@ const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({
                   defaultValue={field.value || NO_GROUP_VALUE}
                 >
                   <FormControl>
-                    <SelectTrigger><SelectValue placeholder="Whole classroom" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder="Whole class" /></SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value={NO_GROUP_VALUE}>Whole classroom</SelectItem>
+                    <SelectItem value={NO_GROUP_VALUE}>Whole class</SelectItem>
                     {groups.map((group) => (
                       <SelectItem key={group.groupId} value={String(group.groupId)}>{group.name}</SelectItem>
                     ))}

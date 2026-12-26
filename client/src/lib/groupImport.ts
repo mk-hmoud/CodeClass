@@ -57,7 +57,7 @@ export const planGroupImport = (
     return { error: "No lab_group column found. Add a lab_group column with each student's group number." };
   }
   if (idsByGroupNumber.size === 0) {
-    return { error: "None of the students in the CSV are enrolled in this classroom." };
+    return { error: "None of the students in the CSV are in this class." };
   }
 
   const buckets = [...idsByGroupNumber.entries()]

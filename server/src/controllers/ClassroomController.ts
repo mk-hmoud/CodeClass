@@ -28,7 +28,7 @@ const CODE_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 const generateClassroomCode = (): string =>
   Array.from({ length: 6 }, () => CODE_CHARACTERS[randomInt(CODE_CHARACTERS.length)]).join('');
 
-export const createClassroomController = handler('Failed to create classroom', async (req, res) => {
+export const createClassroomController = handler('Failed to create the class', async (req, res) => {
   const { name } = bodyOf(req, newClassroom);
   const classroom = await createClassroom({
     name,
@@ -43,7 +43,7 @@ export const createClassroomController = handler('Failed to create classroom', a
   res.status(201).json({ success: true, data: classroom });
 });
 
-export const getClassroomByIdController = handler('Failed to fetch classroom', async (req, res) => {
+export const getClassroomByIdController = handler('Failed to fetch the class', async (req, res) => {
   const user = req.user!;
   const classroomId = parseId(req.params.classroomId, 'classroom');
   if (user.role === 'student') {
@@ -56,7 +56,7 @@ export const getClassroomByIdController = handler('Failed to fetch classroom', a
   res.json({ success: true, data: await getInstructorClassroomById(classroomId) });
 });
 
-export const getClassroomsController = handler('Failed to fetch classrooms', async (req, res) => {
+export const getClassroomsController = handler('Failed to fetch your classes', async (req, res) => {
   const user = req.user!;
   const classrooms = user.role === 'student'
     ? await getStudentClassrooms(user.role_id)
@@ -64,14 +64,14 @@ export const getClassroomsController = handler('Failed to fetch classrooms', asy
   res.json({ success: true, data: classrooms });
 });
 
-export const deleteClassroomController = handler('Failed to delete classroom', async (req, res) => {
+export const deleteClassroomController = handler('Failed to delete the class', async (req, res) => {
   const classroomId = Number(req.params.classroomId);
   await deleteClassroom(classroomId);
   logger.info({ fn: 'deleteClassroom', classroomId }, `Deleted classroom ID: ${classroomId}`);
   res.json({ success: true, message: 'Classroom deleted successfully' });
 });
 
-export const joinClassroomController = handler('Failed to join classroom', async (req, res) => {
+export const joinClassroomController = handler('Failed to join the class', async (req, res) => {
   const { code } = bodyOf(req, joinCode);
   const studentId = req.user!.role_id;
   await joinClassroom(studentId, code);
@@ -134,7 +134,7 @@ export const resetClassroomStudentPasswordController = handler('Failed to reset 
   const instructorId = req.user!.role_id;
   const { email } = bodyOf(req, studentToReset);
   if (!(await isStudentEnrolledInClassroom(classroomId, email))) {
-    throw notFound('That student is not enrolled in this classroom.');
+    throw notFound('That student is not in this class.');
   }
   if (!(await wasAccountCreatedByInstructor(email, instructorId))) {
     logger.warn({ fn, classroomId, instructorId }, 'Password re-issue refused: account not created by this instructor');
@@ -149,7 +149,7 @@ export const resetClassroomStudentPasswordController = handler('Failed to reset 
   res.json({ success: true, message: 'Password re-issued.', data: { email, password } });
 });
 
-export const toggleClassroomStatusController = handler('Failed to toggle classroom status', async (req, res) => {
+export const toggleClassroomStatusController = handler('Failed to toggle the class status', async (req, res) => {
   const classroomId = Number(req.params.classroomId);
   const status = await toggleClassroomStatus(classroomId);
   logger.info({ fn: 'toggleClassroomStatus', classroomId, status }, `Classroom ${classroomId} is now ${status}`);

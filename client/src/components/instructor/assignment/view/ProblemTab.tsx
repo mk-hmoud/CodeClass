@@ -36,11 +36,11 @@ const ProblemDetail: React.FC<{ problem: Problem; points?: number }> = ({ proble
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-xl font-bold">{p.title}</h2>
         <div className="flex items-center gap-2 shrink-0">
-          <Badge variant="outline" className="text-[11px] gap-1">
+          <Badge variant="outline" className="text-xs gap-1">
             {systems ? <><Terminal size={10} />systems</> : <><FileCode2 size={10} />standard</>}
           </Badge>
           {points != null && (
-            <Badge variant="outline" className="text-[11px] gap-1 text-muted-foreground">
+            <Badge variant="outline" className="text-xs gap-1 text-muted-foreground">
               <Zap size={10} />{points} pts
             </Badge>
           )}
@@ -83,7 +83,7 @@ const ProblemDetail: React.FC<{ problem: Problem; points?: number }> = ({ proble
         <Section icon={Tag} title="Tags">
           <div className="flex flex-wrap gap-1.5">
             {tagList.map((tag, i) => (
-              <Badge key={i} variant="outline" className="text-[11px] border-info/30 text-info bg-info/10">
+              <Badge key={i} variant="outline" className="text-xs border-info/30 text-info bg-info/10">
                 {tag}
               </Badge>
             ))}
@@ -99,7 +99,7 @@ const ProblemDetail: React.FC<{ problem: Problem; points?: number }> = ({ proble
                 <div className="flex justify-between items-center px-4 py-2.5 bg-muted/30 border-b border-border">
                   <span className="text-xs font-medium text-muted-foreground">Test Case #{index + 1}</span>
                   {testCase.isPublic && (
-                    <Badge variant="outline" className="text-[11px] border-success/30 text-success bg-success/10 gap-1">
+                    <Badge variant="outline" className="text-xs border-success/30 text-success bg-success/10 gap-1">
                       <Eye size={10} />Public
                     </Badge>
                   )}

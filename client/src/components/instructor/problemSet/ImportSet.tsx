@@ -97,7 +97,7 @@ const ImportSet = ({ text, onTextChange, onLoaded }: Props) => {
                 <Download size={13} /> Download template
               </Button>
             </div>
-            <pre className="bg-muted/50 border border-border rounded-md p-3 text-[11px] font-mono overflow-x-auto max-h-56">
+            <pre className="bg-muted/50 border border-border rounded-md p-3 text-xs font-mono overflow-x-auto max-h-56">
               {IMPORT_TEMPLATE}
             </pre>
           </div>

@@ -147,7 +147,7 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId }) => {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 className="font-semibold text-lg">Students</h2>
           <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">{students.length}</span>
@@ -175,7 +175,7 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId }) => {
           {/* Column header */}
           <div className="grid grid-cols-[1fr_auto] px-4 py-2 border-b border-border bg-muted/30 text-xs font-medium text-muted-foreground">
             <span>Student</span>
-            <span>Enrolled</span>
+            <span className="hidden sm:inline">Enrolled</span>
           </div>
 
           {filtered.map((s, i) => {
@@ -188,9 +188,9 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId }) => {
                 transition={{ delay: i * 0.03 }}
                 className="grid grid-cols-[1fr_auto] items-center px-4 py-3 border-b border-border last:border-0 hover:bg-muted/20 transition-colors group"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-3 min-w-0 w-full">
                   <div
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0"
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
                     style={{ backgroundColor: tint(color), color }}
                   >
                     {initial(s.name)}
@@ -199,7 +199,7 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId }) => {
                     <p className="text-sm font-medium truncate">{s.name}</p>
                     <p className="text-xs text-muted-foreground truncate">{s.email}</p>
                   </div>
-                  <div className="ml-2 flex items-center">
+                  <div className="ml-auto sm:ml-2 flex items-center shrink-0">
                     <Button asChild variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-foreground" aria-label={`Send an email to ${s.name}`}>
                       <a href={`mailto:${s.email}`} title="Send email"><Mail size={13} /></a>
                     </Button>
@@ -226,7 +226,7 @@ const StudentsTab: React.FC<Props> = ({ students, classroomId }) => {
                   </div>
                 </div>
 
-                <span className="text-xs text-muted-foreground">Joined {formatDay(s.enrollment_date)}</span>
+                <span className="hidden sm:inline text-xs text-muted-foreground">Joined {formatDay(s.enrollment_date)}</span>
               </motion.div>
             );
           })}

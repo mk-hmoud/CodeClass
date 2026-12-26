@@ -26,7 +26,7 @@ interface Props {
 const scheduleLabel = (group: LabGroup) => {
   if (group.dayOfWeek == null) return null;
   const day = DAYS[group.dayOfWeek];
-  const time = group.startTime && group.endTime ? ` ${group.startTime}–${group.endTime}` : "";
+  const time = group.startTime && group.endTime ? ` ${group.startTime.slice(0, 5)}–${group.endTime.slice(0, 5)}` : "";
   return `${day}${time}`;
 };
 

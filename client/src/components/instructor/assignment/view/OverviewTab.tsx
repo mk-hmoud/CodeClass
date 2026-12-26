@@ -32,7 +32,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ assignment }) => {
                 <div className="w-7 h-7 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
                   <BarChart2 size={13} className="text-primary" />
                 </div>
-                <Badge variant="outline" className="text-[11px] border-primary/30 text-primary bg-primary/8">
+                <Badge variant="outline" className="text-xs border-primary/30 text-primary bg-primary/8">
                   {assignment.grading_method}
                 </Badge>
               </div>
@@ -51,7 +51,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ assignment }) => {
                   <Badge
                     key={idx}
                     variant="outline"
-                    className="text-[11px] border-success/30 text-success bg-success/10"
+                    className="text-xs border-success/30 text-success bg-success/10"
                   >
                     {LANGUAGE_LABELS[lang.language.name] ?? lang.language.name}
                   </Badge>

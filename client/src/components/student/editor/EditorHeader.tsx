@@ -57,7 +57,7 @@ const EditorHeader = ({ assignmentTitle, title, preview, remainingAttempts, save
       )}
       <h1 className="font-semibold text-sm truncate">{title}</h1>
       {preview && (
-        <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-warning/15 text-warning border border-warning/40">
+        <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-md bg-warning/15 text-warning border border-warning/40">
           PREVIEW
         </span>
       )}

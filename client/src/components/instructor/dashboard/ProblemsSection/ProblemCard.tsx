@@ -91,15 +91,15 @@ const ProblemCard: React.FC<ProblemCardProps> = ({
         {(problem.runtime === "systems" || memberNames.length > 0) && (
           <div className="flex flex-wrap items-center gap-1.5">
             {problem.runtime === "systems" && (
-              <Badge variant="outline" className="text-[10px] gap-1"><Terminal size={10} />systems</Badge>
+              <Badge variant="outline" className="text-xs gap-1"><Terminal size={10} />systems</Badge>
             )}
             {memberNames.slice(0, 2).map((name) => (
-              <Badge key={name} variant="outline" className="text-[10px] gap-1 border-primary/30 text-primary bg-primary/5">
+              <Badge key={name} variant="outline" className="text-xs gap-1 border-primary/30 text-primary bg-primary/5">
                 <FolderOpen size={10} />{name}
               </Badge>
             ))}
             {memberNames.length > 2 && (
-              <span className="text-[10px] text-muted-foreground">+{memberNames.length - 2}</span>
+              <span className="text-xs text-muted-foreground">+{memberNames.length - 2}</span>
             )}
           </div>
         )}

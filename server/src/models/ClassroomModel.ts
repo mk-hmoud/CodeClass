@@ -184,7 +184,7 @@ export const joinClassroom = async (studentId: number, code: string): Promise<vo
     [code]
   );
   if (classQuery.rowCount === 0) {
-    throw badRequest('Invalid classroom code');
+    throw badRequest('No class has this code');
   }
   if (classQuery.rows[0].status === 'archived') {
     throw forbidden('This class is archived and no longer accepts new students');
@@ -199,7 +199,7 @@ export const joinClassroom = async (studentId: number, code: string): Promise<vo
     [classroomId, studentId]
   );
   if (enrolled.rowCount === 0) {
-    throw conflict('Already enrolled in this classroom');
+    throw conflict('You are already in this class');
   }
 };
 

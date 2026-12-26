@@ -26,15 +26,15 @@ interface SubmissionDetailsViewProps {
 }
 
 const GRADING_META: Record<string, { label: string; className: string }> = {
-  Automatic: { label: "Automatic Grading", className: "bg-primary/15 text-primary border-primary/30 border text-[11px]" },
-  Manual:    { label: "Manual Grading",    className: "bg-warning/15 text-warning border-warning/30 border text-[11px]" },
-  Hybrid:    { label: "Hybrid Grading",    className: "bg-info/15 text-info border-info/30 border text-[11px]" },
+  Automatic: { label: "Automatic Grading", className: "bg-primary/15 text-primary border-primary/30 border text-xs" },
+  Manual:    { label: "Manual Grading",    className: "bg-warning/15 text-warning border-warning/30 border text-xs" },
+  Hybrid:    { label: "Hybrid Grading",    className: "bg-info/15 text-info border-info/30 border text-xs" },
 };
 
 const STATUS_META: Record<string, { label: string; className: string }> = {
-  "graded":       { label: "Graded",       className: "bg-success/15 text-success border-success/30 border text-[11px]" },
-  "system graded":{ label: "Graded by tests",className: "bg-primary/15 text-primary border-primary/30 border text-[11px]" },
-  "pending":      { label: "To grade",      className: "bg-warning/15 text-warning border-warning/30 border text-[11px]" },
+  "graded":       { label: "Graded",       className: "bg-success/15 text-success border-success/30 border text-xs" },
+  "system graded":{ label: "Graded by tests",className: "bg-primary/15 text-primary border-primary/30 border text-xs" },
+  "pending":      { label: "To grade",      className: "bg-warning/15 text-warning border-warning/30 border text-xs" },
 };
 
 const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
@@ -124,7 +124,7 @@ const SubmissionDetailsView: React.FC<SubmissionDetailsViewProps> = ({
   };
 
   const gradingMeta = GRADING_META[gradingType];
-  const statusMeta  = STATUS_META[submission.gradingStatus] ?? { label: submission.gradingStatus, className: "text-[11px]" };
+  const statusMeta  = STATUS_META[submission.gradingStatus] ?? { label: submission.gradingStatus, className: "text-xs" };
   const initials    = submission.studentName?.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase() ?? "?";
 
   return (

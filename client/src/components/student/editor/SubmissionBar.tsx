@@ -22,7 +22,7 @@ const SubmissionBar = ({ submission, maxPoints, releaseMode }: Props) => (
       </span>
       {(submission.gradingStatus === "graded" || submission.gradingStatus === "system graded") &&
       submission.gradesReleased === false ? (
-        <Badge variant="outline" className="text-[10px] h-4 px-1.5">
+        <Badge variant="outline" className="text-xs h-4 px-1.5">
           {releaseMode === "on_deadline"
             ? "Grade shown after the deadline"
             : "Waiting for grade"}
@@ -36,7 +36,7 @@ const SubmissionBar = ({ submission, maxPoints, releaseMode }: Props) => (
           {formatScore(submission.autoScore)}/{maxPoints ?? "—"}
         </Badge>
       ) : (
-        <Badge variant="warning" className="text-[10px] h-4 px-1.5">Waiting for grade</Badge>
+        <Badge variant="warning" className="text-xs h-4 px-1.5">Waiting for grade</Badge>
       )}
     </div>
     {submission.feedback && (

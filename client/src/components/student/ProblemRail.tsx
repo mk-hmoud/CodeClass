@@ -37,7 +37,7 @@ const ProblemRail: React.FC<Props> = ({ problems, activeProblemId, progressById,
     return (
       <div className="shrink-0 border-b border-border bg-background">
         <div className="flex items-center gap-1.5 overflow-x-auto px-3 py-2">
-          <span className="shrink-0 text-[11px] font-medium text-muted-foreground mr-1">
+          <span className="shrink-0 text-xs font-medium text-muted-foreground mr-1">
             {doneCount}/{problems.length}
           </span>
           {problems.map((ap, i) => {
@@ -73,7 +73,7 @@ const ProblemRail: React.FC<Props> = ({ problems, activeProblemId, progressById,
     <aside className="shrink-0 w-56 border-r border-border bg-background flex flex-col overflow-hidden">
       <div className="px-3 py-2.5 border-b border-border shrink-0">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Problems</p>
-        <p className="text-[11px] text-muted-foreground mt-0.5">
+        <p className="text-xs text-muted-foreground mt-0.5">
           <span className="font-semibold text-foreground">{doneCount}</span> of {problems.length} solved
         </p>
       </div>
@@ -97,10 +97,10 @@ const ProblemRail: React.FC<Props> = ({ problems, activeProblemId, progressById,
               <span className="mt-0.5 shrink-0"><StatusIcon status={status} /></span>
               <span className="flex-1 min-w-0">
                 <span className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-muted-foreground">{i + 1}.</span>
+                  <span className="text-xs font-semibold text-muted-foreground">{i + 1}.</span>
                   <span className={cn("text-sm truncate", active && "font-medium")}>{ap.problem.title}</span>
                 </span>
-                <span className="block text-[11px] text-muted-foreground mt-0.5">
+                <span className="block text-xs text-muted-foreground mt-0.5">
                   {prog?.score != null
                     ? `${formatScore(prog.score)} / ${ap.points} pts`
                     : status === "done"

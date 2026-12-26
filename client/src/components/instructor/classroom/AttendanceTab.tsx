@@ -106,7 +106,7 @@ const AttendanceTab: React.FC<Props> = ({ classroomId }) => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={WHOLE_CLASSROOM_VALUE}>Whole Classroom</SelectItem>
+                  <SelectItem value={WHOLE_CLASSROOM_VALUE}>Whole class</SelectItem>
                   {groups.map((g) => (
                     <SelectItem key={g.groupId} value={String(g.groupId)}>
                       {g.name}

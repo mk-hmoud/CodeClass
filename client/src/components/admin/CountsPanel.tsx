@@ -14,8 +14,8 @@ const CountsPanel = ({ counts, loading }: { counts?: PlatformCounts; loading: bo
   <AdminPanel icon={BarChart} title="Platform Analytics" description="High-level system statistics." loading={loading || !counts}>
     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
       <Count label="Total Users" value={counts?.totalUsers} />
-      <Count label="Total Classrooms" value={counts?.totalClassrooms} />
-      <Count label="Active Classrooms" value={counts?.activeClassrooms} className="text-primary" />
+      <Count label="Classes" value={counts?.totalClassrooms} />
+      <Count label="Active classes" value={counts?.activeClassrooms} className="text-primary" />
       <Count label="Total Submissions" value={counts?.totalSubmissions} />
     </div>
   </AdminPanel>

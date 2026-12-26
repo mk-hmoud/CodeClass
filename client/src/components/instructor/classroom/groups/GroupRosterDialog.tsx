@@ -43,7 +43,7 @@ const RosterForm = ({ group, students, onClose, onSaved }: FormProps) => {
     <>
       <div className="space-y-2 py-2">
         {students.length === 0 && (
-          <p className="text-sm text-muted-foreground">No students enrolled in this classroom yet.</p>
+          <p className="text-sm text-muted-foreground">No students enrolled in this class yet.</p>
         )}
         {students.map((s) => (
           <label

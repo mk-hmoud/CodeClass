@@ -117,7 +117,7 @@ const Suggestions = ({ kind, getProblem, existingInputs, onAdd, onClose }: FormP
                       </span>
                     )}
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                      className={`rounded px-1.5 py-0.5 text-xs font-medium ${
                         s.isPublic
                           ? "bg-success/10 text-success"
                           : "bg-muted text-muted-foreground"
@@ -128,7 +128,7 @@ const Suggestions = ({ kind, getProblem, existingInputs, onAdd, onClose }: FormP
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">
                         Input
                       </p>
                       <pre className="mt-0.5 max-h-24 overflow-auto whitespace-pre-wrap rounded bg-muted/50 p-1.5 font-mono text-xs">
@@ -136,7 +136,7 @@ const Suggestions = ({ kind, getProblem, existingInputs, onAdd, onClose }: FormP
                       </pre>
                     </div>
                     <div>
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">
                         Expected
                       </p>
                       <pre className="mt-0.5 max-h-24 overflow-auto whitespace-pre-wrap rounded bg-muted/50 p-1.5 font-mono text-xs">

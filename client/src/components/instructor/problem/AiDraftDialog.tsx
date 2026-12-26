@@ -120,7 +120,7 @@ const DraftForm = ({ kind, isSystems, replaces, onApply, onClose, loading, setLo
                 </span>
                 <div className="mt-1 space-y-1 max-h-40 overflow-y-auto">
                   {draft.testCases.map((t, i) => (
-                    <div key={i} className="text-[11px] font-mono bg-background rounded px-2 py-1 border border-border/60">
+                    <div key={i} className="text-xs font-mono bg-background rounded px-2 py-1 border border-border/60">
                       <span className={t.isPublic ? "text-success" : "text-muted-foreground"}>
                         {t.isPublic ? "public" : "hidden"}
                       </span>{" "}

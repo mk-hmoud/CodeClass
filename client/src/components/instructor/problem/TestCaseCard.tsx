@@ -54,7 +54,7 @@ const TestCaseCard = ({ row, index, kind, showErrors, schemaLibraries, onChange,
               Test Case #{index + 1}
             </h3>
             <span
-              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+              className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-medium ${
                 row.isPublic
                   ? "bg-success/10 text-success"
                   : "bg-muted text-muted-foreground"

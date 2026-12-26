@@ -10,7 +10,7 @@ interface PageHeaderProps {
 
 const PageHeader = ({ title, description, actions, className }: PageHeaderProps) => {
   return (
-    <div className={cn("flex items-start justify-between gap-4", className)}>
+    <div className={cn("flex flex-col md:flex-row md:items-start justify-between gap-4", className)}>
       <div className="space-y-1 min-w-0">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground truncate">
           {title}
@@ -20,7 +20,7 @@ const PageHeader = ({ title, description, actions, className }: PageHeaderProps)
         ) : null}
       </div>
       {actions ? (
-        <div className="flex items-center gap-2 shrink-0">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
       ) : null}
     </div>
   );

@@ -9,7 +9,7 @@ import { useClassrooms } from "@/hooks/queries";
 /** After saving: the way on to an assignment with these problems. */
 const SavedSet = ({ problems, onStartOver }: { problems: SavedProblem[]; onStartOver: () => void }) => {
   const navigate = useNavigate();
-  const classrooms = (useClassrooms({ failed: "Failed to load your classrooms" }).data ?? [])
+  const classrooms = (useClassrooms({ failed: "Failed to load your classes" }).data ?? [])
     .filter((c) => c.status !== "archived");
   const [targetClassroom, setTargetClassroom] = useState<string>("");
 
@@ -37,7 +37,7 @@ const SavedSet = ({ problems, onStartOver }: { problems: SavedProblem[]; onStart
         <p className="text-sm font-medium">Create an assignment with these</p>
         <div className="flex items-center gap-2">
           <Select value={targetClassroom} onValueChange={setTargetClassroom}>
-            <SelectTrigger aria-label="Class" className="flex-1"><SelectValue placeholder="Choose a classroom…" /></SelectTrigger>
+            <SelectTrigger aria-label="Class" className="flex-1"><SelectValue placeholder="Choose a class…" /></SelectTrigger>
             <SelectContent>
               {classrooms.map((c) => (
                 <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>

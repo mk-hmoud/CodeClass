@@ -1,16 +1,17 @@
 import React, { useState, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import BackButton from "@/components/BackButton";
 import { Badge } from "@/components/ui/badge";
 import {
   CheckCircle, BookOpen, GraduationCap, Clock,
-  AlertCircle, FileText, Eye, ChevronRight, Zap, Timer, ListChecks,
+  AlertCircle, ChevronRight, Zap, Timer,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import LoadError from "@/components/LoadError";
 import Skeleton from "@/components/Skeleton";
 import { useClassroom, useOpenQuizzes } from "@/hooks/queries";
+import { formatScore, scoreColor } from "@/lib/scores";
 import { colorFor, tint } from "@/lib/colors";
 import { formatDayTime, hoursUntil } from "@/lib/dates";
 import { Assignment } from "@/types/Assignment";
@@ -34,11 +35,11 @@ const assignmentCompleted = (a: Assignment): boolean => {
 const AssignmentCard = ({
   assignment,
   accent,
-  onClick,
+  path,
 }: {
   assignment: Assignment;
   accent: string;
-  onClick: () => void;
+  path: string;
 }) => {
   // Progress across the problem set. "completed" = every problem submitted;
   // "inProgress" = some but not all (only meaningful for multi-problem).
@@ -54,46 +55,47 @@ const AssignmentCard = ({
   const urgent =
     !completed && !expired && !!assignment.dueDate && hoursUntil(assignment.dueDate) < 24;
 
-  const borderColor = completed ? "hsl(var(--success))" : inProgress ? accent : expired ? "hsl(var(--destructive))" : urgent ? "hsl(var(--warning))" : accent;
+  const borderColor = expired ? "hsl(var(--destructive))" : urgent ? "hsl(var(--warning))" : accent;
 
   const statusBadge = completed ? (
-    <Badge variant="success" className="text-[11px]">Completed</Badge>
+    <Badge variant="outline" className="text-xs">Submitted</Badge>
   ) : inProgress ? (
-    <Badge className="bg-primary/10 text-primary border-primary/20 border text-[11px]">{solved}/{problemCount} solved</Badge>
+    <Badge className="bg-primary/10 text-primary border-primary/20 border text-[11px]">{solved} of {problemCount} submitted</Badge>
   ) : expired ? (
-    <Badge className="bg-destructive/15 text-destructive border-destructive/30 border text-[11px]">Expired</Badge>
+    <Badge className="bg-destructive/15 text-destructive border-destructive/30 border text-[11px]">Past due</Badge>
   ) : urgent ? (
     <Badge variant="warning" className="text-[11px]">Due soon</Badge>
   ) : (
-    <Badge className="bg-primary/10 text-primary border-primary/20 border text-[11px]">Active</Badge>
+    <Badge className="bg-primary/10 text-primary border-primary/20 border text-[11px]">To do</Badge>
   );
 
   const buttonLabel = completed
-    ? "View Feedback"
+    ? "Open"
     : inProgress
     ? "Continue"
     : expired
-    ? "View (Late)"
+    ? "Submit late"
     : "Solve";
 
-  const ButtonIcon = completed ? FileText : expired ? Eye : ChevronRight;
 
   return (
     <motion.div
       whileHover={{ y: -2 }}
       transition={{ duration: 0.15 }}
-      onClick={onClick}
-      className="group cursor-pointer bg-card border border-border rounded-xl overflow-hidden hover:shadow-md transition-all duration-200"
+      className="group relative bg-card border border-border rounded-xl overflow-hidden hover:shadow-md transition-all duration-200"
       style={{ borderLeftWidth: 3, borderLeftColor: borderColor }}
     >
       <div className="p-4">
         {/* Top row */}
         <div className="flex items-start justify-between gap-2 mb-3">
           <div className="flex items-center gap-2 min-w-0">
-            {completed && <CheckCircle size={14} className="text-success shrink-0" />}
+            {completed && <CheckCircle size={14} className="text-muted-foreground shrink-0" />}
             {expired && <AlertCircle size={14} className="text-destructive shrink-0" />}
             {urgent && !completed && <Clock size={14} className="text-warning shrink-0" />}
-            <h3 className="font-medium text-sm leading-tight truncate">{assignment.title}</h3>
+            <h3 className="font-medium text-sm leading-tight truncate">
+              {/* The link covers the whole card. */}
+              <Link to={path} className="after:absolute after:inset-0 hover:text-primary">{assignment.title}</Link>
+            </h3>
           </div>
           {statusBadge}
         </div>
@@ -108,23 +110,17 @@ const AssignmentCard = ({
           </span>
         </div>
 
-        {/* Multi-problem progress */}
-        {isMulti && !completed && (
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-3">
-            <ListChecks size={12} />
-            <span>{solved}/{problemCount} problems submitted</span>
-          </div>
-        )}
-
         {/* Grade box (shown once the student has engaged with the assignment) */}
         {engaged && (
-          <div className="rounded-lg bg-success/[0.08] border border-success/20 px-3 py-2 flex items-center justify-between mb-3">
-            <span className="text-xs text-success">{completed ? "Grade" : "Grade so far"}</span>
-            <span className="text-sm font-bold text-success">
-              {assignment.finalScore != null
-                ? `${assignment.finalScore}/${assignment.points}`
-                : "Pending"}
-            </span>
+          <div className="rounded-lg bg-muted/50 border border-border px-3 py-2 flex items-center justify-between mb-3">
+            <span className="text-xs text-muted-foreground">{completed ? "Grade" : "Grade so far"}</span>
+            {assignment.finalScore != null ? (
+              <span className={cn("text-sm font-bold", scoreColor(assignment.finalScore, assignment.points))}>
+                {formatScore(assignment.finalScore)}/{assignment.points}
+              </span>
+            ) : (
+              <span className="text-xs">Waiting for grade</span>
+            )}
           </div>
         )}
 
@@ -153,8 +149,8 @@ const AssignmentCard = ({
       <div
         className="border-t border-border px-4 py-2.5 flex items-center justify-between transition-colors group-hover:bg-muted/40"
       >
-        <span className="text-xs font-medium" style={{ color: borderColor }}>{buttonLabel}</span>
-        <ButtonIcon size={13} style={{ color: borderColor }} />
+        <span className="text-xs font-medium text-primary">{buttonLabel}</span>
+        <ChevronRight size={13} className="text-primary" />
       </div>
     </motion.div>
   );
@@ -230,7 +226,7 @@ const StudentClassroom: React.FC = () => {
   if (!classroom && error) {
     return (
       <div className="max-w-6xl mx-auto w-full px-6 py-8 space-y-6">
-        <BackButton onClick={() => navigate("/student/dashboard")}>Back to Dashboard</BackButton>
+        <BackButton onClick={() => navigate("/student/dashboard")}>Back to dashboard</BackButton>
         <LoadError what="this classroom" error={error} onRetry={refetch} />
       </div>
     );
@@ -261,8 +257,8 @@ const StudentClassroom: React.FC = () => {
 
   const FILTERS: { id: Filter; label: string; count: number }[] = [
     { id: "all", label: "All", count: totalAssignments },
-    { id: "pending", label: "Pending", count: pending },
-    { id: "completed", label: "Completed", count: completed },
+    { id: "pending", label: "To do", count: pending },
+    { id: "completed", label: "Submitted", count: completed },
   ];
 
   return (
@@ -271,7 +267,7 @@ const StudentClassroom: React.FC = () => {
       <div className="border-b border-border bg-gradient-to-br from-background via-background to-muted/30">
         <div className="max-w-6xl mx-auto px-6 py-8">
           <BackButton onClick={() => navigate("/student/dashboard")} className="mb-6">
-            Back to Dashboard
+            Back to dashboard
           </BackButton>
 
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
@@ -302,8 +298,8 @@ const StudentClassroom: React.FC = () => {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
             {[
               { icon: BookOpen, label: "Assignments", value: totalAssignments, color: accent, bg: tint(accent) },
-              { icon: CheckCircle, label: "Completed", value: completed, color: "hsl(var(--success))", bg: "hsl(var(--success) / 0.15)" },
-              { icon: AlertCircle, label: "Pending", value: pending, color: "hsl(var(--warning))", bg: "hsl(var(--warning) / 0.15)" },
+              { icon: CheckCircle, label: "Submitted", value: completed, color: "hsl(var(--success))", bg: "hsl(var(--success) / 0.15)" },
+              { icon: AlertCircle, label: "To do", value: pending, color: "hsl(var(--warning))", bg: "hsl(var(--warning) / 0.15)" },
               { icon: GraduationCap, label: "Completion", value: `${completionPct}%`, color: "hsl(var(--info))", bg: tint("hsl(var(--info))") },
             ].map(({ icon: Icon, label, value, color, bg }) => (
               <div key={label} className="bg-card border border-border rounded-xl p-3 flex items-center gap-3">
@@ -397,8 +393,8 @@ const StudentClassroom: React.FC = () => {
               </div>
               <p className="font-medium mb-1">No assignments</p>
               <p className="text-sm text-muted-foreground">
-                {filter === "completed" ? "You haven't completed any assignments yet."
-                  : filter === "pending" ? "No pending assignments — great work!"
+                {filter === "completed" ? "You haven't submitted any assignments yet."
+                  : filter === "pending" ? "Nothing left to do."
                   : "No assignments have been posted yet."}
               </p>
             </div>
@@ -417,7 +413,7 @@ const StudentClassroom: React.FC = () => {
                   <AssignmentCard
                     assignment={a}
                     accent={accent}
-                    onClick={() => navigate(`/student/classrooms/${classroomId}/assignments/${a.assignmentId}/view`)}
+                    path={`/student/classrooms/${classroomId}/assignments/${a.assignmentId}/view`}
                   />
                 </motion.div>
               ))}

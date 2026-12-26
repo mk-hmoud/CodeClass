@@ -9,7 +9,7 @@ import {
   BookOpen, Clock, AlertTriangle, GraduationCap, ChevronRight,
   FileCode, Plus, CheckCircle, Code2, Layers,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -29,6 +29,9 @@ const fadeUp = {
   show: (i: number) => ({ opacity: 1, y: 0, transition: { delay: i * 0.05, duration: 0.35 } }),
 };
 
+const draftPath = (draft: CodeDraft) =>
+  `/student/classrooms/${draft.classroomId}/assignments/${draft.assignmentId}/solve${draft.problemId != null ? `?problem=${draft.problemId}` : ""}`;
+
 // ── Stat card ─────────────────────────────────────────────────────────────────
 const StatCard = ({ icon: Icon, label, value, color, custom }: { icon: LucideIcon; label: string; value: number; color: string; custom: number }) => (
   <motion.div variants={fadeUp} custom={custom}
@@ -44,16 +47,15 @@ const StatCard = ({ icon: Icon, label, value, color, custom }: { icon: LucideIco
 );
 
 // ── Classroom card ────────────────────────────────────────────────────────────
-const ClassroomCard = ({ classroom, index, onClick }: { classroom: Classroom; index: number; onClick: () => void }) => {
+const ClassroomCard = ({ classroom, index }: { classroom: Classroom; index: number }) => {
   const accent = colorFor(classroom.id);
   const pending = Number(classroom.uncompletedAssignments ?? 0);
   const completion = classroom.completion ?? 0;
 
   return (
     <motion.div variants={fadeUp} custom={index}
-      onClick={onClick}
       whileHover={{ y: -2, boxShadow: "0 4px 12px hsl(var(--foreground) / 0.08)", transition: { type: "tween", duration: 0.15 } }}
-      className="group relative bg-card border border-border rounded-xl overflow-hidden cursor-pointer"
+      className="group relative bg-card border border-border rounded-xl overflow-hidden"
       style={{ borderLeftWidth: 4, borderLeftColor: accent }}
     >
       <div className="p-5">
@@ -65,7 +67,12 @@ const ClassroomCard = ({ classroom, index, onClick }: { classroom: Classroom; in
               {classroom.name.charAt(0).toUpperCase()}
             </div>
             <div>
-              <h3 className="font-semibold text-sm leading-tight line-clamp-1">{classroom.name}</h3>
+              <h3 className="font-semibold text-sm leading-tight line-clamp-2 break-words">
+                {/* The link covers the whole card. */}
+                <Link to={`/student/classrooms/${classroom.id}/view`} state={classroom.totalAssignments} className="after:absolute after:inset-0 hover:text-primary">
+                  {classroom.name}
+                </Link>
+              </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {classroom.instructor ?? "Instructor"}
               </p>
@@ -74,7 +81,7 @@ const ClassroomCard = ({ classroom, index, onClick }: { classroom: Classroom; in
           {pending > 0 && (
             <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full"
               style={{ backgroundColor: tint("hsl(var(--warning))"), color: "hsl(var(--warning))" }}>
-              {pending} pending
+              {pending} to do
             </span>
           )}
         </div>
@@ -110,7 +117,6 @@ const ClassroomCard = ({ classroom, index, onClick }: { classroom: Classroom; in
 
 // ── Main component ────────────────────────────────────────────────────────────
 const StudentDashboard = () => {
-  const navigate = useNavigate();
   const { user } = getCurrentUser();
   const displayName = user?.first_name || user?.name?.split(' ')[0] || "there";
 
@@ -124,6 +130,12 @@ const StudentDashboard = () => {
   const [classCode, setClassCode] = useState("");
   const [joinOpen, setJoinOpen] = useState(false);
   const [joining, setJoining] = useState(false);
+
+  // What to go on with: the latest draft, else whatever is due first.
+  const latest = drafts.reduce<CodeDraft | null>((a, b) => (!a || new Date(b.lastSaved) > new Date(a.lastSaved) ? b : a), null);
+  const next = latest ? { path: draftPath(latest), label: `Continue ${latest.assignmentTitle}` }
+    : deadlines[0] ? { path: `/student/classrooms/${deadlines[0].classroomId}/assignments/${deadlines[0].id}/view`, label: `Open ${deadlines[0].title}` }
+    : null;
 
   const totalPending = classrooms.reduce((s, c) => s + Number(c.uncompletedAssignments ?? 0), 0);
 
@@ -142,7 +154,7 @@ const StudentDashboard = () => {
 
   const urgencyColor = (due: string) => {
     const h = hoursUntil(due);
-    if (h < 0) return { bg: "bg-destructive/10", text: "text-destructive", label: "Overdue" };
+    if (h < 0) return { bg: "bg-destructive/10", text: "text-destructive", label: "Past due" };
     if (h < 6) return { bg: "bg-destructive/10", text: "text-destructive", label: `${Math.round(h)}h left` };
     if (h < 24) return { bg: "bg-warning/10", text: "text-warning", label: `${Math.round(h)}h left` };
     return { bg: "bg-info/10", text: "text-info", label: `${Math.ceil(h / 24)}d left` };
@@ -161,14 +173,23 @@ const StudentDashboard = () => {
               <h1 className="text-3xl font-bold tracking-tight mb-2">{displayName}</h1>
               <p className="text-muted-foreground text-sm">
                 {!classroomsQuery.data ? null : totalPending > 0
-                  ? <>You have <span className="font-semibold text-foreground">{totalPending}</span> pending assignment{totalPending !== 1 ? "s" : ""} across <span className="font-semibold text-foreground">{classrooms.length}</span> classroom{classrooms.length !== 1 ? "s" : ""}.</>
+                  ? <>You have <span className="font-semibold text-foreground">{totalPending}</span> assignment{totalPending !== 1 ? "s" : ""} to do across <span className="font-semibold text-foreground">{classrooms.length}</span> classroom{classrooms.length !== 1 ? "s" : ""}.</>
                   : <>All caught up! Enrolled in <span className="font-semibold text-foreground">{classrooms.length}</span> classroom{classrooms.length !== 1 ? "s" : ""}.</>
                 }
               </p>
             </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {next && (
+              <Button asChild className="gap-2 max-w-full">
+                <Link to={next.path}>
+                  <span className="truncate">{next.label}</span>
+                  <ChevronRight size={16} className="shrink-0" />
+                </Link>
+              </Button>
+            )}
             <Dialog open={joinOpen} onOpenChange={setJoinOpen}>
               <DialogTrigger asChild>
-                <Button className="gap-2 shrink-0">
+                <Button variant={classrooms.length > 0 ? "outline" : "default"} className="gap-2 shrink-0">
                   <Plus size={16} /> Join Classroom
                 </Button>
               </DialogTrigger>
@@ -189,6 +210,7 @@ const StudentDashboard = () => {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+            </div>
           </div>
           <GraduationCap size={180} className="absolute -right-8 -bottom-8 opacity-[0.04] pointer-events-none" />
         </motion.div>
@@ -197,9 +219,9 @@ const StudentDashboard = () => {
         <motion.div initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.05 } } }}
           className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard icon={Layers} label="Classrooms" value={classrooms.length} color="hsl(var(--primary))" custom={0} />
-          <StatCard icon={AlertTriangle} label="Pending" value={totalPending} color="hsl(var(--warning))" custom={1} />
-          <StatCard icon={Clock} label="Due in 48h" value={deadlines.length} color="hsl(var(--destructive))" custom={2} />
-          <StatCard icon={FileCode} label="Saved Drafts" value={drafts.length} color="hsl(var(--info))" custom={3} />
+          <StatCard icon={AlertTriangle} label="To do" value={totalPending} color="hsl(var(--warning))" custom={1} />
+          <StatCard icon={Clock} label="Due in 48 hours" value={deadlines.length} color="hsl(var(--destructive))" custom={2} />
+          <StatCard icon={FileCode} label="Saved drafts" value={drafts.length} color="hsl(var(--info))" custom={3} />
         </motion.div>
 
         {/* ── Main content grid ─────────────────────────────────────────── */}
@@ -236,8 +258,7 @@ const StudentDashboard = () => {
                 variants={{ show: { transition: { staggerChildren: 0.06 } } }}
                 className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {classrooms.map((c, i) => (
-                  <ClassroomCard key={c.id} classroom={c} index={i}
-                    onClick={() => navigate(`/student/classrooms/${c.id}/view`, { state: c.totalAssignments })} />
+                  <ClassroomCard key={c.id} classroom={c} index={i} />
                 ))}
               </motion.div>
             )}
@@ -267,13 +288,14 @@ const StudentDashboard = () => {
                     const u = urgencyColor(d.dueDate);
                     return (
                       <motion.div key={d.id} variants={fadeUp} custom={i}
-                        className="group flex items-start gap-3 p-3 rounded-xl border border-border bg-card hover:border-primary/40 hover:shadow-sm cursor-pointer transition-all"
-                        onClick={() => navigate(`/student/classrooms/${d.classroomId}/assignments/${d.id}/view`)}>
+                        className="relative flex items-start gap-3 p-3 rounded-xl border border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all">
                         <div className={cn("mt-0.5 w-7 h-7 rounded-md flex items-center justify-center shrink-0", u.bg)}>
                           <Clock size={13} className={u.text} />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">{d.title}</p>
+                          <p className="text-sm font-medium truncate">
+                            <Link to={`/student/classrooms/${d.classroomId}/assignments/${d.id}/view`} className="after:absolute after:inset-0">{d.title}</Link>
+                          </p>
                           <p className="text-xs text-muted-foreground truncate">{d.course}</p>
                         </div>
                         <span className={cn("shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full", u.bg, u.text)}>
@@ -301,13 +323,14 @@ const StudentDashboard = () => {
                     // both; resume reopens the exact problem via ?problem= (as the
                     // assignment view does) rather than always landing on the first one.
                     <motion.div key={`${draft.assignmentId}-${draft.problemId ?? "primary"}`} variants={fadeUp} custom={i}
-                      className="group flex items-center gap-3 p-3 rounded-xl border border-border bg-card hover:border-primary/40 hover:shadow-sm cursor-pointer transition-all"
-                      onClick={() => navigate(`/student/classrooms/${draft.classroomId}/assignments/${draft.assignmentId}/solve${draft.problemId != null ? `?problem=${draft.problemId}` : ""}`)}>
+                      className="group relative flex items-center gap-3 p-3 rounded-xl border border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all">
                       <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                         <Code2 size={15} className="text-primary" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{draft.assignmentTitle}</p>
+                        <p className="text-sm font-medium truncate">
+                          <Link to={draftPath(draft)} className="after:absolute after:inset-0">{draft.assignmentTitle}</Link>
+                        </p>
                         <p className="text-xs text-muted-foreground">
                           {LANGUAGE_LABELS[draft.language] ?? draft.language} · {timeAgo(draft.lastSaved)}
                         </p>

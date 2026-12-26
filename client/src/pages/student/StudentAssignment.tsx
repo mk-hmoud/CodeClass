@@ -16,6 +16,8 @@ import { colorFor, tint } from "@/lib/colors";
 import { formatDateTime } from "@/lib/dates";
 import { LANGUAGE_LABELS } from "@/lib/assignmentUtils";
 import { problemStatus } from "@/components/student/ProblemRail";
+import { formatScore, scoreColor, summarize } from "@/lib/scores";
+import { cn } from "@/lib/utils";
 import Markdown from "@/components/Markdown";
 
 const splitList = (value?: string, delimiter = ";") =>
@@ -28,16 +30,15 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
   const [activeTab, setActiveTab] = useState("description");
   const { data, error, refetch } = useAssignment(assignmentId, preview);
   const assignment = data?.assignment;
-  // An instructor who previews has no attempts and no progress. With a single
-  // problem there is no progress to follow either.
+  // An instructor who previews has no attempts and no progress.
   const remainingAttempts = useRemainingAttempts(assignmentId, !preview).data ?? null;
-  const progress = useMyProgress(assignmentId, !preview && (assignment?.problems?.length ?? 0) > 1).data;
+  const progress = useMyProgress(assignmentId, !preview).data;
   const progressById = useMemo(() => new Map(progress?.map((p) => [p.problemId, p])), [progress]);
 
   const backPath = preview
     ? `/instructor/classrooms/${classroomId}/assignments/${assignmentId}/view`
     : `/student/classrooms/${classroomId}/view`;
-  const backLabel = preview ? "Back to Assignment" : "Back to Classroom";
+  const backLabel = preview ? "Back to assignment" : "Back to class";
 
   if (!assignment && error) {
     return (
@@ -68,7 +69,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
   const expired = msLeft !== null && msLeft <= 0;
   const hoursLeft = msLeft ? msLeft / 3_600_000 : null;
 
-  const timeLabel = expired ? "Expired"
+  const timeLabel = expired ? "Past due"
     : hoursLeft !== null && hoursLeft < 1 ? `${Math.ceil(hoursLeft * 60)}m left`
     : hoursLeft !== null && hoursLeft < 24 ? `${Math.ceil(hoursLeft)}h left`
     : msLeft !== null ? `${Math.ceil(msLeft / 86_400_000)}d left`
@@ -82,9 +83,13 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
 
   const problems = assignment.problems ?? [];
   const isMulti = problems.length > 1;
-  const doneCount = problems.filter(
-    (ap) => problemStatus(progressById.get(ap.problem.problemId)) === "done"
-  ).length;
+  const maxPoints = isMulti ? problems.reduce((sum, ap) => sum + (ap.points || 0), 0) : assignment.points ?? 0;
+  const my = summarize(problems, progress ?? []);
+  const canImprove = my.score !== null && my.score < maxPoints && my.canRetry && !expired;
+  const startLabel = my.allSubmitted ? (isMulti ? "Open my solutions" : "Open my solution")
+    : !isMulti ? "Start coding"
+    : my.next === 0 && my.submitted === 0 ? "Start with problem 1"
+    : `Continue with problem ${my.next + 1}`;
   // Open the editor on a specific problem. Omit for the primary.
   const openProblem = (pid?: number) => {
     const base = preview
@@ -130,20 +135,22 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                     <Clock size={13} />Due {formatDateTime(assignment.dueDate)}
                   </span>
                 )}
-                {assignment.completed && (
-                  <span className="flex items-center gap-1.5 text-success">
-                    <Check size={13} />Completed
+                {my.submitted > 0 && (
+                  <span className="flex items-center gap-1.5 text-foreground">
+                    <Check size={13} />
+                    {!my.allSubmitted ? `${my.submitted} of ${problems.length} problems submitted`
+                      : my.score === null ? "Submitted, waiting for grade"
+                      : `Submitted, ${formatScore(my.score)}/${maxPoints}`}
                   </span>
                 )}
               </div>
             </div>
 
             <Button
-              onClick={() => openProblem(isMulti ? problems[0].problem.problemId : undefined)}
+              onClick={() => openProblem(isMulti ? problems[my.next].problem.problemId : undefined)}
               className="gap-2 shrink-0"
-              disabled={false}
             >
-              {isMulti ? "Start First Problem" : assignment.completed ? "Solve Again" : "Start Coding"}
+              {startLabel}
               <ChevronRight size={15} />
             </Button>
           </div>
@@ -159,22 +166,28 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.35 }}
-            className="space-y-4"
+            className="space-y-4 order-2 md:order-1"
           >
             {/* Status card */}
             <div className="bg-card border border-border rounded-xl p-4 space-y-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</h3>
+              <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</h2>
 
-              {assignment.completed ? (
-                <div className="flex items-center gap-2 text-success">
-                  <div className="w-8 h-8 rounded-lg bg-success/15 flex items-center justify-center">
+              {my.allSubmitted ? (
+                <div className="flex items-start gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <Check size={15} />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold">Completed</p>
-                    {assignment.finalScore != null && (
-                      <p className="text-xs text-muted-foreground">{assignment.finalScore}/{assignment.points} pts</p>
+                    <p className="text-sm font-semibold">Submitted</p>
+                    {my.score === null ? (
+                      <p className="text-xs text-muted-foreground">Waiting for grade</p>
+                    ) : (
+                      <p className="text-xs">
+                        <span className={cn("font-semibold", scoreColor(my.score, maxPoints))}>{formatScore(my.score)}/{maxPoints}</span>
+                        <span className="text-muted-foreground"> pts{my.allGraded ? "" : " so far"}</span>
+                      </p>
                     )}
+                    {canImprove && <p className="text-xs text-muted-foreground mt-1">You can still improve this. Your last submission counts.</p>}
                   </div>
                 </div>
               ) : expired ? (
@@ -183,8 +196,8 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                     <AlertCircle size={15} />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold">Expired</p>
-                    <p className="text-xs text-muted-foreground">Deadline has passed</p>
+                    <p className="text-sm font-semibold">Past due</p>
+                    <p className="text-xs text-muted-foreground">You can still submit, but it is late.</p>
                   </div>
                 </div>
               ) : timeLabel ? (
@@ -212,7 +225,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
 
             {/* Details card */}
             <div className="bg-card border border-border rounded-xl p-4 space-y-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Details</h3>
+              <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Details</h2>
 
               {assignment.publishDate && (
                 <div className="flex items-start gap-2.5 text-xs text-muted-foreground">
@@ -262,15 +275,6 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                 </div>
               )}
             </div>
-
-            {/* CTA */}
-            <Button
-              className="w-full gap-2"
-              onClick={() => openProblem(isMulti ? problems[0].problem.problemId : undefined)}
-            >
-              {isMulti ? "Start First Problem" : assignment.completed ? "Solve Again" : "Start Coding"}
-              <ChevronRight size={15} />
-            </Button>
           </motion.aside>
 
           {/* ── Main panel ───────────────────────────────────────────── */}
@@ -278,26 +282,25 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: 0.05 }}
-            className="md:col-span-2 space-y-6"
+            className="md:col-span-2 space-y-6 order-1 md:order-2"
           >
             {isMulti && (
               <>
                 {/* Assignment-level description (per-problem descriptions live in
                     the editor). */}
                 <div className="bg-card border border-border rounded-xl p-6">
-                  <h2 className="font-semibold text-lg mb-2">{assignment.title}</h2>
+                  <h2 className="font-semibold text-lg mb-2">About this assignment</h2>
                   <Markdown>{assignment.description}</Markdown>
                 </div>
 
                 {/* Problems as a syllabus / module list. */}
                 <div className="bg-card border border-border rounded-xl overflow-hidden">
                   <div className="flex items-center justify-between px-5 py-3 border-b border-border">
-                    <h3 className="text-sm font-semibold">
+                    <h2 className="text-sm font-semibold">
                       Problems <span className="text-muted-foreground font-normal">({problems.length})</span>
-                    </h3>
+                    </h2>
                     <span className="text-xs text-muted-foreground">
-                      <span className="font-semibold text-foreground">{doneCount}</span> of {problems.length} complete ·{" "}
-                      {problems.reduce((s, ap) => s + (ap.points || 0), 0)} pts total
+                      <span className="font-semibold text-foreground">{my.submitted}</span> of {problems.length} submitted · {maxPoints} pts total
                     </span>
                   </div>
                   <ul className="divide-y divide-border">
@@ -327,7 +330,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                                 {status === "not_started"
                                   ? "Not started"
                                   : prog?.score != null
-                                  ? `${prog.score} / ${ap.points} pts`
+                                  ? `${formatScore(prog.score)} / ${ap.points} pts`
                                   : done
                                   ? "Solved"
                                   : prog && prog.totalTests
@@ -373,7 +376,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
                 </div>
 
                 <TabsContent value="description" className="flex-1 p-6 mt-0 overflow-y-auto">
-                  <h2 className="font-semibold text-lg mb-1">{assignment.title}</h2>
+                  <h2 className="font-semibold text-lg mb-1">{p?.title ?? assignment.title}</h2>
                   <div className="mt-3">
                     <Markdown>{assignment.description}</Markdown>
                   </div>

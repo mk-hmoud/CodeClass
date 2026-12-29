@@ -108,7 +108,7 @@ const CreateAssignmentPage: React.FC = () => {
   const checkRest = (data: FormValues): boolean => {
     setShowProblemErrors(true);
     let ok = !problemsError && !problemSet.some(needsLanguage);
-    const refuse = (field: "title" | "publish_date" | "publish_time" | "due_date", message: string) => {
+    const refuse = (field: "title" | "publish_date" | "publish_time" | "due_date" | "due_time", message: string) => {
       form.setError(field, { message }, { shouldFocus: ok });
       ok = false;
     };
@@ -116,7 +116,8 @@ const CreateAssignmentPage: React.FC = () => {
     const publish = publishMoment(data);
     if (!publish && !data.publish_date) refuse("publish_date", "Choose a publish date, or turn on Publish Immediately.");
     if (!publish && !data.publish_time) refuse("publish_time", "Choose a publish time.");
-    if (publish && at(data.due_date, data.due_time) <= publish) refuse("due_date", "The due date must be after the publish date.");
+    if (!data.due_time) refuse("due_time", "Choose a due time.");
+    else if (publish && at(data.due_date, data.due_time) <= publish) refuse("due_date", "The due date must be after the publish date.");
     return ok;
   };
 

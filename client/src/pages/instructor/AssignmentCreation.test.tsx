@@ -67,10 +67,14 @@ it("starts without a publish date, and warns when the chosen time has passed", a
 it("opens at the chosen time, without a warning when that is still to come", async () => {
   await fillIn();
   await pickDay("28");
+  const setDueTime = (value: string) => fireEvent.change(screen.getByLabelText(/Due Time/), { target: { value } });
   setTime("");
+  setDueTime("");
   create();
   expect(await screen.findByText("Choose a publish time.")).toBeInTheDocument();
+  expect(screen.getByText("Choose a due time.")).toBeInTheDocument();
   setTime("08:00");
+  setDueTime("23:59");
   create();
   const dialog = await screen.findByRole("dialog", { name: /Confirm/ });
   expect(within(dialog).queryByRole("alert")).toBeNull();

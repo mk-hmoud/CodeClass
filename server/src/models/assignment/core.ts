@@ -2,7 +2,7 @@
 import pool, { withTransaction } from "../../config/db";
 import { AssignmentChanges, NewAssignment } from "../../schemas/assignment";
 import { Assignment, AssignmentProblem } from "../../types";
-import { notFound } from "../../utils/errors";
+import { conflict, notFound } from "../../utils/errors";
 import { ungradedCountSql } from "./access";
 import { resolvedTestCasesSql } from "../testCases";
 
@@ -255,10 +255,14 @@ export const getAssignmentById = async (assignmentId: number): Promise<Assignmen
 };
 
 export const updateAssignment = async (assignmentId: number, changes: AssignmentChanges): Promise<void> => {
-  await pool.query(
-    `UPDATE assignments SET title = $2, description = $3, due_date = $4, max_submissions = $5 WHERE assignment_id = $1`,
-    [assignmentId, changes.title, changes.description, changes.due_date, changes.max_submissions]
+  // Once students can see it, it must not disappear again.
+  const { rowCount } = await pool.query(
+    `UPDATE assignments
+        SET title = $2, description = $3, due_date = $4, max_submissions = $5, publish_date = COALESCE($6, publish_date)
+      WHERE assignment_id = $1 AND ($6::timestamptz IS NULL OR publish_date > NOW())`,
+    [assignmentId, changes.title, changes.description, changes.due_date, changes.max_submissions, changes.publish_date]
   );
+  if (!rowCount) throw conflict('Students can already see this assignment, so its publish time cannot change.');
 };
 
 export const deleteAssignment = async (assignmentId: number): Promise<void> => {

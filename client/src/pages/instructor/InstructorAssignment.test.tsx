@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { address, renderPage } from "@/test/page";
 
 const server = vi.hoisted(() => ({ getAssignmentById: vi.fn(), releaseGrades: vi.fn(), deleteAssignment: vi.fn(), updateAssignment: vi.fn() }));
@@ -17,6 +17,9 @@ const submission = (submissionId: number, studentId: number, gradingStatus: stri
   autoScore: 50, verdict: { status: "completed", testResults: [] },
 });
 
+const open = () =>
+  renderPage(<InstructorAssignment />, "/instructor/classrooms/4/assignments/7/view", "/instructor/classrooms/:classroomId/assignments/:assignmentId/view");
+
 beforeEach(async () => {
   localStorage.setItem("token", "signed-in"); // The question about unsaved work is only for them.
   vi.clearAllMocks();
@@ -26,7 +29,7 @@ beforeEach(async () => {
   });
   server.releaseGrades.mockResolvedValue({});
   server.deleteAssignment.mockResolvedValue(undefined);
-  renderPage(<InstructorAssignment />, "/instructor/classrooms/4/assignments/7/view", "/instructor/classrooms/:classroomId/assignments/:assignmentId/view");
+  open();
   await screen.findByRole("heading", { name: "Week 4" });
 });
 
@@ -62,6 +65,38 @@ it("changes the title, due date and attempts", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(server.updateAssignment).toHaveBeenCalledWith(7, {
     title: "Week 5", description: "Old text", due_date: new Date("2027-02-01T12:30").toISOString(), max_submissions: 3,
+  });
+});
+
+it("offers no publish time once students can see it", async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  expect(within(await screen.findByRole("dialog")).queryByLabelText("Publish")).toBeNull();
+});
+
+it("changes the publish time until the assignment opens", async () => {
+  cleanup();
+  const { assignment } = await server.getAssignmentById();
+  const due = "2099-01-05T10:00";
+  server.getAssignmentById.mockResolvedValue({
+    assignment: { ...assignment, publishDate: new Date("2099-01-02T08:00").toISOString(), dueDate: new Date(due).toISOString() }, submissions: [],
+  });
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const publish = dialog.getByLabelText("Publish");
+  const save = () => fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+  expect(publish).toHaveValue("2099-01-02T08:00");
+  fireEvent.change(publish, { target: { value: "2020-01-01T08:00" } });
+  expect(dialog.getByText(/Students will see the assignment immediately/)).toBeInTheDocument();
+  fireEvent.change(publish, { target: { value: "2099-01-06T08:00" } });
+  save();
+  expect(await dialog.findByText("The due date must be after the publish date")).toBeInTheDocument();
+  expect(server.updateAssignment).not.toHaveBeenCalled();
+  fireEvent.change(publish, { target: { value: "2099-01-03T09:00" } });
+  save();
+  await waitFor(() => expect(server.updateAssignment).toHaveBeenCalledTimes(1));
+  expect(server.updateAssignment.mock.calls[0][1]).toMatchObject({
+    publish_date: new Date("2099-01-03T09:00").toISOString(), due_date: new Date(due).toISOString(),
   });
 });
 

@@ -52,6 +52,8 @@ export const assignmentChanges = z.object({
   title: requiredText('The title', NAME_LENGTH).transform((s) => s.trim()),
   description: text('The description'),
   due_date: optionalDate('The due date'),
+  /** Left out or null: stays as it is. */
+  publish_date: optionalDate('The publish date'),
   /** null for no limit. */
   max_submissions: z.number({ message: LIMIT }).int(LIMIT).positive(LIMIT).max(2147483647, LIMIT).nullable(),
 });

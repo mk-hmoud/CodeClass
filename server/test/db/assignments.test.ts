@@ -157,3 +157,35 @@ describe('changing an assignment', () => {
     expect(await load(a.studentToken)).not.toHaveProperty('groupId');
   });
 });
+
+describe('the publish time', () => {
+  const text = { title: 'Week 1', description: 'd', due_date: null, max_submissions: null };
+  const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const seenBy = async (token: string, assignmentId: number) => (await api('GET', `/api/assignments/${assignmentId}`, token)).status;
+
+  it('can change until the assignment opens, and not after', async () => {
+    const f = await setup();
+    const put = (changes: object) => api('PUT', `/api/assignments/${f.assignmentId}`, f.token, { ...text, ...changes });
+    const stored = async () => (await one(`SELECT title, publish_date FROM assignments WHERE assignment_id = $1`, [f.assignmentId]));
+    await pool.query(`UPDATE assignments SET publish_date = $2 WHERE assignment_id = $1`, [f.assignmentId, inHours(5)]);
+    expect(await seenBy(f.studentToken, f.assignmentId)).toBe(404);
+
+    const later = inHours(30);
+    expect((await put({ publish_date: later })).status).toBe(200);
+    expect((await stored()).publish_date.toISOString()).toBe(later);
+    expect((await put({ publish_date: 'soon' })).status).toBe(400);
+    // Without one, or with null, it stays: an empty field must not open the assignment.
+    for (const kept of [{}, { publish_date: null }]) expect((await put(kept)).status).toBe(200);
+    expect((await stored()).publish_date.toISOString()).toBe(later);
+
+    const passed = inHours(-1);
+    expect((await put({ publish_date: passed })).status).toBe(200);
+    expect(await seenBy(f.studentToken, f.assignmentId)).toBe(200);
+
+    const refused = await put({ title: 'Other', publish_date: later });
+    expect(refused.status).toBe(409);
+    expect(refused.body.message).toContain('Students can already see this assignment');
+    expect(await stored()).toMatchObject({ title: 'Week 1', publish_date: new Date(passed) });
+    expect((await put({ title: 'Other' })).status).toBe(200);
+  });
+});

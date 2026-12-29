@@ -17,6 +17,8 @@ export interface AssignmentChanges {
   title: string;
   description: string;
   due_date: string | null;
+  /** Only before the assignment opens. Left out: stays as it is. */
+  publish_date?: string;
   max_submissions: number | null;
 }
 export const updateAssignment = (assignmentId: number, changes: AssignmentChanges) => api.put(`/assignments/${assignmentId}`, changes);

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,22 +14,31 @@ import { Assignment } from "@/types/Assignment";
 
 const EditForm = ({ assignment, onClose }: { assignment: Assignment; onClose: () => void }) => {
   const reload = useReload();
+  // Once students can see it, the publish time stays.
+  const [opensAt] = useState(() => {
+    const date = assignment.publishDate ? new Date(assignment.publishDate) : null;
+    return date && date > new Date() ? localDateTimeIso(date) : null;
+  });
   const form = useForm({
     defaultValues: {
       title: assignment.title,
       description: assignment.description,
+      publish: opensAt ?? "",
       due: assignment.dueDate ? localDateTimeIso(new Date(assignment.dueDate)) : "",
       attempts: assignment.max_submissions?.toString() ?? "",
     },
   });
   const saving = form.formState.isSubmitting;
+  const publish = form.watch("publish");
+  const opensNow = !!publish && new Date(publish) <= new Date();
 
-  const save = async ({ title, description, due, attempts }: { title: string; description: string; due: string; attempts: string }) => {
+  const save = async ({ title, description, publish, due, attempts }: { title: string; description: string; publish: string; due: string; attempts: string }) => {
     try {
       await updateAssignment(assignment.assignmentId, {
         title,
         description,
         due_date: due ? new Date(due).toISOString() : null,
+        ...(opensAt && publish !== opensAt ? { publish_date: new Date(publish).toISOString() } : {}),
         max_submissions: attempts ? Number(attempts) : null,
       });
       await reload(keys.assignment(assignment.assignmentId), keys.classrooms);
@@ -64,10 +74,30 @@ const EditForm = ({ assignment, onClose }: { assignment: Assignment; onClose: ()
             </FormItem>
           )}
         />
+        {opensAt && (
+          <FormField
+            control={form.control}
+            name="publish"
+            rules={{ validate: (value) => value !== "" || "Choose when students can see it" }}
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Publish</FormLabel>
+                <FormControl><Input type="datetime-local" {...field} /></FormControl>
+                <FormDescription className={opensNow ? "text-warning" : undefined}>
+                  {opensNow
+                    ? "This time has already passed. Students will see the assignment immediately."
+                    : "Students see the assignment from this moment on. You can change this until then."}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormField
             control={form.control}
             name="due"
+            rules={{ validate: (value, { publish }) => !opensAt || !value || !publish || new Date(value) > new Date(publish) || "The due date must be after the publish date" }}
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Due</FormLabel>
@@ -75,6 +105,7 @@ const EditForm = ({ assignment, onClose }: { assignment: Assignment; onClose: ()
                 <FormDescription>
                   {assignment.grade_release_mode === "on_deadline" ? "Students see their grades from this moment on." : "Leave empty for no due date."}
                 </FormDescription>
+                <FormMessage />
               </FormItem>
             )}
           />

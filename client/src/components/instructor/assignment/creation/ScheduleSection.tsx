@@ -61,6 +61,7 @@ const ScheduleSection: React.FC<ScheduleSectionProps> = ({
             checked={watchPublishImmediately}
             onCheckedChange={(checked) => {
               form.setValue("publish_immediately", checked);
+              form.clearErrors(["publish_date", "publish_time"]);
             }}
           />
         </div>

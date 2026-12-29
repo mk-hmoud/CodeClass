@@ -15,6 +15,8 @@ interface ConfirmationDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   formData: FormValues | null;
+  /** When students first see it. */
+  publishAt: Date | null;
   onConfirm: () => void;
   problemTitle?: string | null;
   problems?: { title: string; points: number }[];
@@ -24,11 +26,13 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
   open,
   onOpenChange,
   formData,
+  publishAt,
   onConfirm,
   problemTitle,
   problems = [],
 }) => {
-  if (!formData) return null;
+  if (!formData || !publishAt) return null;
+  const alreadyPassed = !formData.publish_immediately && publishAt <= new Date();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -92,9 +96,7 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
               <div>
                 {formData.publish_immediately
                   ? "Immediately"
-                  : `${format(formData.publish_date, "PPP")} at ${
-                      formData.publish_time
-                    }`}
+                  : `${format(publishAt, "PPP")} at ${formData.publish_time}`}
               </div>
 
               <div className="text-muted-foreground">Due Date:</div>
@@ -102,6 +104,11 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
                 {format(formData.due_date, "PPP")} at {formData.due_time}
               </div>
             </div>
+            {alreadyPassed && (
+              <p role="alert" className="rounded-lg border border-warning/25 bg-warning/10 p-3 text-sm text-warning">
+                The publish time has already passed. Students will see this assignment immediately.
+              </p>
+            )}
           </div>
 
         </div>

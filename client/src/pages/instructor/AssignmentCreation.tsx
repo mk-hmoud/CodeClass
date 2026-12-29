@@ -66,7 +66,7 @@ const CreateAssignmentPage: React.FC = () => {
       enable_max_submissions: false,
       max_submissions: 3,
       publish_immediately: false,
-      publish_date: new Date(),
+      publish_date: undefined,
       publish_time: "12:00",
       due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       due_time: "23:59",
@@ -98,17 +98,25 @@ const CreateAssignmentPage: React.FC = () => {
     return moment;
   };
 
+  /** When students first see it; null while the date or time is not filled in. */
+  const publishMoment = (data: FormValues): Date | null =>
+    data.publish_immediately ? new Date()
+    : data.publish_date && data.publish_time ? at(data.publish_date, data.publish_time)
+    : null;
+
   /** Puts each problem next to its field. */
   const checkRest = (data: FormValues): boolean => {
     setShowProblemErrors(true);
     let ok = !problemsError && !problemSet.some(needsLanguage);
-    const refuse = (field: "title" | "due_date", message: string) => {
+    const refuse = (field: "title" | "publish_date" | "publish_time" | "due_date", message: string) => {
       form.setError(field, { message }, { shouldFocus: ok });
       ok = false;
     };
     if (problemSet.length > 1 && !data.title?.trim()) refuse("title", "Give an assignment with several problems a title.");
-    const publish = data.publish_immediately ? new Date() : at(data.publish_date, data.publish_time);
-    if (at(data.due_date, data.due_time) <= publish) refuse("due_date", "The due date must be after the publish date.");
+    const publish = publishMoment(data);
+    if (!publish && !data.publish_date) refuse("publish_date", "Choose a publish date, or turn on Publish Immediately.");
+    if (!publish && !data.publish_time) refuse("publish_time", "Choose a publish time.");
+    if (publish && at(data.due_date, data.due_time) <= publish) refuse("due_date", "The due date must be after the publish date.");
     return ok;
   };
 
@@ -131,9 +139,9 @@ const CreateAssignmentPage: React.FC = () => {
   };
 
   const handleConfirmCreate = async () => {
-    if (!formData || problemSet.length === 0) return;
+    const publishDate = formData && publishMoment(formData);
+    if (!publishDate || problemSet.length === 0) return;
 
-    const publishDate = formData.publish_immediately ? new Date() : at(formData.publish_date, formData.publish_time);
     const dueDate = at(formData.due_date, formData.due_time);
 
     const langId = (name: string) => languages?.find((l) => l.name === name)?.language_id || 0;
@@ -234,6 +242,7 @@ const CreateAssignmentPage: React.FC = () => {
         open={showConfirmDialog}
         onOpenChange={setShowConfirmDialog}
         formData={formData}
+        publishAt={formData && publishMoment(formData)}
         problemTitle={primaryProblem?.title}
         problems={problemSet.map((it) => ({ title: it.problem.title, points: Number(it.points) || 0 }))}
         onConfirm={handleConfirmCreate}

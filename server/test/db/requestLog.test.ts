@@ -23,7 +23,7 @@ it('writes one line per request, with the user and without the query string', as
   await api('GET', '/api/classrooms/classrooms?secret=1', tokenFor('student', fx.student));
   await settle();
   expect(lines).toHaveLength(1);
-  expect(lines[0]).toMatchObject({ method: 'GET', path: '/api/classrooms/classrooms', status: 200, userId: fx.student.userId, role: 'student' });
+  expect(lines[0]).toMatchObject({ method: 'GET', path: '/api/classrooms/classrooms', status: 200, ip: '127.0.0.1', userId: fx.student.userId, role: 'student' });
   expect(lines[0].requestId).toMatch(/^[0-9a-f]{8}$/);
 });
 

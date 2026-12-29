@@ -17,6 +17,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import LabsOnlySwitch from "@/components/instructor/assignment/LabsOnlySwitch";
 import { UseFormReturn } from "react-hook-form";
 import { FormValues } from "@/lib/assignmentUtils";
 
@@ -98,6 +99,8 @@ const SubmissionSettingsSection: React.FC<SubmissionSettingsSectionProps> = ({
             </FormItem>
           )}
         />
+
+        <LabsOnlySwitch checked={form.watch("labs_only")} onChange={(checked) => form.setValue("labs_only", checked, { shouldDirty: true })} />
       </CardContent>
     </Card>
   );

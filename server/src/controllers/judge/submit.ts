@@ -1,6 +1,7 @@
 // Graded submissions and their verdicts.
 import logger from '../../config/logger';
 import redisClient from '../../config/redis';
+import { assertInLabs } from '../../middleware/LabAccess';
 import {
   canStudentAccessAssignment,
   getAssignmentRuntime,
@@ -51,6 +52,7 @@ export const submitHandler = handler('Could not save your submission. Please try
   const files = body.files ?? [];
 
   if (!(await canStudentAccessAssignment(assignmentId, studentId))) throw notFound('Assignment not found');
+  await assertInLabs(req, assignmentId);
   if (await isAssignmentArchived(assignmentId)) throw forbidden('This class is archived and no longer accepts submissions.');
   const problemId = await resolveAssignmentProblemId(assignmentId, body.problemId);
 

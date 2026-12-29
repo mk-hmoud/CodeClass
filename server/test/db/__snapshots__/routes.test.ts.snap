@@ -226,6 +226,17 @@ exports[`every route > 'GET' '/api/admin/classrooms' 1`] = `
 }
 `;
 
+exports[`every route > 'GET' '/api/admin/lab-access' 1`] = `
+{
+  "admin": "200 data,success",
+  "instructor": "403 Forbidden: insufficient permissions",
+  "nobody": "401 Authorization token required",
+  "other instructor": "403 Forbidden: insufficient permissions",
+  "outsider": "403 Forbidden: insufficient permissions",
+  "student": "403 Forbidden: insufficient permissions",
+}
+`;
+
 exports[`every route > 'GET' '/api/admin/maintenance' 1`] = `
 {
   "admin": "200 data,success",
@@ -347,6 +358,17 @@ exports[`every route > 'GET' '/api/assignments/:assignmentId/remain…' 1`] = `
   "student": "200 data,success",
   "student, id is text": "400 Invalid assignment ID",
   "student, id is unknown": "404 Assignment not found",
+}
+`;
+
+exports[`every route > 'GET' '/api/assignments/lab-limit' 1`] = `
+{
+  "admin": "403 Forbidden: insufficient permissions",
+  "instructor": "200 data,success",
+  "nobody": "401 Authorization token required",
+  "other instructor": "200 data,success",
+  "outsider": "403 Forbidden: insufficient permissions",
+  "student": "403 Forbidden: insufficient permissions",
 }
 `;
 
@@ -1282,6 +1304,17 @@ exports[`every route > 'POST' '/api/submissions/:submissionId/grade' 1`] = `
   "student": "403 Forbidden: insufficient permissions",
   "student, id is text": "403 Forbidden: insufficient permissions",
   "student, id is unknown": "403 Forbidden: insufficient permissions",
+}
+`;
+
+exports[`every route > 'PUT' '/api/admin/lab-access' 1`] = `
+{
+  "admin": "400 Expected a list of addresses.",
+  "instructor": "403 Forbidden: insufficient permissions",
+  "nobody": "401 Authorization token required",
+  "other instructor": "403 Forbidden: insufficient permissions",
+  "outsider": "403 Forbidden: insufficient permissions",
+  "student": "403 Forbidden: insufficient permissions",
 }
 `;
 

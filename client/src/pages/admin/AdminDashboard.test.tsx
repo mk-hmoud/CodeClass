@@ -6,6 +6,7 @@ const admin = vi.hoisted(() => ({
   fetchAllUsers: vi.fn(), fetchAllClassroomsAdmin: vi.fn(), fetchPlatformAnalytics: vi.fn(), getMaintenanceStatus: vi.fn(),
   setMaintenanceStatus: vi.fn(), deleteUser: vi.fn(), deleteClassroomAdmin: vi.fn(), adminChangeUserPassword: vi.fn(),
   adminBulkCreateUsers: vi.fn(), adminResetStudentPasswords: vi.fn(), adminBulkEnrollStudents: vi.fn(),
+  fetchLabAccess: vi.fn(), saveLabLimit: vi.fn(),
 }));
 vi.mock("@/services/AdminService", () => admin);
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
@@ -29,6 +30,7 @@ beforeEach(() => {
   ]);
   admin.fetchPlatformAnalytics.mockResolvedValue({ totalUsers: 5, totalClassrooms: 41, activeClassrooms: 40, totalSubmissions: 999 });
   admin.getMaintenanceStatus.mockResolvedValue(false);
+  admin.fetchLabAccess.mockResolvedValue({ networks: [], enforced: false, yourAddress: "192.0.2.1", visits: [{ address: "203.0.113.7", students: 24, lastSeen: "2026-12-25T11:00:00Z", inLabs: false }] });
 });
 
 const open = async () => { renderPage(<AdminDashboard />); await screen.findByText("ines@x"); };
@@ -126,4 +128,27 @@ it("shows the counts and switches maintenance mode", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Enable Maintenance" }));
   expect(await screen.findByRole("button", { name: "Disable Maintenance" })).toBeInTheDocument();
   expect(admin.setMaintenanceStatus).toHaveBeenCalledWith(true);
+});
+
+it("takes a lab's address from the visits, and only then lets the limit be turned on", async () => {
+  await open();
+  tab("Labs");
+  expect(await screen.findByText("The limit is off")).toBeInTheDocument();
+  expect(screen.getByText("192.0.2.1")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Turn on" })).toBeDisabled();
+  admin.fetchLabAccess.mockResolvedValue({ networks: ["203.0.113.7"], enforced: false, yourAddress: "192.0.2.1", visits: [] });
+  fireEvent.click(screen.getByRole("button", { name: "Add 203.0.113.7 as a lab" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Turn on" })).toBeEnabled());
+  expect(admin.saveLabLimit).toHaveBeenLastCalledWith({ networks: ["203.0.113.7"], enforced: false });
+
+  fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await waitFor(() => expect(admin.saveLabLimit).toHaveBeenLastCalledWith({ networks: ["203.0.113.7"], enforced: true }));
+  await waitFor(() => expect(screen.getByLabelText("Address or range")).toBeInTheDocument());
+
+  admin.saveLabLimit.mockRejectedValueOnce({ response: { data: { message: "lab is not an address" } } });
+  fireEvent.change(screen.getByLabelText("Address or range"), { target: { value: " lab " } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Add" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith("lab is not an address"));
+  expect(screen.getByLabelText("Address or range")).toHaveValue(" lab ");
 });

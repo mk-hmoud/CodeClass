@@ -34,6 +34,7 @@ export const keys = {
   languages: ["languages"],
   admin: ["admin"],
   maintenance: ["admin", "maintenance"],
+  labAccess: ["admin", "labAccess"],
 };
 
 /** Loads again whatever is under these keys. Ends when what is on screen is current. */
@@ -123,6 +124,10 @@ export const useAttendanceReport = (assignmentId: number, sessionId: number | nu
     enabled: sessionId !== null,
   });
 
+/** Undefined until it is known. */
+export const useLabLimitOn = (enabled: boolean) =>
+  useQuery({ queryKey: ["labLimitOn"], queryFn: assignments.isLabLimitOn, enabled }).data;
+
 // ── The instructor's problems and libraries ──────────────────────────────────
 // Lists that can also be edited in place are in hooks/ownLists.ts.
 
@@ -160,4 +165,5 @@ export const useAiEnabled = (): boolean =>
 export const useAllUsers = () => useQuery({ queryKey: [...keys.admin, "users"], queryFn: admin.fetchAllUsers });
 export const useAllClassrooms = () => useQuery({ queryKey: [...keys.admin, "classrooms"], queryFn: admin.fetchAllClassroomsAdmin });
 export const usePlatformCounts = () => useQuery({ queryKey: [...keys.admin, "counts"], queryFn: admin.fetchPlatformAnalytics });
+export const useLabAccess = () => useQuery({ queryKey: keys.labAccess, queryFn: admin.fetchLabAccess });
 export const useMaintenance = () => useQuery({ queryKey: keys.maintenance, queryFn: admin.getMaintenanceStatus });

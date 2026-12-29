@@ -20,10 +20,14 @@ export interface AssignmentChanges {
   /** Only before the assignment opens. Left out: stays as it is. */
   publish_date?: string;
   max_submissions: number | null;
+  labs_only: boolean;
 }
 export const updateAssignment = (assignmentId: number, changes: AssignmentChanges) => api.put(`/assignments/${assignmentId}`, changes);
 
 export const deleteAssignment = (assignmentId: number) => api.delete(`/assignments/${assignmentId}`);
+
+/** Whether labs-only assignments already refuse students elsewhere. */
+export const isLabLimitOn = async () => (await api.get<{ enforced: boolean }>('/assignments/lab-limit')).enforced;
 
 export const getUpcomingDeadlines = (hours: number) => api.get<UpcomingDeadline[]>('/assignments/upcoming-deadlines', { hours });
 

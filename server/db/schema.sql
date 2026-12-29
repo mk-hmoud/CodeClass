@@ -27,12 +27,14 @@ CREATE TYPE problem_output_type_enum AS ENUM (
   'image'
 );
 
--- Single-row settings table (id is always 1). Currently just the maintenance
--- mode flag; not a key/value store since there's only ever one setting to add
--- when needed.
+-- Single-row settings table (id is always 1): maintenance mode, and the
+-- addresses of the labs (single ones or ranges such as 10.1.0.0/24) with whether
+-- labs-only assignments really refuse everyone else.
 CREATE TABLE system_settings (
   id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   maintenance_mode BOOLEAN NOT NULL DEFAULT FALSE,
+  lab_networks TEXT[] NOT NULL DEFAULT '{}',
+  lab_limit_enforced BOOLEAN NOT NULL DEFAULT FALSE,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -93,6 +95,14 @@ CREATE TABLE students (
   FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
 
+-- From which addresses students opened labs-only assignments, kept 90 days.
+CREATE TABLE lab_visits (
+  student_id INT NOT NULL REFERENCES students(student_id) ON DELETE CASCADE,
+  address    TEXT NOT NULL,
+  last_seen  TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (student_id, address)
+);
+
 CREATE TABLE classrooms (
   classroom_id SERIAL PRIMARY KEY,
   instructor_id INT NOT NULL,
@@ -139,6 +149,8 @@ CREATE TABLE assignments (
   due_date TIMESTAMPTZ,
   grade_release_mode grade_release_mode_enum NOT NULL DEFAULT 'immediate',
   grades_released_at TIMESTAMPTZ,
+  -- Students can only open, run and submit it in the labs.
+  labs_only BOOLEAN NOT NULL DEFAULT FALSE,
   FOREIGN KEY (classroom_id) REFERENCES classrooms(classroom_id) ON DELETE CASCADE
 );
 

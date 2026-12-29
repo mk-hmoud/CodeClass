@@ -31,6 +31,7 @@ export const formSchema = z.object({
   grade_release_mode: z.enum(['immediate', 'on_deadline', 'manual']).default('immediate'),
   enable_max_submissions: z.boolean().default(false),
   max_submissions: z.coerce.number().min(1).optional(),
+  labs_only: z.boolean().default(false),
   publish_immediately: z.boolean().default(false),
   /** Empty until the teacher picks one: a filled-in "today" opens the assignment at once when it is missed. */
   publish_date: z.date().optional(),

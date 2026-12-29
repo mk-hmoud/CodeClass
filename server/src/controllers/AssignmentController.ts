@@ -1,5 +1,6 @@
 import { Request } from 'express';
 import logger from '../config/logger';
+import { assertInLabs } from '../middleware/LabAccess';
 import { assertOwner } from '../middleware/OwnershipMiddleware';
 import {
   canStudentAccessAssignment,
@@ -16,6 +17,7 @@ import {
   releaseGrades,
   updateAssignment,
 } from '../models/AssignmentModel';
+import { getLabLimit } from '../models/LabAccessModel';
 import { getSubmissionsByAssignment } from '../models/SubmissionModel';
 import { assignmentChanges, newAssignment } from '../schemas/assignment';
 import { toStudentVerdict } from '../services/grading/studentVerdict';
@@ -56,6 +58,7 @@ export const getAssignmentByIdController = handler('Failed to fetch assignment',
   const assignmentId = assignmentIdFrom(req);
   if (user.role === 'student') {
     const assignment = await getAssignmentForStudent(assignmentId, user.role_id);
+    await assertInLabs(req, assignmentId);
     res.json({ success: true, data: { assignment, submissions: null } });
     return;
   }
@@ -79,6 +82,11 @@ export const updateAssignmentController = handler('Failed to save the assignment
   await updateAssignment(assignmentId, bodyOf(req, assignmentChanges));
   logger.info({ fn: 'updateAssignment', assignmentId }, `Assignment ${assignmentId} changed`);
   res.json({ success: true, message: 'Assignment saved' });
+});
+
+/** Whether labs-only assignments already refuse students elsewhere, for the teacher's form. */
+export const getLabLimitController = handler('Failed to load the lab settings', async (_req, res) => {
+  res.json({ success: true, data: { enforced: (await getLabLimit()).enforced } });
 });
 
 export const deleteAssignmentController = handler('Failed to delete assignment', async (req, res) => {

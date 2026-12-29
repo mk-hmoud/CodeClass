@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import LabsOnlySwitch from "./LabsOnlySwitch";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -26,13 +27,14 @@ const EditForm = ({ assignment, onClose }: { assignment: Assignment; onClose: ()
       publish: opensAt ?? "",
       due: assignment.dueDate ? localDateTimeIso(new Date(assignment.dueDate)) : "",
       attempts: assignment.max_submissions?.toString() ?? "",
+      labsOnly: assignment.labsOnly ?? false,
     },
   });
   const saving = form.formState.isSubmitting;
   const publish = form.watch("publish");
   const opensNow = !!publish && new Date(publish) <= new Date();
 
-  const save = async ({ title, description, publish, due, attempts }: { title: string; description: string; publish: string; due: string; attempts: string }) => {
+  const save = async ({ title, description, publish, due, attempts, labsOnly }: { title: string; description: string; publish: string; due: string; attempts: string; labsOnly: boolean }) => {
     try {
       await updateAssignment(assignment.assignmentId, {
         title,
@@ -40,6 +42,7 @@ const EditForm = ({ assignment, onClose }: { assignment: Assignment; onClose: ()
         due_date: due ? new Date(due).toISOString() : null,
         ...(opensAt && publish !== opensAt ? { publish_date: new Date(publish).toISOString() } : {}),
         max_submissions: attempts ? Number(attempts) : null,
+        labs_only: labsOnly,
       });
       await reload(keys.assignment(assignment.assignmentId), keys.classrooms);
       toast.success("Assignment saved");
@@ -123,6 +126,7 @@ const EditForm = ({ assignment, onClose }: { assignment: Assignment; onClose: ()
             )}
           />
         </div>
+        <LabsOnlySwitch checked={form.watch("labsOnly")} onChange={(checked) => form.setValue("labsOnly", checked)} />
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
           <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>

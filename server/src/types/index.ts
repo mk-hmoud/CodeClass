@@ -151,6 +151,8 @@ export interface Assignment {
   publishDate?: Date;
   dueDate?: Date;
   status: AssignmentStatus;
+  /** Students can only work on it in the labs. */
+  labsOnly?: boolean;
   languages?: AssignmentLanguage[];
   submissions?: number;
   avgScore?: number;

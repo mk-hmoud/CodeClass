@@ -127,6 +127,7 @@ const StudentAssignment = ({ preview = false }: { preview?: boolean } = {}) => {
             <div>
               <div className="flex items-center gap-3 mb-1">
                 <h1 className="text-2xl font-bold">{assignment.title}</h1>
+                {assignment.labsOnly && <Badge variant="outline" className="text-xs">Labs only</Badge>}
               </div>
               <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1.5">

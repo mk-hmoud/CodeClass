@@ -138,6 +138,7 @@ const InstructorAssignment: React.FC = () => {
                   {isExpired && (
                     <Badge variant="outline" className="text-xs text-muted-foreground border-border">Past due</Badge>
                   )}
+                  {assignment.labsOnly && <Badge variant="outline" className="text-xs">Labs only</Badge>}
                 </div>
                 <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
                   <span className="flex items-center gap-1.5">

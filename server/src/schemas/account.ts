@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { NAME_LENGTH, optionalText, requiredText } from '../utils/input';
+import { networkProblem } from '../utils/networks';
 import { passwordProblem } from '../utils/password';
 
 const newPassword = requiredText('A new password').superRefine((password, ctx) => {
@@ -21,3 +22,14 @@ export const newUser = z.object({
 });
 
 export const maintenance = z.object({ enabled: z.boolean({ message: 'enabled must be true or false.' }) });
+
+export const labLimit = z.object({
+  networks: z
+    .array(z.string().trim().superRefine((network, ctx) => {
+      const problem = networkProblem(network);
+      if (problem) ctx.addIssue({ code: 'custom', message: problem });
+    }), { message: 'Expected a list of addresses.' })
+    .max(100, 'At most 100 addresses.')
+    .transform((networks) => [...new Set(networks)]),
+  enforced: z.boolean({ message: 'enforced must be true or false.' }),
+}).refine((limit) => !limit.enforced || limit.networks.length > 0, 'Add the address of a lab first. Without one, every student would be refused.');

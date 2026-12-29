@@ -43,6 +43,8 @@ export interface Assignment {
   avgScore?: number;
   completed?: boolean;
   status?: "active" | "expired";
+  /** Students can only work on it on the lab computers. */
+  labsOnly?: boolean;
   submitted?: boolean;
   finalScore?: number;
   /** Total problems in the assignment (list views). */
@@ -91,6 +93,7 @@ export interface AssignmentCreationData {
   publish_date?: Date | string;
   due_date?: Date | string;
   grade_release_mode?: "immediate" | "on_deadline" | "manual";
+  labs_only?: boolean;
   groupId?: number;
   testCaseOverrides?: Array<{
     testCaseId: number;

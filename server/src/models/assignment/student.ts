@@ -65,6 +65,7 @@ export async function getAssignmentsForStudentClassroom(
       a.publish_date            AS "publishDate",
       a.due_date                AS "dueDate",
       a.status                  AS "status",
+      a.labs_only               AS "labsOnly",
       a.grade_release_mode      AS "gradeReleaseMode",
       a.grades_released_at      AS "gradesReleasedAt",
 
@@ -149,6 +150,8 @@ export async function getAssignmentsForStudentClassroom(
     return {
       ...row,
       finalScore: visible ? row.finalScore : null,
+      // The list opens anywhere, so it must not give the task away.
+      ...(row.labsOnly ? { description: '', problem: undefined, languages: [] } : {}),
     };
   }) as Assignment[];
 }

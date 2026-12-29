@@ -11,13 +11,15 @@ import {
   updateUserPassword,
 } from '../models/AdminModel';
 import { createUser as createAuthUser, findUserByEmail } from '../models/AuthModel';
+import { getLabLimit, getLabVisits, setLabLimit } from '../models/LabAccessModel';
 import { getMaintenanceMode, setMaintenanceMode } from '../models/SystemSettingsModel';
 import { countClassesTaught, deleteUser as deleteUserModel } from '../models/UserModel';
-import { maintenance, newUser, passwordChange } from '../schemas/account';
+import { labLimit, maintenance, newUser, passwordChange } from '../schemas/account';
 import { emailList, studentList } from '../schemas/classroom';
 import { badRequest, conflict } from '../utils/errors';
 import { handler } from '../utils/handler';
 import { bodyOf, parseId } from '../utils/input';
+import { isInNetworks, plainAddress } from '../utils/networks';
 import { accountsFrom, credentialsFor, withHashes } from '../utils/roster';
 
 export const createUser = handler('An error occurred while creating user', async (req, res) => {
@@ -76,6 +78,26 @@ export const setMaintenanceStatus = handler('An error occurred while updating ma
   await setMaintenanceMode(enabled);
   logger.info({ fn: 'setMaintenanceStatus', enabled, adminId: req.user!.id }, `Maintenance mode set to ${enabled}`);
   res.json({ success: true, data: { enabled } });
+});
+
+export const getLabAccess = handler('An error occurred while loading the lab settings', async (req, res) => {
+  const limit = await getLabLimit();
+  const visits = await getLabVisits();
+  res.json({
+    success: true,
+    data: {
+      ...limit,
+      yourAddress: plainAddress(req.ip),
+      visits: visits.map((v) => ({ ...v, inLabs: isInNetworks(v.address, limit.networks) })),
+    },
+  });
+});
+
+export const setLabAccess = handler('An error occurred while saving the lab settings', async (req, res) => {
+  const limit = bodyOf(req, labLimit);
+  await setLabLimit(limit);
+  logger.info({ fn: 'setLabAccess', ...limit, adminId: req.user!.id }, `Lab limit ${limit.enforced ? 'on' : 'off'}, ${limit.networks.length} address(es)`);
+  res.json({ success: true, data: limit });
 });
 
 export const changeUserPassword = handler('An error occurred while changing password', async (req, res) => {

@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { nanoid } from 'nanoid';
 import logger from '../../config/logger';
 import redisClient from '../../config/redis';
+import { assertInLabs } from '../../middleware/LabAccess';
 import { assertOwner } from '../../middleware/OwnershipMiddleware';
 import { claimRunSlot, TOO_MANY_RUNS } from '../../middleware/RateLimit';
 import { canStudentAccessAssignment, getAssignmentRuntime, resolveAssignmentProblemId } from '../../models/AssignmentModel';
@@ -30,6 +31,7 @@ const assertMayUse = async (req: Request, assignmentId: number): Promise<void> =
   const user = req.user!;
   if (user.role !== 'student') await assertOwner(req, 'assignment', assignmentId);
   else if (!(await canStudentAccessAssignment(assignmentId, user.role_id))) throw notFound('Assignment not found');
+  await assertInLabs(req, assignmentId);
 };
 
 /** Queues a job that records nothing, for the user to poll by its id. */

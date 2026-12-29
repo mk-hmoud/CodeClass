@@ -9,6 +9,7 @@ exports[`dashboards > list a class with its counts, for the instructor and the s
     "description",
     "dueDate",
     "gradingMethod",
+    "labsOnly",
     "languages",
     "points",
     "problem",

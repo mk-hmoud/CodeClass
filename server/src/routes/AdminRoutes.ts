@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createUser, getAllUsers, deleteUser, getAllClassrooms, deleteClassroom, getAnalytics, changeUserPassword, bulkCreateUsers, bulkEnrollStudents, getMaintenanceStatus, setMaintenanceStatus, resetStudentPasswordsController } from '../controllers/AdminController';
+import { createUser, getAllUsers, deleteUser, getAllClassrooms, deleteClassroom, getAnalytics, changeUserPassword, bulkCreateUsers, bulkEnrollStudents, getMaintenanceStatus, setMaintenanceStatus, resetStudentPasswordsController, getLabAccess, setLabAccess } from '../controllers/AdminController';
 import { authMiddleware, requireRole } from '../middleware/AuthMiddleware';
 
 const router = Router();
@@ -22,5 +22,8 @@ router.get('/analytics', getAnalytics);
 
 router.get('/maintenance', getMaintenanceStatus);
 router.put('/maintenance', setMaintenanceStatus);
+
+router.get('/lab-access', getLabAccess);
+router.put('/lab-access', setLabAccess);
 
 export default router;

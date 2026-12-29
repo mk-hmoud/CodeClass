@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { address, renderPage } from "@/test/page";
 
-const server = vi.hoisted(() => ({ getAssignmentById: vi.fn(), releaseGrades: vi.fn(), deleteAssignment: vi.fn(), updateAssignment: vi.fn() }));
+const server = vi.hoisted(() => ({ getAssignmentById: vi.fn(), releaseGrades: vi.fn(), deleteAssignment: vi.fn(), updateAssignment: vi.fn(), isLabLimitOn: vi.fn() }));
 vi.mock("@/services/AssignmentService", () => server);
 const student = vi.hoisted(() => (student_id: number, name: string) => ({ student_id, name, email: `2500${student_id}@x`, enrollment_date: "2026-01-01" }));
 vi.mock("@/services/ClassroomService", () => ({ getClassroomById: async () => ({ students: [student(1, "Ada"), student(2, "Bo"), student(3, "Cy")] }) }));
@@ -28,6 +28,7 @@ beforeEach(async () => {
     submissions: [submission(1, 1, "graded"), submission(2, 1, "graded"), submission(3, 2, "system graded")],
   });
   server.releaseGrades.mockResolvedValue({});
+  server.isLabLimitOn.mockResolvedValue(false);
   server.deleteAssignment.mockResolvedValue(undefined);
   open();
   await screen.findByRole("heading", { name: "Week 4" });
@@ -61,10 +62,12 @@ it("changes the title, due date and attempts", async () => {
   fireEvent.change(dialog.getByLabelText("Title"), { target: { value: "Week 5" } });
   fireEvent.change(dialog.getByLabelText("Due"), { target: { value: "2027-02-01T12:30" } });
   fireEvent.change(dialog.getByLabelText("Attempts per problem"), { target: { value: "3" } });
+  fireEvent.click(dialog.getByRole("switch", { name: "Labs only" }));
+  expect(await dialog.findByText(/Not active yet/)).toBeInTheDocument();
   fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(server.updateAssignment).toHaveBeenCalledWith(7, {
-    title: "Week 5", description: "Old text", due_date: new Date("2027-02-01T12:30").toISOString(), max_submissions: 3,
+    title: "Week 5", description: "Old text", due_date: new Date("2027-02-01T12:30").toISOString(), max_submissions: 3, labs_only: true,
   });
 });
 

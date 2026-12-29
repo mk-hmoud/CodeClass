@@ -41,8 +41,9 @@ export const createAssignment = async (
         publish_date,
         due_date,
         group_id,
-        grade_release_mode
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+        grade_release_mode,
+        labs_only
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
       RETURNING assignment_id, title, description
     `;
     const {
@@ -58,6 +59,7 @@ export const createAssignment = async (
       assignment.due_date || null,
       assignment.groupId ?? null,
       assignment.grade_release_mode || "immediate",
+      assignment.labs_only ?? false,
     ]);
 
     const assignmentId: number = inserted.assignment_id;
@@ -247,6 +249,7 @@ export const getAssignmentById = async (assignmentId: number): Promise<Assignmen
     grade_release_mode: row.grade_release_mode,
     grades_released_at: row.grades_released_at ?? undefined,
     status: row.status,
+    labsOnly: row.labs_only,
     // The first problem doubles as the assignment's own.
     problem,
     languages,
@@ -258,9 +261,10 @@ export const updateAssignment = async (assignmentId: number, changes: Assignment
   // Once students can see it, it must not disappear again.
   const { rowCount } = await pool.query(
     `UPDATE assignments
-        SET title = $2, description = $3, due_date = $4, max_submissions = $5, publish_date = COALESCE($6, publish_date)
+        SET title = $2, description = $3, due_date = $4, max_submissions = $5, publish_date = COALESCE($6, publish_date),
+            labs_only = COALESCE($7, labs_only)
       WHERE assignment_id = $1 AND ($6::timestamptz IS NULL OR publish_date > NOW())`,
-    [assignmentId, changes.title, changes.description, changes.due_date, changes.max_submissions, changes.publish_date]
+    [assignmentId, changes.title, changes.description, changes.due_date, changes.max_submissions, changes.publish_date, changes.labs_only ?? null]
   );
   if (!rowCount) throw conflict('Students can already see this assignment, so its publish time cannot change.');
 };
@@ -288,6 +292,7 @@ export async function getAssignmentsForClassroom(classroomId: number): Promise<A
       a.publish_date AS "publishDate",
       a.due_date AS "dueDate",
       a.status AS "status",
+      a.labs_only AS "labsOnly",
       ${ungradedCountSql} AS "toGrade",
       json_build_object(
         'problemId', p.problem_id,

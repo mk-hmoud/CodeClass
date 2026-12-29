@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { BarChart, BookOpen, Download, Key, PlusCircle, Settings, Upload, Users as UsersIcon } from "lucide-react";
+import { BarChart, BookOpen, Download, FlaskConical, Key, PlusCircle, Settings, Upload, Users as UsersIcon } from "lucide-react";
 import { toast } from "sonner";
 import ClassroomsPanel from "@/components/admin/ClassroomsPanel";
 import CountsPanel from "@/components/admin/CountsPanel";
+import LabsPanel from "@/components/admin/LabsPanel";
 import MaintenancePanel from "@/components/admin/MaintenancePanel";
 import UsersPanel from "@/components/admin/UsersPanel";
 import LoadError from "@/components/LoadError";
@@ -12,7 +13,7 @@ import RosterButton from "@/components/RosterButton";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTab } from "@/hooks/useAddress";
-import { keys, useAllClassrooms, useAllUsers, useMaintenance, usePlatformCounts, useReload } from "@/hooks/queries";
+import { keys, useAllClassrooms, useAllUsers, useLabAccess, useMaintenance, usePlatformCounts, useReload } from "@/hooks/queries";
 import { apiErrorMessage } from "@/lib/apiError";
 import { localDateIso } from "@/lib/localDate";
 import { credentialsCsv, downloadCsv, RosterRow } from "@/lib/roster";
@@ -25,12 +26,13 @@ const AdminDashboard: React.FC = () => {
   const classroomsQuery = useAllClassrooms();
   const countsQuery = usePlatformCounts();
   const maintenanceQuery = useMaintenance();
-  const queries = [usersQuery, classroomsQuery, countsQuery, maintenanceQuery];
+  const labsQuery = useLabAccess();
+  const queries = [usersQuery, classroomsQuery, countsQuery, maintenanceQuery, labsQuery];
   const users = usersQuery.data ?? [];
   const loadError = queries.find((q) => !q.data && q.error)?.error;
   const reload = useReload();
   const reloadAll = () => reload(keys.admin);
-  const [tab, setTab] = useTab(["users", "classrooms", "analytics", "maintenance"]);
+  const [tab, setTab] = useTab(["users", "classrooms", "analytics", "labs", "maintenance"]);
   const [isWorking, setIsWorking] = useState(false); // on a roster
   const isLoading = isWorking || queries.some((q) => q.isPending);
   const [lastCredentials, setLastCredentials] = useState<StudentCredential[]>([]);
@@ -129,6 +131,7 @@ const AdminDashboard: React.FC = () => {
             <TabsTrigger value="users" className="gap-2"><UsersIcon size={16}/> Users</TabsTrigger>
             <TabsTrigger value="classrooms" className="gap-2"><BookOpen size={16}/> Classes</TabsTrigger>
             <TabsTrigger value="analytics" className="gap-2"><BarChart size={16}/> Analytics</TabsTrigger>
+            <TabsTrigger value="labs" className="gap-2"><FlaskConical size={16}/> Labs</TabsTrigger>
             <TabsTrigger value="maintenance" className="gap-2"><Settings size={16}/> Maintenance</TabsTrigger>
           </TabsList>
           <TabsContent value="users">
@@ -139,6 +142,9 @@ const AdminDashboard: React.FC = () => {
           </TabsContent>
           <TabsContent value="analytics">
             <CountsPanel counts={countsQuery.data} loading={isLoading} />
+          </TabsContent>
+          <TabsContent value="labs">
+            <LabsPanel access={labsQuery.data} />
           </TabsContent>
           <TabsContent value="maintenance">
             <MaintenancePanel enabled={maintenanceQuery.data ?? false} />

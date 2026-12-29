@@ -36,6 +36,7 @@ export const newAssignment = z.object({
   publish_date: optionalDate('The publish date'),
   due_date: optionalDate('The due date'),
   grade_release_mode: z.enum(['immediate', 'on_deadline', 'manual'], { message: 'Choose when grades are released.' }).nullish(),
+  labs_only: z.boolean({ message: 'labs_only must be true or false.' }).nullish(),
   groupId: id('group').nullish(),
   testCaseOverrides: z
     .array(
@@ -56,6 +57,8 @@ export const assignmentChanges = z.object({
   publish_date: optionalDate('The publish date'),
   /** null for no limit. */
   max_submissions: z.number({ message: LIMIT }).int(LIMIT).positive(LIMIT).max(2147483647, LIMIT).nullable(),
+  /** Left out or null: stays as it is. */
+  labs_only: z.boolean({ message: 'labs_only must be true or false.' }).nullish(),
 });
 export type AssignmentChanges = z.output<typeof assignmentChanges>;
 

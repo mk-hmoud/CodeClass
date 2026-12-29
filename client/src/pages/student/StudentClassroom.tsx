@@ -105,6 +105,7 @@ const AssignmentCard = ({
         <div className="flex items-center justify-between text-xs text-muted-foreground mb-3">
           <span>
             <span className="font-semibold text-foreground">{assignment.points ?? "—"}</span> pts
+            {assignment.labsOnly && " · Labs only"}
           </span>
           <span>
             {formatDayTime(assignment.dueDate, "No due date")}

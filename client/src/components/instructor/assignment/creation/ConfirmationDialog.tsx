@@ -86,6 +86,8 @@ const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
                 </>
               )}
 
+              <div className="text-muted-foreground">Labs only:</div>
+              <div>{formData.labs_only ? "Yes" : "No"}</div>
             </div>
           </div>
 

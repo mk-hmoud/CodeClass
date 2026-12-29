@@ -69,3 +69,17 @@ export const fetchPlatformAnalytics = () => api.get<PlatformCounts>('/admin/anal
 export const getMaintenanceStatus = async () => (await api.get<{ enabled: boolean }>('/admin/maintenance')).enabled;
 export const setMaintenanceStatus = async (enabled: boolean) =>
   (await api.put<{ enabled: boolean }>('/admin/maintenance', { enabled })).enabled;
+
+/** Which addresses count as the labs, for labs-only assignments. */
+export interface LabLimit {
+  networks: string[];
+  /** Off: students elsewhere are recorded, not refused. */
+  enforced: boolean;
+}
+export interface LabAccess extends LabLimit {
+  yourAddress: string;
+  /** Where students opened labs-only assignments from in the last 90 days. */
+  visits: { address: string; students: number; lastSeen: string; inLabs: boolean }[];
+}
+export const fetchLabAccess = () => api.get<LabAccess>('/admin/lab-access');
+export const saveLabLimit = (limit: LabLimit) => api.put<LabLimit>('/admin/lab-access', limit);

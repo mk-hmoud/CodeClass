@@ -16,7 +16,7 @@ export interface ApiResponse {
 }
 
 /** Serves the app for the current test file and returns a function to call it.
- *  A string body is sent as it is. */
+ *  A string body is sent as it is; `from` is the visitor's address, as nginx passes it on. */
 export const useApi = () => {
   let server: Server;
   let base: string;
@@ -27,10 +27,10 @@ export const useApi = () => {
   });
   afterAll(() => new Promise((resolve) => server.close(resolve)));
 
-  return async (method: string, path: string, token?: string, body?: unknown): Promise<ApiResponse> => {
+  return async (method: string, path: string, token?: string, body?: unknown, from?: string): Promise<ApiResponse> => {
     const res = await fetch(base + path, {
       method,
-      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(from ? { 'x-forwarded-for': from } : {}) },
       body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
     });
     const bytes = Buffer.from(await res.arrayBuffer());

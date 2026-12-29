@@ -4,7 +4,7 @@ import { renderPage } from "@/test/page";
 
 const problem = (problemId: number, title: string) => ({ problemId, title, description: "", testCases: [], tags: "" });
 const createAssignment = vi.hoisted(() => vi.fn());
-vi.mock("@/services/AssignmentService", () => ({ createAssignment }));
+vi.mock("@/services/AssignmentService", () => ({ createAssignment, isLabLimitOn: async () => true }));
 vi.mock("@/services/ProblemService", () => ({ getProblems: async () => [problem(1, "Sum"), problem(2, "Max")] }));
 vi.mock("@/services/GroupService", () => ({ getGroups: async () => [] }));
 vi.mock("@/services/LibraryService", () => ({ getLibraries: async () => [] }));
@@ -75,10 +75,13 @@ it("opens at the chosen time, without a warning when that is still to come", asy
   expect(screen.getByText("Choose a due time.")).toBeInTheDocument();
   setTime("08:00");
   setDueTime("23:59");
+  fireEvent.click(screen.getByRole("switch", { name: "Labs only" }));
   create();
   const dialog = await screen.findByRole("dialog", { name: /Confirm/ });
   expect(within(dialog).queryByRole("alert")).toBeNull();
+  expect(dialog).toHaveTextContent("Labs only:Yes");
   fireEvent.click(within(dialog).getByRole("button", { name: /Confirm/ }));
   await waitFor(() => expect(createAssignment).toHaveBeenCalled());
   expect(createAssignment.mock.calls[0][0].publish_date).toEqual(new Date(2026, 11, 28, 8, 0));
+  expect(createAssignment.mock.calls[0][0].labs_only).toBe(true);
 });

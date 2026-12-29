@@ -51,7 +51,7 @@ COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml
 SITE_IP=203.0.113.7   # the server's address
 ```
 
-Then `docker compose up -d`. Caddy gets a free Let's Encrypt certificate for the address and renews it every few days. The site is then on `https://<SITE_IP>`; port 8080 keeps working without encryption.
+Then `docker compose up -d`. Caddy gets a free Let's Encrypt certificate for the address and renews it every few days. The site is then on `https://<SITE_IP>`; port 8080 only forwards there.
 
 ### For development
 

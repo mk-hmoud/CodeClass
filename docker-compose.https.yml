@@ -1,8 +1,12 @@
-# Serves the site on https://<SITE_IP> as well. In .env:
+# Serves the site on https://<SITE_IP>; port 8080 then only forwards there. In .env:
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml
 #   SITE_IP=<the server's public IPv4 address>
 # Port 443 must be reachable from the internet.
 services:
+  client:
+    # Reached through Caddy only.
+    ports: !reset []
+
   https:
     image: caddy:2.11-alpine
     restart: unless-stopped
@@ -15,6 +19,7 @@ services:
       SITE_IP: ${SITE_IP:?Set SITE_IP in .env}
     ports:
       - "443:443"
+      - "8080:8080"
     volumes:
       - ./ops/https/Caddyfile:/etc/caddy/Caddyfile:ro
       # The certificate and its key; without this every restart asks for a new one.

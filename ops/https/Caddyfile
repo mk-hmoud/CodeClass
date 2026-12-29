@@ -7,6 +7,12 @@
 	auto_https disable_redirects
 }
 
+# The old address without encryption only leads to the new one. Temporary (302),
+# because browsers remember a permanent redirect even after it is taken away.
+http://:8080 {
+	redir https://{$SITE_IP}{uri} temporary
+}
+
 https://{$SITE_IP} {
 	tls {
 		issuer acme {

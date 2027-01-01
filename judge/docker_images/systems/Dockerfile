@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.15-slim
 
 # Toolchain + the common utilities a systems-programming lab needs available to
 # student programs (exec/popen targets) and, later, to the interactive shell.
